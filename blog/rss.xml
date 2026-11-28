@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Fri, 27 Nov 2026 22:25:49 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 21:28:02 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: cuándo un permiso sin goce de sueldo puede convertirse en un riesgo laboral</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-cuando-un-permiso-sin-goce-de-sueldo-puede-con-2026-11-28.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-cuando-un-permiso-sin-goce-de-sueldo-puede-con-2026-11-28.html</guid>
+      <pubDate>Sat, 28 Nov 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Conceder un permiso sin goce de sueldo sin documentarlo correctamente puede derivar en una demanda por despido injustificado ante el IMSS o la Junta de Conciliación, aunque el trabajador haya sido qui…</description>
+    </item>
     <item>
       <title>Tip: qué preguntar y qué no en una entrevista de trabajo para no violar la LFPED</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-que-preguntar-y-que-no-en-una-entrevista-de-tr-2026-11-27.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Wed, 11 Nov 2026 12:00:00 GMT</pubDate>
       <category>Contratos</category>
       <description>Si su empresa tiene sindicato o sus trabajadores están organizados colectivamente, el contrato colectivo de trabajo no es una opción: es una obligación legal que, bien negociada, puede convertirse en…</description>
-    </item>
-    <item>
-      <title>Licencia de paternidad en México: la reforma que muchos patrones todavía aplican mal</title>
-      <link>https://clicklaboral.mx/blog/noticia-licencia-de-paternidad-en-mexico-la-reforma-que-mu-2026-11-10.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-licencia-de-paternidad-en-mexico-la-reforma-que-mu-2026-11-10.html</guid>
-      <pubDate>Tue, 10 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Reforma Laboral</category>
-      <description>Desde la reforma al artículo 132, fracción XXVII Bis de la Ley Federal del Trabajo, los trabajadores tienen derecho a cinco días de licencia de paternidad con goce de sueldo al nacimiento de un hijo o…</description>
     </item>
   </channel>
 </rss>

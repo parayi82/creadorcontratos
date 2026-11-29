@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Sat, 28 Nov 2026 21:28:02 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 29 Nov 2026 21:31:20 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: cómo evitar que las horas extra no documentadas se conviertan en una deuda millonaria</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-como-evitar-que-las-horas-extra-no-documentada-2026-11-29.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-como-evitar-que-las-horas-extra-no-documentada-2026-11-29.html</guid>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Registre por escrito cada hora extra desde el primer día: sin ese respaldo, el patrón queda en posición de desventaja absoluta ante cualquier reclamación laboral, pues la carga de la prueba recae sobr…</description>
+    </item>
     <item>
       <title>Tip: cuándo un permiso sin goce de sueldo puede convertirse en un riesgo laboral</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-cuando-un-permiso-sin-goce-de-sueldo-puede-con-2026-11-28.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Wed, 11 Nov 2026 12:00:00 GMT</pubDate>
       <category>Alerta Legal</category>
       <description>Las empresas que no cuenten con una Comisión de Seguridad e Higiene debidamente constituida y actualizada pueden recibir multas de hasta 435 veces la Unidad de Medida y Actualización (UMA), equivalent…</description>
-    </item>
-    <item>
-      <title>Contrato colectivo de trabajo: qué es, cuándo aplica y cómo negociarlo</title>
-      <link>https://clicklaboral.mx/blog/contrato-colectivo-de-trabajo-que-es-cuando-aplica-y-como-negociarlo-2026-11-11.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/contrato-colectivo-de-trabajo-que-es-cuando-aplica-y-como-negociarlo-2026-11-11.html</guid>
-      <pubDate>Wed, 11 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Contratos</category>
-      <description>Si su empresa tiene sindicato o sus trabajadores están organizados colectivamente, el contrato colectivo de trabajo no es una opción: es una obligación legal que, bien negociada, puede convertirse en…</description>
     </item>
   </channel>
 </rss>

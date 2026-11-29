@@ -12,6 +12,9 @@
 //       → agrega cliente a despacho_clientes
 //   { accion:'quitar_cliente', despacho_id, rfc }
 //       → desactiva cliente en despacho_clientes
+//   { accion:'actualizar_tipo', despacho_id, tipo }
+//       → cambia el tipo de cuenta (contador|abogado|rrhh|empresa|otro);
+//         'empresa' muestra el panel como "Matriz y sucursales"
 //
 // Variables de entorno requeridas: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
@@ -165,6 +168,31 @@ exports.handler = async (event) => {
         }, { onConflict: 'despacho_id,cliente_rfc' });
         if (insErr) throw insErr;
 
+        return ok({ ok: true });
+      }
+
+      // ── actualizar_tipo ──────────────────────────────────────────────────────
+      // Cambia el tipo de cuenta (p. ej. 'empresa' = matriz con sucursales).
+      // El panel lee despachos.tipo; user_metadata.tipo_despacho se mantiene igual
+      // por compatibilidad (dual-write, como en 'crear').
+      case 'actualizar_tipo': {
+        const { despacho_id, tipo } = body;
+        const TIPOS = ['contador', 'abogado', 'rrhh', 'empresa', 'otro'];
+        if (!despacho_id || !TIPOS.includes(tipo)) return err(400, 'Faltan despacho_id o un tipo válido.');
+
+        const { data: desp } = await supabase
+          .from('despachos').select('id, auth_user_id').eq('id', despacho_id).maybeSingle();
+        if (!desp) return err(404, 'Despacho no encontrado.');
+
+        const { error: upErr } = await supabase.from('despachos').update({ tipo }).eq('id', despacho_id);
+        if (upErr) throw upErr;
+
+        const { data: u } = await supabase.auth.admin.getUserById(desp.auth_user_id);
+        if (u?.user) {
+          await supabase.auth.admin.updateUserById(desp.auth_user_id, {
+            user_metadata: { ...(u.user.user_metadata || {}), tipo_despacho: tipo },
+          });
+        }
         return ok({ ok: true });
       }
 

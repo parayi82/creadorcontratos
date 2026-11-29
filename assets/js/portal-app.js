@@ -1221,7 +1221,7 @@ function initPortal(){
     document.getElementById('sb-despacho-nombre').textContent = _modoDespacho.despacho || '';
     banner.style.display = 'block';
     document.getElementById('sb-mi-cuenta-sec').style.display = 'none';
-    document.getElementById('sb-logout-btn').textContent = '← Volver a mi cartera';
+    document.getElementById('sb-logout-btn').textContent = _modoDespacho.tipo === 'empresa' ? '← Volver a la matriz' : '← Volver a mi cartera';
   }
 
   // Topbar fecha

@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panel de Despacho</title>
+<title>Panel de Despacho y Matriz</title>
 <!--
   ═══════════════════════════════════════════════════════════════════
-  PANEL DE DESPACHO (marca blanca) — contadores, abogados, RRHH
+  PANEL DE DESPACHO / MATRIZ (marca blanca)
+  · Despachos: contadores, abogados, RRHH con una cartera de empresas.
+  · Matriz: una empresa con varias sucursales, cada sucursal con su RFC.
   ═══════════════════════════════════════════════════════════════════
-  CÓMO DAR DE ALTA UN DESPACHO (lo hace el administrador de Clicklaboral):
+  CÓMO DAR DE ALTA UNA CUENTA (lo hace el administrador de Clicklaboral):
   Usar la función admin gestionar-despachos con accion:'crear'.
   User Metadata mínimo requerido:
 
@@ -18,12 +20,15 @@
     "color": "#0f766e"
   }
 
-  · La relación despacho ↔ clientes vive en la tabla despacho_clientes (DB).
-  · Para agregar clientes al despacho usar gestionar-despachos (admin)
+  · tipo_despacho = 'empresa' (tabla despachos.tipo) convierte el panel en
+    "Matriz y sucursales": mismos datos, vocabulario de sucursal.
+  · La relación cuenta ↔ empresas (RFC) vive en la tabla despacho_clientes (DB).
+  · Para agregar empresas usar gestionar-despachos (admin)
     o el formulario de alta de este panel (si el RFC no tiene datos previos).
-  · El despacho solo puede ver/gestionar los RFC de su cartera.
-  · Los datos de cada cliente permanecen separados: todas las consultas
-    filtran por un solo RFC a la vez.
+  · La cuenta solo puede ver/gestionar los RFC de su cartera.
+  · "Panorama" suma las métricas de todos los RFC de la cartera
+    (netlify/functions/despacho-resumen.js, solo lectura). Al entrar a una
+    empresa, todo vuelve a filtrarse por un solo RFC.
   ═══════════════════════════════════════════════════════════════════
 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -32,6 +37,10 @@
   --acento:#1e3a5f; --ink:#1a2332; --ink2:#4a5568; --ink3:#8a94a3;
   --bg:#f4f6f9; --white:#fff; --border:#e3e8ef; --r:12px;
   --green:#16a34a; --green-bg:#f0fdf4; --amber:#d97706; --red:#dc2626;
+  /* Gráficas: paleta categórica validada (orden fijo) y colores de estado */
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s8:#ec4647;
+  --grid:#edf0f4; --eje:#c9d1dc;
+  --st-ok:#0aac23; --st-warn:#fbb315; --st-crit:#dc3c3d;
 }
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;}
 body{background:var(--bg);color:var(--ink);min-height:100vh;}
@@ -39,7 +48,7 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;}
 .topbar h1{font-size:18px;font-weight:700;}
 .topbar .sub{font-size:11px;opacity:.75;}
 .topbar button{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:7px 16px;border-radius:8px;cursor:pointer;font-size:12px;}
-.wrap{max-width:1100px;margin:26px auto;padding:0 20px;}
+.wrap{max-width:1180px;margin:22px auto;padding:0 20px;}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:18px;}
 .card{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:20px;}
 .card h3{font-size:15px;margin-bottom:2px;}
@@ -50,6 +59,7 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;}
 .btn{display:inline-block;border:none;border-radius:8px;padding:9px 18px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;}
 .btn-p{background:var(--acento);color:#fff;}
 .btn-o{background:#fff;color:var(--acento);border:1.5px solid var(--acento);}
+.btn-s{padding:6px 12px;font-size:12px;}
 .login-box{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:34px;}
 .login-box h2{font-size:18px;margin-bottom:4px;}
 .login-box p{font-size:12px;color:var(--ink3);margin-bottom:18px;}
@@ -60,6 +70,66 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;}
 .b-ok{background:var(--green-bg);color:var(--green);}
 .b-warn{background:#fffbeb;color:var(--amber);}
 .pie{color:var(--ink3);font-size:10px;text-align:center;margin:34px 0 20px;}
+
+/* Pestañas */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:18px;overflow-x:auto;}
+.tab{background:none;border:none;border-bottom:2.5px solid transparent;padding:10px 16px;font-size:14px;font-weight:600;color:var(--ink3);cursor:pointer;white-space:nowrap;}
+.tab[aria-selected="true"]{color:var(--acento);border-bottom-color:var(--acento);}
+
+/* Panorama */
+.pano-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px;margin-bottom:14px;}
+.pano-head h2{font-size:20px;}
+.pano-head .sub{font-size:12px;color:var(--ink3);margin-top:3px;}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.kpi{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:16px;}
+.kpi .k{font-size:11px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.5px;}
+.kpi .v{font-size:28px;font-weight:700;color:var(--ink);margin:6px 0 4px;font-variant-numeric:tabular-nums;}
+.kpi .d{font-size:12px;color:var(--ink3);line-height:1.35;}
+.graficas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:14px;margin-top:14px;}
+.gcard{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:18px 18px 12px;min-width:0;}
+.gcard h3{font-size:14px;margin-bottom:2px;}
+.gcard .gsub{font-size:12px;color:var(--ink3);margin-bottom:10px;}
+.gcard svg{display:block;width:100%;overflow:visible;}
+.gcard svg text{font-size:11px;fill:var(--ink3);font-variant-numeric:tabular-nums;}
+.gcard svg text.lbl{fill:var(--ink2);font-weight:600;}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink2);margin:2px 0 8px;}
+.leyenda span{display:inline-flex;align-items:center;gap:6px;}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;}
+.leyenda i.ln{height:2px;width:14px;border-radius:1px;}
+details.datos{margin-top:6px;font-size:12px;color:var(--ink2);}
+details.datos summary{cursor:pointer;color:var(--ink3);padding:4px 0;}
+details.datos table{border-collapse:collapse;margin-top:6px;width:100%;}
+details.datos th,details.datos td{padding:4px 8px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;}
+details.datos th:first-child,details.datos td:first-child{text-align:left;}
+.tt{position:fixed;pointer-events:none;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(16,24,40,.12);padding:8px 10px;font-size:12px;color:var(--ink2);z-index:50;display:none;min-width:140px;}
+.tt .tt-t{font-weight:600;color:var(--ink);margin-bottom:4px;}
+.tt .tt-r{display:flex;align-items:center;gap:6px;margin-top:2px;}
+.tt .tt-r b{color:var(--ink);font-variant-numeric:tabular-nums;}
+.tt .tt-r i{display:inline-block;width:12px;height:2px;border-radius:1px;}
+.hit{fill:transparent;cursor:default;}
+.hit:hover+.mk,.mk.on{opacity:.82;}
+
+/* Comparativo */
+.tabla-wrap{overflow-x:auto;background:#fff;border:1px solid var(--border);border-radius:var(--r);margin-top:14px;}
+table.comp{border-collapse:collapse;width:100%;font-size:13px;min-width:900px;}
+table.comp th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--ink2);text-align:right;padding:11px 10px;border-bottom:1px solid var(--border);background:#fafbfc;cursor:pointer;white-space:nowrap;user-select:none;}
+table.comp th:first-child,table.comp td:first-child,table.comp th:nth-child(2),table.comp td:nth-child(2){text-align:left;}
+table.comp td{padding:10px 10px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+table.comp tr:last-child td{border-bottom:none;}
+table.comp tfoot td{font-weight:700;background:#fafbfc;border-top:1.5px solid var(--border);}
+table.comp .emp{font-weight:600;color:var(--ink);white-space:normal;min-width:180px;}
+table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:11px;}
+.estado{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--ink2);}
+.estado .pt{width:9px;height:9px;border-radius:50%;}
+.nota{font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.5;}
+.avisos{background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:12px;}
+.cargando{opacity:.55;transition:opacity .2s;}
+@media (max-width:640px){
+  .topbar{padding:14px 16px;}
+  .wrap{padding:0 16px;}
+  .kpi .v{font-size:24px;}
+}
 </style>
 </head>
 <body>
@@ -67,10 +137,10 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;}
 <!-- LOGIN -->
 <div id="pantalla-login">
   <div class="login-box">
-    <h2 id="login-titulo">Panel de Despacho</h2>
-    <p>Acceso para despachos autorizados: contadores, abogados y consultores de RRHH.</p>
+    <h2 id="login-titulo">Panel de Despacho y Matriz</h2>
+    <p>Acceso para despachos autorizados (contadores, abogados y consultores de RRHH) y para empresas con varias sucursales.</p>
     <div class="msg" id="login-msg"></div>
-    <input type="email" id="login-email" placeholder="Correo del despacho">
+    <input type="email" id="login-email" placeholder="Correo de la cuenta">
     <input type="password" id="login-pass" placeholder="Contraseña">
     <button class="btn btn-p" style="width:100%;" onclick="entrar()">Entrar</button>
   </div>
@@ -81,41 +151,162 @@ body{background:var(--bg);color:var(--ink);min-height:100vh;}
   <div class="topbar">
     <div>
       <h1 id="nombre-despacho">Mi Despacho</h1>
-      <div class="sub">Gestión de cartera · <span id="num-clientes">0</span> cliente(s)</div>
+      <div class="sub"><span id="sub-gestion">Gestión de cartera</span> · <span id="num-clientes">0</span> <span id="sub-unidad">cliente(s)</span></div>
     </div>
     <button onclick="salir()">Cerrar sesión</button>
   </div>
   <div class="wrap">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <div style="font-size:13px;color:var(--ink2);">Seleccione un cliente para gestionar sus expedientes, asistencias y documentos. Los datos de cada cliente están completamente separados.</div>
-      <button class="btn btn-o" onclick="mostrarAltaCliente()">＋ Agregar cliente</button>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-panorama" aria-selected="true" onclick="verTab('panorama')">Panorama general</button>
+      <button class="tab" role="tab" id="tab-unidades" aria-selected="false" onclick="verTab('unidades')"><span id="tab-unidades-txt">Clientes</span></button>
     </div>
-    <div class="card" id="form-alta-cliente" style="display:none;margin-top:14px;">
-      <h3 style="margin-bottom:10px;">Nuevo cliente en su cartera</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-        <input id="nc-empresa" placeholder="Nombre de la empresa *" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
-        <input id="nc-rfc" placeholder="RFC de la empresa *" maxlength="13" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;text-transform:uppercase;">
-        <input id="nc-trab" type="number" min="1" max="9999" placeholder="Planta estimada de trabajadores (opcional)" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+
+    <!-- ── PANORAMA CONSOLIDADO ── -->
+    <section id="vista-panorama">
+      <div class="pano-head">
+        <div>
+          <h2 id="pano-titulo">Panorama de la cartera</h2>
+          <div class="sub" id="pano-sub">Cargando…</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-o btn-s" onclick="cargarResumen()">↻ Actualizar</button>
+          <button class="btn btn-o btn-s" onclick="descargarCSV()">⬇ Descargar CSV</button>
+        </div>
       </div>
-      <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
-        <button class="btn btn-p" onclick="altaCliente()">Agregar a mi cartera</button>
-        <button class="btn btn-o" onclick="document.getElementById('form-alta-cliente').style.display='none'">Cancelar</button>
-        <span id="nc-msg" style="font-size:12px;color:var(--red);"></span>
+      <div id="pano-avisos"></div>
+      <div id="pano-cuerpo">
+        <div class="kpis" id="kpis"></div>
+        <div class="graficas">
+          <div class="gcard">
+            <h3>Plantilla total</h3>
+            <div class="gsub">Trabajadores activos al cierre de cada mes, todas las <span class="u-pl">empresas</span></div>
+            <div id="g-plantilla"></div>
+          </div>
+          <div class="gcard">
+            <h3>Altas y bajas por mes</h3>
+            <div class="gsub">Ingresos arriba, bajas abajo</div>
+            <div class="leyenda"><span><i style="background:var(--s1)"></i>Altas</span><span><i style="background:var(--s8)"></i>Bajas</span></div>
+            <div id="g-movimientos"></div>
+          </div>
+          <div class="gcard">
+            <h3>Asistencia mensual del grupo</h3>
+            <div class="gsub">Jornadas con presencia (a tiempo o con retardo) ÷ jornadas que debían trabajarse</div>
+            <div id="g-asistencia"></div>
+          </div>
+          <div class="gcard">
+            <h3>Cómo se reparten las jornadas del mes</h3>
+            <div class="gsub" id="g-jornadas-sub">Mes en curso, todas las <span class="u-pl">empresas</span></div>
+            <div class="leyenda" id="ley-jornadas"></div>
+            <div id="g-jornadas"></div>
+          </div>
+        </div>
+
+        <div class="nota">* Mes en curso, con datos hasta hoy.</div>
+
+        <h2 style="font-size:17px;margin:26px 0 2px;">Comparativo por <span class="u-sg">empresa</span></h2>
+        <div style="font-size:12px;color:var(--ink3);">Mes en curso. Haga clic en un encabezado para ordenar.</div>
+        <div class="graficas">
+          <div class="gcard">
+            <h3>Asistencia del mes por <span class="u-sg">empresa</span></h3>
+            <div class="gsub">La línea punteada es el promedio del grupo</div>
+            <div id="g-asis-suc"></div>
+          </div>
+          <div class="gcard">
+            <h3>Plantilla por <span class="u-sg">empresa</span></h3>
+            <div class="gsub">Trabajadores activos hoy</div>
+            <div id="g-plant-suc"></div>
+          </div>
+        </div>
+        <div class="tabla-wrap"><table class="comp" id="tabla-comp"></table></div>
+        <div class="nota">
+          <b>Estado:</b> <span class="estado"><span class="pt" style="background:var(--st-crit)"></span>Atender</span> si hay alertas de urgencia alta, actas de inasistencia sin cerrar o menos de la mitad de la plantilla con contrato.
+          <span class="estado"><span class="pt" style="background:var(--st-warn)"></span>Revisar</span> si falta algún contrato, la asistencia es menor a 90% o hay firmas pendientes.
+          <span class="estado"><span class="pt" style="background:var(--st-ok)"></span>En orden</span> en otro caso.<br>
+          Asistencia: jornadas presente + retardo ÷ (presente + retardo + faltas justificadas e injustificadas + días sin registro). No cuenta descansos, festivos, vacaciones, permisos ni incapacidades. Se calcula con los registros capturados (checador, control diario o carga de archivos).
+        </div>
       </div>
-      <div style="font-size:11px;color:var(--ink3);margin-top:10px;">Después de agregarlo, entre a "Gestionar cliente" para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.</div>
-    </div>
-    <div id="area-herramientas" style="display:none;"></div>
-    <div class="grid" id="grid-clientes"></div>
+    </section>
+
+    <!-- ── EMPRESAS / SUCURSALES (vista de siempre) ── -->
+    <section id="vista-unidades" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div style="font-size:13px;color:var(--ink2);" id="txt-seleccione">Seleccione un cliente para gestionar sus expedientes, asistencias y documentos. Los datos de cada cliente están completamente separados.</div>
+        <button class="btn btn-o" onclick="mostrarAltaCliente()" id="btn-agregar">＋ Agregar cliente</button>
+      </div>
+      <div class="card" id="form-alta-cliente" style="display:none;margin-top:14px;">
+        <h3 style="margin-bottom:10px;" id="alta-titulo">Nuevo cliente en su cartera</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <input id="nc-empresa" placeholder="Nombre de la empresa *" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+          <input id="nc-rfc" placeholder="RFC de la empresa *" maxlength="13" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;text-transform:uppercase;">
+          <input id="nc-trab" type="number" min="1" max="9999" placeholder="Planta estimada de trabajadores (opcional)" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
+          <button class="btn btn-p" onclick="altaCliente()" id="btn-alta">Agregar a mi cartera</button>
+          <button class="btn btn-o" onclick="document.getElementById('form-alta-cliente').style.display='none'">Cancelar</button>
+          <span id="nc-msg" style="font-size:12px;color:var(--red);"></span>
+        </div>
+        <div style="font-size:11px;color:var(--ink3);margin-top:10px;" id="alta-nota">Después de agregarlo, entre a "Gestionar cliente" para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.</div>
+      </div>
+      <div id="area-herramientas" style="display:none;"></div>
+      <div class="grid" id="grid-clientes"></div>
+    </section>
+
     <div class="vacio" id="sin-clientes" style="display:none;">
-      Su cuenta aún no tiene clientes asignados.<br>Contacte a su asesor para vincular su cartera.
+      <span id="sin-clientes-txt">Su cuenta aún no tiene clientes asignados.<br>Contacte a su asesor para vincular su cartera.</span>
     </div>
     <div class="pie" id="pie-marca">Plataforma de cumplimiento laboral</div>
   </div>
 </div>
+<div class="tt" id="tt" role="tooltip"></div>
 
 <script>
 const sb = supabase.createClient('https://hpzgqaplrywwjuvrzhcp.supabase.co','sb_publishable_1g8US8iFJ8CxnSaF_4MHgA_gqyyAr3W');
 let despacho = null;
+let RESUMEN = null;
+
+// ── Vocabulario: despacho (cartera de clientes) o matriz (sucursales) ──
+const VOCAB = {
+  despacho: { sg:'cliente', pl:'clientes', Sg:'Cliente', Pl:'Clientes', grupo:'de la cartera', gestion:'Gestión de cartera',
+              agregar:'＋ Agregar cliente', altaTit:'Nuevo cliente en su cartera', altaBtn:'Agregar a mi cartera',
+              quitarConf:'¿Quitar "{n}" de su cartera?\n\nEsta acción desvincula al cliente de su despacho. Sus datos no se eliminan de la plataforma.',
+              seleccione:'Seleccione un cliente para gestionar sus expedientes, asistencias y documentos. Los datos de cada cliente están completamente separados.',
+              altaNota:'Después de agregarlo, entre a "Gestionar cliente" para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.',
+              vacio:'Su cuenta aún no tiene clientes asignados.<br>Contacte a su asesor para vincular su cartera.',
+              yaEsta:'Ese RFC ya está en su cartera.' },
+  empresa:  { sg:'sucursal', pl:'sucursales', Sg:'Sucursal', Pl:'Sucursales', grupo:'del grupo', gestion:'Matriz y sucursales',
+              agregar:'＋ Agregar sucursal', altaTit:'Nueva sucursal', altaBtn:'Agregar sucursal',
+              quitarConf:'¿Quitar "{n}" de sus sucursales?\n\nLa sucursal deja de verse en este panel. Sus datos no se eliminan de la plataforma.',
+              seleccione:'Seleccione una sucursal para gestionar sus expedientes, asistencias y documentos. Cada sucursal (RFC) guarda sus datos por separado; el Panorama general los suma.',
+              altaNota:'Cada sucursal se registra con su propio RFC. Después de agregarla, entre a su dashboard para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.',
+              vacio:'Su cuenta aún no tiene sucursales registradas.<br>Contacte a su asesor para vincularlas.',
+              yaEsta:'Ese RFC ya está registrado como sucursal.' },
+};
+let V = VOCAB.despacho;
+function aplicarVocabulario(tipo){
+  V = tipo === 'empresa' ? VOCAB.empresa : VOCAB.despacho;
+  const set = (id, v, html) => { const el = document.getElementById(id); if (el) el[html?'innerHTML':'textContent'] = v; };
+  set('sub-gestion', V.gestion);
+  set('sub-unidad', tipo === 'empresa' ? 'sucursal(es)' : 'cliente(s)');
+  set('tab-unidades-txt', V.Pl);
+  set('pano-titulo', 'Panorama ' + V.grupo);
+  set('btn-agregar', V.agregar);
+  set('alta-titulo', V.altaTit);
+  set('btn-alta', V.altaBtn);
+  set('txt-seleccione', V.seleccione);
+  set('alta-nota', V.altaNota);
+  set('sin-clientes-txt', V.vacio, true);
+  document.querySelectorAll('.u-sg').forEach(e => e.textContent = V.sg);
+  document.querySelectorAll('.u-pl').forEach(e => e.textContent = V.pl);
+}
+
+function verTab(t){
+  document.getElementById('tab-panorama').setAttribute('aria-selected', t==='panorama');
+  document.getElementById('tab-unidades').setAttribute('aria-selected', t==='unidades');
+  document.getElementById('vista-panorama').style.display = t==='panorama' ? 'block' : 'none';
+  document.getElementById('vista-unidades').style.display = t==='unidades' ? 'block' : 'none';
+  try { sessionStorage.setItem('cl_panel_tab', t); } catch(e){}
+  if (t === 'panorama' && RESUMEN) renderGraficas();
+}
 
 async function init(){
   const { data } = await sb.auth.getSession();
@@ -160,7 +351,7 @@ async function cargarPanel(user){
   const meta = user.user_metadata || {};
   if (meta.tipo !== 'despacho'){
     document.getElementById('login-msg').textContent =
-      'Esta cuenta no es de despacho. Si es cliente, entre por el portal de clientes.';
+      'Esta cuenta no es de despacho ni de matriz. Si es cliente, entre por el portal de clientes.';
     await sb.auth.signOut();
     return;
   }
@@ -186,6 +377,8 @@ async function cargarPanel(user){
   despacho = {
     nombre: meta.nombre_despacho || 'Mi Despacho',
     color: meta.color || '#1e3a5f',
+    // tipo_despacho del metadata es provisional; despacho-resumen trae el de la tabla despachos
+    tipo: (despacho && despacho.tipo) || meta.tipo_despacho || 'otro',
     clientes: dcRows.map(c => ({ rfc: c.cliente_rfc, empresa: c.empresa || c.cliente_rfc, numTrab: c.num_trabajadores || null })),
   };
 
@@ -194,6 +387,7 @@ async function cargarPanel(user){
   document.getElementById('nombre-despacho').textContent = despacho.nombre;
   document.title = despacho.nombre + ' · Panel';
   document.getElementById('num-clientes').textContent = despacho.clientes.length;
+  aplicarVocabulario(despacho.tipo);
 
   document.getElementById('pantalla-login').style.display = 'none';
   document.getElementById('pantalla-panel').style.display = 'block';
@@ -201,8 +395,18 @@ async function cargarPanel(user){
   const grid = document.getElementById('grid-clientes');
   if (!despacho.clientes.length){
     document.getElementById('sin-clientes').style.display = 'block';
+    document.getElementById('vista-panorama').style.display = 'none';
+    document.querySelector('.tabs').style.display = 'none';
+    // Sin empresas: solo queda la vista de alta
+    document.getElementById('vista-unidades').style.display = 'block';
+    grid.innerHTML = '';
     return;
   }
+  document.getElementById('sin-clientes').style.display = 'none';
+  document.querySelector('.tabs').style.display = 'flex';
+  let tabIni = 'panorama';
+  try { tabIni = sessionStorage.getItem('cl_panel_tab') || 'panorama'; } catch(e){}
+  verTab(tabIni === 'unidades' ? 'unidades' : 'panorama');
 
   grid.innerHTML = despacho.clientes.map((c,i)=>`
     <div class="card" id="cli-${i}">
@@ -216,8 +420,10 @@ async function cargarPanel(user){
       </div>
     </div>`).join('');
 
-  // Estadísticas en paralelo, un cliente a la vez sin mezclar RFCs
-  despacho.clientes.forEach((c,i)=>cargarStats(c,i));
+  // Un solo resumen consolidado para todo el panel. Si el endpoint no responde,
+  // las tarjetas vuelven al conteo anterior (un cliente a la vez, sin mezclar RFCs).
+  const okResumen = await cargarResumen();
+  if (!okResumen) despacho.clientes.forEach((c,i)=>cargarStats(c,i));
 }
 
 async function cargarStats(c,i){
@@ -252,6 +458,382 @@ async function cargarStats(c,i){
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════
+// PANORAMA CONSOLIDADO
+// ═══════════════════════════════════════════════════════════════════
+const fmtN = n => (n ?? 0).toLocaleString('es-MX');
+const fmtP = (x, dec=1) => x == null || !isFinite(x) ? '—' : (Math.round(x*Math.pow(10,dec))/Math.pow(10,dec)).toLocaleString('es-MX',{minimumFractionDigits:dec,maximumFractionDigits:dec}) + '%';
+const MES_CORTO = m => { const [y,mm] = m.split('-').map(Number); return new Date(Date.UTC(y,mm-1,15)).toLocaleDateString('es-MX',{month:'short',timeZone:'UTC'}).replace('.',''); };
+const MES_LARGO = m => { const [y,mm] = m.split('-').map(Number); return new Date(Date.UTC(y,mm-1,15)).toLocaleDateString('es-MX',{month:'long',year:'numeric',timeZone:'UTC'}); };
+
+// Asistencia: presente+retraso ÷ jornadas que debían trabajarse
+function pctAsis(a){
+  if (!a) return null;
+  const pres = (a.presente||0) + (a.retraso||0);
+  const base = pres + (a.falta_injustificada||0) + (a.falta_justificada||0) + (a.sin_registro||0);
+  return base ? pres / base * 100 : null;
+}
+function ultimo(arr){ return arr[arr.length-1]; }
+
+// Semáforo por empresa (siempre con texto, nunca solo color)
+function estadoDe(s){
+  const asis = pctAsis(s.asist);
+  const cob = s.contratos.total ? s.contratos.con / s.contratos.total : 1;
+  if (s.alertas.alta > 0 || s.actas_provisionales > 0 || cob < 0.5) return { k:'crit', t:'Atender', c:'var(--st-crit)', o:0 };
+  if (cob < 1 || (asis != null && asis < 90) || s.firmas_pendientes > 0) return { k:'warn', t:'Revisar', c:'var(--st-warn)', o:1 };
+  return { k:'ok', t:'En orden', c:'var(--st-ok)', o:2 };
+}
+
+async function cargarResumen(){
+  const cuerpo = document.getElementById('pano-cuerpo');
+  cuerpo.classList.add('cargando');
+  try {
+    const { data: sd } = await sb.auth.getSession();
+    const tok = sd?.session?.access_token || '';
+    const resp = await fetch('/api/despacho-resumen', {
+      method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+tok }, body:'{}',
+    });
+    const r = await resp.json().catch(()=>({}));
+    if (!resp.ok) throw new Error(r.error || ('Error ' + resp.status));
+    RESUMEN = r;
+    if (r.despacho?.tipo && r.despacho.tipo !== despacho.tipo){ despacho.tipo = r.despacho.tipo; aplicarVocabulario(despacho.tipo); }
+    renderPanorama();
+    renderTarjetas();
+    return true;
+  } catch(e){
+    console.warn('despacho-resumen:', e.message || e);
+    document.getElementById('pano-sub').textContent = 'No se pudo cargar el panorama consolidado: ' + (e.message || e);
+    return false;
+  } finally {
+    cuerpo.classList.remove('cargando');
+  }
+}
+
+function renderPanorama(){
+  const R = RESUMEN, S = R.sucursales, serie = R.serie;
+  const actual = ultimo(serie), previo = serie[serie.length-2];
+  const hoy = R.periodo.hoy, dia = Number(hoy.slice(8,10));
+  const ahora = new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  document.getElementById('pano-sub').textContent =
+    `${S.length} ${S.length===1?V.sg:V.pl} · ${MES_LARGO(actual.mes)} (al día ${dia}) · actualizado ${ahora}`;
+
+  const av = document.getElementById('pano-avisos');
+  av.innerHTML = (R.avisos||[]).length ? `<div class="avisos">⚠️ Algunos datos están incompletos: ${R.avisos.map(esc).join(' · ')}</div>` : '';
+
+  // ── KPI consolidados ──
+  const sum = f => S.reduce((a,s)=>a+(f(s)||0),0);
+  const plant = actual.plantilla, dPlant = previo ? plant - previo.plantilla : 0;
+  const asis = pctAsis(actual.asist), asisPrev = previo ? pctAsis(previo.asist) : null;
+  const prom = (actual.plantilla_inicio + actual.plantilla) / 2;
+  const rot = prom ? actual.bajas / prom * 100 : null;
+  const con = sum(s=>s.contratos.con), tot = sum(s=>s.contratos.total);
+  const alT = sum(s=>s.alertas.total), alA = sum(s=>s.alertas.alta);
+  const actas = sum(s=>s.actas_provisionales), firmas = sum(s=>s.firmas_pendientes);
+  const docs = sum(s=>s.docs_mes);
+  const fi = actual.asist?.falta_injustificada, ret = actual.asist?.retraso;
+  const nAtender = S.filter(s=>estadoDe(s).k==='crit').length;
+  const delta = (d, suf='') => d===0 ? 'igual que el mes anterior' : (d>0?'▲ ':'▼ ') + fmtN(Math.abs(d)) + suf + ' vs. mes anterior';
+  const kpis = [
+    { k:'Plantilla activa', v:fmtN(plant), d: previo ? delta(dPlant) : '' },
+    { k:'Asistencia del mes', v:fmtP(asis), d: asisPrev!=null && asis!=null ? `${MES_CORTO(previo.mes)}: ${fmtP(asisPrev)}` : 'Presente o con retardo' },
+    { k:'Faltas injustificadas', v: fi==null?'—':fmtN(fi), d:`En ${MES_LARGO(actual.mes).split(' ')[0]} · ${fmtN(actas)} acta(s) sin cerrar` },
+    { k:'Retardos', v: ret==null?'—':fmtN(ret), d:'Jornadas con retardo en el mes' },
+    { k:'Rotación del mes', v:fmtP(rot), d:`${fmtN(actual.bajas)} baja(s) · ${fmtN(actual.altas)} alta(s)` },
+    { k:'Cobertura de contratos', v: tot ? fmtP(con/tot*100,0) : '—', d:`${fmtN(con)} de ${fmtN(tot)} activos con contrato` },
+    { k:'Alertas activas', v:fmtN(alT), d:`${fmtN(alA)} de urgencia alta · ${fmtN(firmas)} firma(s) pendiente(s)` },
+    { k:`${V.Pl} por atender`, v:fmtN(nAtender), d:`de ${fmtN(S.length)} · ${fmtN(docs)} documento(s) generados este mes` },
+  ];
+  document.getElementById('kpis').innerHTML = kpis.map(x=>`
+    <div class="kpi"><div class="k">${esc(x.k)}</div><div class="v">${x.v}</div><div class="d">${esc(x.d)}</div></div>`).join('');
+
+  renderGraficas();
+  renderTabla();
+}
+
+// ── Utilidades SVG ──
+const NS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, attrs={}){ const t = svgEl('text', { x, y, ...attrs }, parent); t.textContent = s; return t; }
+function escala(max){ // tope "redondo" y 4 marcas
+  if (!max || max <= 0) return { top:1, ticks:[0,1] };
+  const p = Math.pow(10, Math.floor(Math.log10(max))), n = max / p;
+  const paso = (n <= 1 ? 0.25 : n <= 2 ? 0.5 : n <= 5 ? 1 : 2) * p;
+  const top = Math.ceil(max / paso) * paso, ticks = [];
+  for (let v = 0; v <= top + 1e-9; v += paso) ticks.push(Math.round(v*1000)/1000);
+  return { top, ticks };
+}
+// Barra con extremo redondeado (4px) anclada a la línea base
+function barraV(g, x, y0, w, h, fill, haciaArriba=true){
+  const r = Math.min(4, w/2, Math.abs(h));
+  if (Math.abs(h) < 0.5) return null;
+  const d = haciaArriba
+    ? `M${x},${y0} V${y0-h+r} Q${x},${y0-h} ${x+r},${y0-h} H${x+w-r} Q${x+w},${y0-h} ${x+w},${y0-h+r} V${y0} Z`
+    : `M${x},${y0} V${y0+h-r} Q${x},${y0+h} ${x+r},${y0+h} H${x+w-r} Q${x+w},${y0+h} ${x+w},${y0+h-r} V${y0} Z`;
+  return svgEl('path', { d, fill, class:'mk' }, g);
+}
+function barraH(g, x0, y, w, h, fill){
+  if (w < 0.5) return null;
+  const r = Math.min(4, h/2, w);
+  return svgEl('path', { d:`M${x0},${y} H${x0+w-r} Q${x0+w},${y} ${x0+w},${y+r} V${y+h-r} Q${x0+w},${y+h} ${x0+w-r},${y+h} H${x0} Z`, fill, class:'mk' }, g);
+}
+
+// ── Tooltip ──
+const TT = document.getElementById('tt');
+function mostrarTT(ev, titulo, filas){
+  TT.replaceChildren();
+  const t = document.createElement('div'); t.className = 'tt-t'; t.textContent = titulo; TT.appendChild(t);
+  for (const f of filas){
+    const r = document.createElement('div'); r.className = 'tt-r';
+    if (f.color){ const i = document.createElement('i'); i.style.background = f.color; r.appendChild(i); }
+    const b = document.createElement('b'); b.textContent = f.v; r.appendChild(b);
+    r.appendChild(document.createTextNode(' ' + f.k)); TT.appendChild(r);
+  }
+  TT.style.display = 'block';
+  const x = ev.clientX ?? (ev.target.getBoundingClientRect().left), y = ev.clientY ?? (ev.target.getBoundingClientRect().top);
+  const w = TT.offsetWidth, h = TT.offsetHeight;
+  TT.style.left = Math.min(window.innerWidth - w - 8, x + 14) + 'px';
+  TT.style.top = Math.max(8, y - h - 12) + 'px';
+}
+function ocultarTT(){ TT.style.display = 'none'; }
+function hitArea(g, x, y, w, h, titulo, filas, marca){
+  const r = svgEl('rect', { x, y, width:Math.max(w,1), height:Math.max(h,1), class:'hit', tabindex:0 }, g);
+  const on = ev => { if (marca) marca.classList.add('on'); mostrarTT(ev, titulo, filas); };
+  const off = () => { if (marca) marca.classList.remove('on'); ocultarTT(); };
+  r.addEventListener('pointermove', on); r.addEventListener('pointerleave', off);
+  r.addEventListener('focus', on); r.addEventListener('blur', off);
+  return r;
+}
+function tablaDatos(cont, cab, filas){
+  const d = document.createElement('details'); d.className = 'datos';
+  const s = document.createElement('summary'); s.textContent = 'Ver datos'; d.appendChild(s);
+  const t = document.createElement('table');
+  const tr0 = document.createElement('tr'); cab.forEach(c=>{ const th=document.createElement('th'); th.textContent=c; tr0.appendChild(th); }); t.appendChild(tr0);
+  filas.forEach(f=>{ const tr=document.createElement('tr'); f.forEach(c=>{ const td=document.createElement('td'); td.textContent=c; tr.appendChild(td); }); t.appendChild(tr); });
+  d.appendChild(t); cont.appendChild(d);
+}
+function lienzo(id, alto){
+  const cont = document.getElementById(id); cont.replaceChildren();
+  const ancho = Math.max(280, cont.clientWidth || 480);
+  const svg = svgEl('svg', { viewBox:`0 0 ${ancho} ${alto}`, height:alto, role:'img' }, cont);
+  return { cont, svg, ancho, alto };
+}
+function etiquetaMes(m, i, n){ return MES_CORTO(m) + (i === n-1 ? '*' : ''); }
+
+// Columnas verticales de una serie (plantilla)
+function graficaColumnas(id, puntos, nombre){
+  const { cont, svg, ancho, alto } = lienzo(id, 210);
+  const M = { l:40, r:8, t:18, b:26 }, W = ancho-M.l-M.r, H = alto-M.t-M.b;
+  const { top, ticks } = escala(Math.max(...puntos.map(p=>p.v), 1));
+  const g = svgEl('g', {}, svg);
+  ticks.forEach(v => { const y = M.t + H - v/top*H; svgEl('line', { x1:M.l, x2:ancho-M.r, y1:y, y2:y, stroke: v===0?'var(--eje)':'var(--grid)' }, g); txt(g, M.l-6, y+4, fmtN(v), { 'text-anchor':'end' }); });
+  const paso = W / puntos.length, bw = Math.min(46, paso*0.56);
+  puntos.forEach((p,i) => {
+    const x = M.l + i*paso + (paso-bw)/2, h = p.v/top*H, y0 = M.t+H;
+    const mk = barraV(g, x, y0, bw, h, 'var(--s1)');
+    txt(g, x+bw/2, y0+16, etiquetaMes(p.mes, i, puntos.length), { 'text-anchor':'middle' });
+    if (i === puntos.length-1 || i === 0) txt(g, x+bw/2, y0-h-6, fmtN(p.v), { 'text-anchor':'middle', class:'lbl' });
+    hitArea(g, M.l+i*paso, M.t, paso, H+4, MES_LARGO(p.mes), [{ k:nombre, v:fmtN(p.v), color:'var(--s1)' }, ...(p.extra||[])], mk);
+  });
+  tablaDatos(cont, ['Mes', nombre], puntos.map(p=>[MES_LARGO(p.mes), fmtN(p.v)]));
+}
+
+// Barras divergentes: altas arriba, bajas abajo, una sola escala
+function graficaMovimientos(id, serie){
+  const { cont, svg, ancho, alto } = lienzo(id, 210);
+  const M = { l:40, r:8, t:14, b:26 }, W = ancho-M.l-M.r, H = alto-M.t-M.b;
+  const maxV = Math.max(1, ...serie.map(s=>Math.max(s.altas, s.bajas)));
+  const { top, ticks } = escala(maxV);
+  const y0 = M.t + H/2, k = (H/2)/top;
+  const g = svgEl('g', {}, svg);
+  ticks.forEach(v => { [y0-v*k, y0+v*k].forEach((y,j)=>{ if (v===0 && j) return; svgEl('line',{x1:M.l,x2:ancho-M.r,y1:y,y2:y,stroke:v===0?'var(--eje)':'var(--grid)'},g); txt(g,M.l-6,y+4,fmtN(v),{'text-anchor':'end'}); }); });
+  const paso = W/serie.length, bw = Math.min(40, paso*0.5);
+  serie.forEach((s,i)=>{
+    const x = M.l + i*paso + (paso-bw)/2;
+    const a = barraV(g, x, y0-1, bw, s.altas*k, 'var(--s1)', true);
+    const b = barraV(g, x, y0+1, bw, s.bajas*k, 'var(--s8)', false);
+    txt(g, x+bw/2, alto-8, etiquetaMes(s.mes, i, serie.length), { 'text-anchor':'middle' });
+    hitArea(g, M.l+i*paso, M.t, paso, H, MES_LARGO(s.mes), [
+      { k:'altas', v:fmtN(s.altas), color:'var(--s1)' }, { k:'bajas', v:fmtN(s.bajas), color:'var(--s8)' },
+      { k:'neto', v:(s.altas-s.bajas>0?'+':'')+fmtN(s.altas-s.bajas) }], null);
+    [a,b].forEach(m=>m && m.setAttribute('pointer-events','none'));
+  });
+  tablaDatos(cont, ['Mes','Altas','Bajas','Neto'], serie.map(s=>[MES_LARGO(s.mes), fmtN(s.altas), fmtN(s.bajas), fmtN(s.altas-s.bajas)]));
+}
+
+// Línea de % de asistencia con cruz que sigue al puntero
+function graficaLineaPct(id, serie){
+  const { cont, svg, ancho, alto } = lienzo(id, 210);
+  const M = { l:44, r:14, t:18, b:26 }, W = ancho-M.l-M.r, H = alto-M.t-M.b;
+  const vals = serie.map(s=>pctAsis(s.asist));
+  const validos = vals.filter(v=>v!=null);
+  const g = svgEl('g', {}, svg);
+  if (!validos.length){ txt(g, ancho/2, alto/2, 'Sin registros de asistencia en el periodo', { 'text-anchor':'middle' }); return; }
+  // Eje desde un piso redondo (el % rara vez baja de 60) — se indica en el eje
+  const minV = Math.min(...validos), piso = Math.max(0, Math.floor((minV-5)/10)*10);
+  const ticks = []; for (let v = piso; v <= 100; v += (100-piso) <= 20 ? 5 : 10) ticks.push(v);
+  const Y = v => M.t + H - (v-piso)/(100-piso)*H;
+  ticks.forEach(v=>{ svgEl('line',{x1:M.l,x2:ancho-M.r,y1:Y(v),y2:Y(v),stroke:v===piso?'var(--eje)':'var(--grid)'},g); txt(g,M.l-6,Y(v)+4,v+'%',{'text-anchor':'end'}); });
+  const paso = W/serie.length, X = i => M.l + i*paso + paso/2;
+  let d = ''; vals.forEach((v,i)=>{ if (v==null) return; d += (d?' L':'M') + X(i) + ',' + Y(v); });
+  svgEl('path', { d, fill:'none', stroke:'var(--s1)', 'stroke-width':2, 'stroke-linejoin':'round' }, g);
+  const cruz = svgEl('line', { y1:M.t, y2:M.t+H, stroke:'var(--eje)', 'stroke-dasharray':'3 3', visibility:'hidden' }, g);
+  vals.forEach((v,i)=>{
+    txt(g, X(i), alto-8, etiquetaMes(serie[i].mes, i, serie.length), { 'text-anchor':'middle' });
+    if (v==null) return;
+    svgEl('circle', { cx:X(i), cy:Y(v), r:4, fill:'var(--s1)', stroke:'#fff', 'stroke-width':2 }, g);
+    if (i === vals.length-1 || i === 0) txt(g, X(i), Y(v)-10, fmtP(v), { 'text-anchor':'middle', class:'lbl' });
+  });
+  serie.forEach((s,i)=>{
+    const a = s.asist || {};
+    const r = hitArea(g, M.l+i*paso, M.t, paso, H, MES_LARGO(s.mes), [
+      { k:'asistencia', v:fmtP(vals[i]), color:'var(--s1)' },
+      { k:'faltas injustificadas', v:fmtN(a.falta_injustificada) }, { k:'retardos', v:fmtN(a.retraso) }], null);
+    r.addEventListener('pointermove', ()=>{ cruz.setAttribute('x1',X(i)); cruz.setAttribute('x2',X(i)); cruz.setAttribute('visibility','visible'); });
+    r.addEventListener('pointerleave', ()=>cruz.setAttribute('visibility','hidden'));
+  });
+  tablaDatos(cont, ['Mes','Asistencia','Presente','Retardo','F. injust.','F. just.','Sin registro'], serie.map((s,i)=>{ const a=s.asist||{}; return [MES_LARGO(s.mes), fmtP(vals[i]), fmtN(a.presente), fmtN(a.retraso), fmtN(a.falta_injustificada), fmtN(a.falta_justificada), fmtN(a.sin_registro)]; }));
+}
+
+// Barra 100% apilada de las jornadas del mes (5 categorías, orden fijo de la paleta)
+const CATS_JORNADA = [
+  { k:'presente', t:'Presente', c:'var(--s1)' },
+  { k:'retraso', t:'Retardo', c:'var(--s2)' },
+  { k:'falta_justificada', t:'Falta justificada', c:'var(--s3)' },
+  { k:'falta_injustificada', t:'Falta injustificada', c:'var(--s4)' },
+  { k:'sin_registro', t:'Sin registro', c:'var(--s5)' },
+];
+function graficaJornadas(id, asist){
+  document.getElementById('ley-jornadas').innerHTML = CATS_JORNADA.map(c=>`<span><i style="background:${c.c}"></i>${c.t}</span>`).join('');
+  const { cont, svg, ancho } = lienzo(id, 120);
+  const g = svgEl('g', {}, svg);
+  const a = asist || {}, total = CATS_JORNADA.reduce((s,c)=>s+(a[c.k]||0),0);
+  if (!total){ txt(g, ancho/2, 50, 'Sin registros de asistencia este mes', { 'text-anchor':'middle' }); return; }
+  const x0 = 0, W = ancho, y = 18, h = 40;
+  let x = x0;
+  const segs = CATS_JORNADA.map(c=>({ ...c, v:a[c.k]||0 })).filter(c=>c.v>0);
+  segs.forEach((c,j)=>{
+    const w = c.v/total*W, gap = j < segs.length-1 ? 2 : 0;
+    const r = (j===0 || j===segs.length-1) ? 4 : 0;
+    const mk = svgEl('rect', { x, y, width:Math.max(w-gap,0.5), height:h, rx:r, fill:c.c, class:'mk' }, g);
+    const pct = c.v/total*100;
+    if (w > 56) txt(g, x+6, y+h+16, fmtP(pct,0), { class:'lbl' });
+    hitArea(g, x, y-4, w, h+8, c.t, [{ k:'jornadas', v:fmtN(c.v), color:c.c }, { k:'del total', v:fmtP(pct) }], mk);
+    x += w;
+  });
+  txt(g, 0, y+h+34, `${fmtN(total)} jornadas registradas`, {});
+  tablaDatos(cont, ['Tipo de jornada','Jornadas','%'], segs.map(c=>[c.t, fmtN(c.v), fmtP(c.v/total*100)]));
+}
+
+// Barras horizontales por empresa (una sola serie, ordenadas)
+function graficaBarrasH(id, filas, fmt, opts={}){
+  const n = filas.length, fila = 26;
+  const { cont, svg, ancho } = lienzo(id, Math.max(80, n*fila + 30));
+  const g = svgEl('g', {}, svg);
+  if (!n){ txt(g, ancho/2, 40, 'Sin datos', { 'text-anchor':'middle' }); return; }
+  const lw = Math.min(190, ancho*0.38), M = { l:lw+8, r:52 }, W = ancho - M.l - M.r;
+  const maxV = opts.max || Math.max(1, ...filas.map(f=>f.v||0));
+  filas.forEach((f,i)=>{
+    const y = 8 + i*fila;
+    const maxC = Math.max(8, Math.floor(lw / 6.6)); // ~6.6 px por carácter a 11px
+    let nombre = f.t; if (nombre.length > maxC) nombre = nombre.slice(0, maxC-1) + '…';
+    txt(g, M.l-8, y+13, nombre, { 'text-anchor':'end', class:'lbl' });
+    const w = f.v==null ? 0 : f.v/maxV*W;
+    const mk = barraH(g, M.l, y+2, w, 16, 'var(--s1)');
+    txt(g, M.l+w+6, y+14, f.v==null ? 'sin datos' : fmt(f.v), {});
+    hitArea(g, 0, y, ancho, fila, f.t, f.tt || [{ k:'', v: f.v==null?'sin datos':fmt(f.v), color:'var(--s1)' }], mk);
+  });
+  if (opts.ref != null){
+    const xr = M.l + opts.ref/maxV*W;
+    svgEl('line', { x1:xr, x2:xr, y1:2, y2:8+n*fila, stroke:'var(--ink2)', 'stroke-dasharray':'4 3' }, g);
+    txt(g, xr, 8+n*fila+14, 'Promedio ' + fmt(opts.ref), { 'text-anchor':'middle' });
+  }
+  tablaDatos(cont, [V.Sg, opts.col || 'Valor'], filas.map(f=>[f.t, f.v==null?'sin datos':fmt(f.v)]));
+}
+
+function renderGraficas(){
+  if (!RESUMEN || document.getElementById('vista-panorama').style.display === 'none') return;
+  const serie = RESUMEN.serie, S = RESUMEN.sucursales;
+  graficaColumnas('g-plantilla', serie.map(s=>({ mes:s.mes, v:s.plantilla,
+    extra:[{ k:'altas', v:fmtN(s.altas) }, { k:'bajas', v:fmtN(s.bajas) }] })), 'trabajadores');
+  graficaMovimientos('g-movimientos', serie);
+  graficaLineaPct('g-asistencia', serie);
+  graficaJornadas('g-jornadas', ultimo(serie).asist);
+  const asisSuc = S.map(s=>({ t:s.empresa, v:pctAsis(s.asist), tt:[
+      { k:'asistencia', v:fmtP(pctAsis(s.asist)), color:'var(--s1)' },
+      { k:'faltas injustificadas', v:fmtN(s.asist?.falta_injustificada) }, { k:'retardos', v:fmtN(s.asist?.retraso) }] }))
+    .sort((a,b)=>(b.v??-1)-(a.v??-1));
+  graficaBarrasH('g-asis-suc', asisSuc, v=>fmtP(v), { max:100, ref:pctAsis(ultimo(serie).asist), col:'Asistencia' });
+  const plSuc = S.map(s=>({ t:s.empresa, v:ultimo(s.serie).plantilla })).sort((a,b)=>b.v-a.v);
+  graficaBarrasH('g-plant-suc', plSuc, v=>fmtN(v), { col:'Plantilla' });
+}
+
+// ── Tabla comparativa ──
+let ORDEN = { col:'estado', asc:true };
+const COLS = [
+  { k:'empresa', t:()=>V.Sg, v:s=>s.empresa, f:s=>`${esc(s.empresa)}<small>${esc(s.rfc)}</small>`, cls:'emp' },
+  { k:'plantilla', t:()=>'Plantilla', v:s=>ultimo(s.serie).plantilla, f:s=>fmtN(ultimo(s.serie).plantilla) },
+  { k:'mov', t:()=>'Altas / bajas', v:s=>ultimo(s.serie).altas-ultimo(s.serie).bajas, f:s=>`${fmtN(ultimo(s.serie).altas)} / ${fmtN(ultimo(s.serie).bajas)}` },
+  { k:'asis', t:()=>'Asistencia', v:s=>pctAsis(s.asist) ?? -1, f:s=>fmtP(pctAsis(s.asist)) },
+  { k:'fi', t:()=>'Faltas inj.', v:s=>s.asist?.falta_injustificada ?? -1, f:s=>s.asist?fmtN(s.asist.falta_injustificada):'—' },
+  { k:'ret', t:()=>'Retardos', v:s=>s.asist?.retraso ?? -1, f:s=>s.asist?fmtN(s.asist.retraso):'—' },
+  { k:'contr', t:()=>'Contratos', v:s=>s.contratos.total ? s.contratos.con/s.contratos.total : -1, f:s=>s.contratos.total ? `${fmtP(s.contratos.con/s.contratos.total*100,0)} <small style="color:var(--ink3)">(${s.contratos.con}/${s.contratos.total})</small>` : '—' },
+  { k:'alertas', t:()=>'Alertas', v:s=>s.alertas.total, f:s=>`${fmtN(s.alertas.total)}${s.alertas.alta?` <small style="color:var(--ink3)">(${s.alertas.alta} alta)</small>`:''}` },
+  { k:'actas', t:()=>'Actas', v:s=>s.actas_provisionales, f:s=>fmtN(s.actas_provisionales) },
+  { k:'firmas', t:()=>'Firmas', v:s=>s.firmas_pendientes, f:s=>fmtN(s.firmas_pendientes) },
+];
+// Estado va justo después del nombre: es lo primero que se busca
+COLS.splice(1, 0, { k:'estado', t:()=>'Estado', v:s=>estadoDe(s).o, f:s=>{ const e=estadoDe(s); return `<span class="estado"><span class="pt" style="background:${e.c}"></span>${e.t}</span>`; } });
+function ordenarPor(k){ ORDEN = { col:k, asc: ORDEN.col===k ? !ORDEN.asc : (k==='empresa'||k==='estado') }; renderTabla(); }
+function renderTabla(){
+  const S = RESUMEN.sucursales.map((s,i)=>({ ...s, _i: despacho.clientes.findIndex(c=>String(c.rfc).toUpperCase()===s.rfc) }));
+  const col = COLS.find(c=>c.k===ORDEN.col) || COLS[0];
+  S.sort((a,b)=>{ const x=col.v(a), y=col.v(b); const r = typeof x==='string' ? x.localeCompare(y,'es') : x-y; return ORDEN.asc ? r : -r; });
+  const flecha = k => ORDEN.col===k ? (ORDEN.asc?' ▲':' ▼') : '';
+  const serie = RESUMEN.serie, a = ultimo(serie);
+  const sum = f => RESUMEN.sucursales.reduce((t,s)=>t+(f(s)||0),0);
+  const con = sum(s=>s.contratos.con), tot = sum(s=>s.contratos.total);
+  document.getElementById('tabla-comp').innerHTML = `
+    <thead><tr>${COLS.map(c=>`<th onclick="ordenarPor('${c.k}')" aria-sort="${ORDEN.col===c.k?(ORDEN.asc?'ascending':'descending'):'none'}">${esc(c.t())}${flecha(c.k)}</th>`).join('')}<th></th></tr></thead>
+    <tbody>${S.map(s=>`<tr>${COLS.map(c=>`<td class="${c.cls||''}">${c.f(s)}</td>`).join('')}
+      <td>${s._i>=0?`<button class="btn btn-o btn-s" onclick="entrarAlDashboard(${s._i})">Entrar →</button>`:''}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td></td><td>${fmtN(a.plantilla)}</td><td>${fmtN(a.altas)} / ${fmtN(a.bajas)}</td>
+      <td>${fmtP(pctAsis(a.asist))}</td><td>${a.asist?fmtN(a.asist.falta_injustificada):'—'}</td><td>${a.asist?fmtN(a.asist.retraso):'—'}</td>
+      <td>${tot?fmtP(con/tot*100,0):'—'}</td><td>${fmtN(sum(s=>s.alertas.total))}</td><td>${fmtN(sum(s=>s.actas_provisionales))}</td><td>${fmtN(sum(s=>s.firmas_pendientes))}</td><td></td></tr></tfoot>`;
+}
+
+// Tarjetas de la pestaña de empresas con los números del resumen
+function renderTarjetas(){
+  despacho.clientes.forEach((c,i)=>{
+    const s = RESUMEN.sucursales.find(x=>x.rfc===String(c.rfc).toUpperCase());
+    const el = document.getElementById('stats-'+i);
+    if (!el || !s) return;
+    const e = estadoDe(s);
+    el.innerHTML = `
+      <span class="stat"><strong>${fmtN(ultimo(s.serie).plantilla)}</strong>Trabajadores</span>
+      <span class="stat"><strong>${fmtP(pctAsis(s.asist),0)}</strong>Asistencia/mes</span>
+      <span class="stat"><strong>${s.contratos.total?fmtP(s.contratos.con/s.contratos.total*100,0):'—'}</strong>Con contrato</span>
+      <span class="stat"><strong>${fmtN(s.alertas.total)}</strong>Alertas</span>
+      <span class="estado" style="align-self:center;"><span class="pt" style="background:${e.c}"></span>${e.t}</span>`;
+  });
+}
+
+function descargarCSV(){
+  if (!RESUMEN) return;
+  const q = v => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const num = x => x==null ? '' : String(Math.round(x*10)/10);
+  const filas = [[V.Sg,'RFC','Plantilla','Altas del mes','Bajas del mes','Asistencia %','Presente','Retardos','Faltas injustificadas','Faltas justificadas','Sin registro','Con contrato','Activos','Alertas activas','Alertas alta','Actas abiertas','Firmas pendientes','Documentos del mes','Estado']];
+  RESUMEN.sucursales.forEach(s=>{ const u=ultimo(s.serie), a=s.asist||{};
+    filas.push([s.empresa, s.rfc, u.plantilla, u.altas, u.bajas, num(pctAsis(s.asist)), a.presente, a.retraso, a.falta_injustificada, a.falta_justificada, a.sin_registro,
+      s.contratos.con, s.contratos.total, s.alertas.total, s.alertas.alta, s.actas_provisionales, s.firmas_pendientes, s.docs_mes, estadoDe(s).t]); });
+  const csv = '﻿' + filas.map(f=>f.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  a.download = `panorama-${ultimo(RESUMEN.serie).mes}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+let _rsz; window.addEventListener('resize', ()=>{ clearTimeout(_rsz); _rsz = setTimeout(renderGraficas, 150); });
+
 const HERRAMIENTAS = [
   // ── Gestión ──
   { cat:'Gestión del personal', icon:'📋', nombre:'Expedientes y asistencias',      url:'asistencias-vacaciones.html' },
@@ -283,7 +865,7 @@ function gestionar(i){
   const c = despacho.clientes[i];
   sessionStorage.setItem('cl_gestion', JSON.stringify({
     rfc: c.rfc, empresa: c.empresa || c.rfc, despacho: despacho.nombre, color: despacho.color,
-    numTrab: c.numTrab || null,
+    numTrab: c.numTrab || null, tipo: despacho.tipo,
   }));
   // Mostrar panel de herramientas en lugar de ir directamente
   mostrarHerramientas(c);
@@ -297,7 +879,7 @@ function mostrarHerramientas(c){
         <div style="font-size:14px;font-weight:700;">Gestionando: ${esc(c.empresa||c.rfc)}</div>
         <div style="font-size:11px;opacity:.75;">RFC: ${esc(c.rfc)} · Cualquier documento o registro se guarda en este expediente</div>
       </div>
-      <button class="btn btn-o" style="font-size:12px;padding:6px 14px;background:#fff;color:var(--acento);border:2px solid #fff;font-weight:700;" onclick="document.getElementById('area-herramientas').innerHTML='';document.getElementById('grid-clientes').style.display='grid';">← Cambiar de cliente</button>
+      <button class="btn btn-o" style="font-size:12px;padding:6px 14px;background:#fff;color:var(--acento);border:2px solid #fff;font-weight:700;" onclick="document.getElementById('area-herramientas').innerHTML='';document.getElementById('grid-clientes').style.display='grid';">← Cambiar de ${V.sg}</button>
     </div>
     ${(() => {
       const cats = [...new Set(HERRAMIENTAS.map(h=>h.cat))];
@@ -337,7 +919,7 @@ async function altaCliente(){
     msg.textContent = 'El RFC "'+rfc+'" no tiene formato válido. Debe ser de 12 caracteres (persona moral, ej. ABC010101AB1) o 13 (persona física, ej. ABCD010101AB1).';
     return;
   }
-  if(despacho.clientes.some(c=>String(c.rfc).toUpperCase()===rfcLimpio)){ msg.textContent = 'Ese RFC ya está en su cartera.'; return; }
+  if(despacho.clientes.some(c=>String(c.rfc).toUpperCase()===rfcLimpio)){ msg.textContent = V.yaEsta; return; }
 
   msg.style.color = 'var(--ink3)'; msg.textContent = 'Agregando…';
   try {
@@ -349,7 +931,7 @@ async function altaCliente(){
       body: JSON.stringify({ accion: 'agregar', rfc: rfcLimpio, empresa, num_trabajadores: numTrabRaw }),
     });
     const resAgregar = await respAgregar.json().catch(() => ({}));
-    if (!respAgregar.ok) throw new Error(resAgregar.error || 'Error al agregar cliente.');
+    if (!respAgregar.ok) throw new Error(resAgregar.error || 'Error al agregar.');
     document.getElementById('nc-empresa').value = '';
     document.getElementById('nc-rfc').value = '';
     document.getElementById('nc-trab').value = '';
@@ -367,14 +949,14 @@ function entrarAlDashboard(i){
   const c = despacho.clientes[i];
   sessionStorage.setItem('cl_gestion', JSON.stringify({
     rfc: c.rfc, empresa: c.empresa || c.rfc, despacho: despacho.nombre, color: despacho.color,
-    numTrab: c.numTrab || null,
+    numTrab: c.numTrab || null, tipo: despacho.tipo,
   }));
   window.location.href = 'portal-cliente.html';
 }
 
 async function quitarCliente(i){
   const c = despacho.clientes[i];
-  if (!confirm(`¿Quitar "${c.empresa || c.rfc}" de su cartera?\n\nEsta acción desvincula al cliente de su despacho. Sus datos no se eliminan de la plataforma.`)) return;
+  if (!confirm(V.quitarConf.replace('{n}', c.empresa || c.rfc))) return;
   try {
     const { data: sd } = await sb.auth.getSession();
     const tok = sd?.session?.access_token || '';
@@ -384,7 +966,7 @@ async function quitarCliente(i){
       body: JSON.stringify({ accion: 'quitar', rfc: c.rfc }),
     });
     const res = await resp.json().catch(()=>({}));
-    if (!resp.ok) throw new Error(res.error || `Error ${resp.status} al quitar cliente.`);
+    if (!resp.ok) throw new Error(res.error || `Error ${resp.status} al quitar.`);
     const { data: { user: userActual } } = await sb.auth.getUser();
     cargarPanel(userActual);
   } catch(e) {
@@ -394,6 +976,7 @@ async function quitarCliente(i){
 
 async function salir(){
   sessionStorage.removeItem('cl_gestion');
+  sessionStorage.removeItem('cl_panel_tab');
   await sb.auth.signOut();
   location.reload();
 }

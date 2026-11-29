@@ -59,6 +59,17 @@ Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Ante
 - El panel de administración ("Firmas electrónicas", sidebar → Operación de `dashboard-compliance.html`) se agregó en el PR #114: totales agregados, tabla por cliente con saldo/conteo de firmas por estado, y modal de detalle + ajuste de créditos por cliente. Se alimenta de `netlify/functions/firmas-admin-resumen.js` (solo lectura, admin-only, agrega `firmas_creditos` + `firmas_electronicas` por RFC).
 - **Pendiente, no bloqueante**: `firmas_creditos`/`firmas_creditos_log` siguen sin tener su `CREATE TABLE` en `supabase/migrations/` — solo su fix de RLS. Si se vuelve a tocar el esquema de estas tablas, considera traer también la definición base a una migración versionada, para dejar de depender de `EJECUTAR-CREDITOS-FIRMAS.sql` como fuente de verdad.
 
+## Panel de despacho / matriz y sucursales (noviembre 2026)
+
+`panel-despacho.html` sirve a dos tipos de cuenta con los mismos datos: despachos (cartera de clientes) y empresas con sucursales. Lo decide `despachos.tipo`: con `'empresa'` el panel habla de "Matriz y sucursales"; con cualquier otro valor (`contador`, `abogado`, `rrhh`, `otro`) habla de "clientes". El admin lo elige al crear la cuenta o lo cambia después en dashboard-compliance → Despachos, con la acción `actualizar_tipo` de `gestionar-despachos.js`.
+
+- **Una sucursal = un RFC** (un renglón en `despacho_clientes`). No existe una dimensión de sucursal dentro de un mismo RFC: `trabajadores` no tiene columna de sucursal, centro de trabajo ni registro patronal. Una empresa con varias sucursales bajo el mismo RFC hoy se ve como una sola unidad. Soportarlo requeriría agregar esa columna y filtrarla en todas las páginas.
+- **Pestaña "Panorama general"**: KPI y gráficas consolidadas de todos los RFC de la cuenta, más el comparativo por sucursal. Todo sale de una sola llamada a `/api/despacho-resumen` (`netlify/functions/despacho-resumen.js`, solo lectura, cálculos en `_resumen-cartera.js`), que siempre filtra por los RFC activos de la cartera. Los conteos de asistencias usan `count: 'exact', head: true` y las demás lecturas se paginan. Pruebas: `node tests/resumen-cartera.test.js`.
+- **Antes** las tarjetas hacían 3 llamadas a `mutar-datos-cliente` por empresa (límite de 60/min por IP) y contaban los renglones devueltos. Como PostgREST regresa máximo 1,000, "asistencias del mes" se topaba en 1,000 en empresas grandes. Ese conteo sigue como respaldo, solo si `despacho-resumen` falla.
+- **Definición de asistencia del panel**: (presente + retraso) ÷ (presente + retraso + falta_injustificada + falta_justificada + sin_registro). No cuenta descansos, festivos, vacaciones, permisos ni incapacidades. `reportes-gerenciales.html` usa otra base: todos los renglones, o los días hábiles con huecos virtuales. Por eso los porcentajes pueden no coincidir exactamente entre las dos páginas.
+- Las gráficas son SVG propio, sin librería, igual que el resto del repo (que no usa Chart.js).
+- `cl_gestion` ahora incluye `tipo`, para que el portal diga "← Volver a la matriz" en lugar de "← Volver a mi cartera".
+
 ## GEO / posicionamiento en motores de IA (noviembre 2026)
 
 Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral como **software de Recursos Humanos en México** (junto a Worky, Runa, Factorial y Sora) y no como "servicio jurídico".

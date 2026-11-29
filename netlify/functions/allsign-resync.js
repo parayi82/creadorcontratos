@@ -9,7 +9,7 @@
 
 'use strict';
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, reportError } = require('./_security');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
 
@@ -121,7 +121,7 @@ exports.handler = async (event) => {
 
     // ── 4. Completado: guardar PDF de evidencia ───────────────────────────────
     let pdfPath = null;
-    let evidenceDebug = {};
+    const evidenceDebug = {};
     try {
       // Intentar /evidence y /download; el que devuelva PDF válido gana
       const endpoints = [

@@ -165,7 +165,7 @@ exports.handler = async (event) => {
         try {
           const errText = await res.text();
           debug[label].errorBody = errText.slice(0, 500);
-        } catch {}
+        } catch { /* sin cuerpo de error: se sigue con el siguiente intento */ }
         continue;
       }
 
@@ -196,7 +196,7 @@ exports.handler = async (event) => {
           });
           debug[label].redirect = { status: r2.status, ct: r2.headers.get('content-type') || '' };
           if (!r2.ok) {
-            try { debug[label].redirect.errorBody = (await r2.text()).slice(0, 300); } catch {}
+            try { debug[label].redirect.errorBody = (await r2.text()).slice(0, 300); } catch { /* sin cuerpo de error */ }
             continue;
           }
           pdfBuffer = Buffer.from(await r2.arrayBuffer());

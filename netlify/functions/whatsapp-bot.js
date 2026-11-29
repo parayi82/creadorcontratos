@@ -284,7 +284,7 @@ async function procesarMensaje(from, tipo, msgBody, buttonId) {
   }
 
   // Obtener estado actual
-  let conv = await convGet(from);
+  const conv = await convGet(from);
   const paso  = conv?.paso  || 'inicio';
   const datos = conv?.datos || {};
 

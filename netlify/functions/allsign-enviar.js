@@ -24,7 +24,7 @@
 
 'use strict';
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, reportError, maskEmail } = require('./_security');
 const { checkRateLimit, rateLimitResponse }  = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -101,14 +101,15 @@ exports.handler = async (event) => {
     // Posiciones de campos de firma en página A4 (595 × 842 pt).
     // Hasta 2 por fila, empezando desde la base. AllSign requiere al menos
     // un campo colocado o rechaza invite-bulk con E1200.
-    const FIELD_W = 230, FIELD_H = 60, FIELD_GAP_V = 20;
-    function fieldPos(idx) {
+    // Ancho de cada campo: 230 pt (lo fija AllSign; aquí solo importa la posición)
+    const FIELD_H = 60, FIELD_GAP_V = 20;
+    const fieldPos = (idx) => {
       const col  = idx % 2;
       const row  = Math.floor(idx / 2);
       const x    = col === 0 ? 60 : 305;
       const y    = 760 - row * (FIELD_H + FIELD_GAP_V);
       return { x, y };
-    }
+    };
 
     const participantsList = firmantes.map(f => ({
       email: f.email,
@@ -194,7 +195,7 @@ exports.handler = async (event) => {
       const signerData = await signerRes.json();
       const alreadyExists = String(signerData.message || signerData.error?.message || '').toLowerCase().includes('ya está en la lista');
       if (!signerRes.ok && !alreadyExists) {
-        console.error(`AllSign add-signer error (${f.email}):`, JSON.stringify(signerData));
+        console.error(`AllSign add-signer error (${maskEmail(f.email)}):`, JSON.stringify(signerData));
         return { statusCode: 502, headers, body: JSON.stringify({ error: `Error al agregar firmante ${f.email}.`, detalle: signerData }) };
       }
 
@@ -227,8 +228,6 @@ exports.handler = async (event) => {
     }
 
     // ── 4. Guardar registro en firmas_electronicas ────────────────────────────
-    const externalId = `${rfcTarget}:${folio || Date.now()}`;
-
     await sb.from('firmas_electronicas').insert({
       folio_firma:        `AS-${allsignId}`,
       documento_tipo:     tipo || 'documento',

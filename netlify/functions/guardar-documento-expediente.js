@@ -12,7 +12,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -37,7 +37,6 @@ exports.handler = async (event) => {
   const { data: uData, error: uErr } = await sb.auth.getUser(token);
   if (uErr || !uData?.user) return { statusCode: 401, headers, body: JSON.stringify({ error: 'Sesión no válida.' }) };
   const user = uData.user;
-  const meta = user.user_metadata || {};
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400, headers, body: JSON.stringify({ error: 'JSON inválido' }) }; }

@@ -13,7 +13,7 @@
 
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
-const { handleCors, clientIp, safeJson, reportError, logSecurityEvent } = require('./_security');
+const { handleCors, clientIp, reportError, logSecurityEvent } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { PRICE_IDS, NOMBRES_PLAN, CUOTAS_PLAN, ES_PAGO_UNICO } = require('./_planes');
 const { provisionarClientePortal } = require('./_provisionar-cliente');

@@ -54,7 +54,7 @@ exports.handler = async (event) => {
   const hoy  = fechaMexico(0);
 
   let bodyJson = {};
-  try { bodyJson = JSON.parse(event.body || '{}'); } catch {}
+  try { bodyJson = JSON.parse(event.body || '{}'); } catch { /* cuerpo vacío o inválido: modo diario */ }
   const isBackfill = bodyJson.backfill === true || (event.queryStringParameters || {}).backfill === '1';
   if (isBackfill) return await runBackfill(sb, hoy, ayer);
 

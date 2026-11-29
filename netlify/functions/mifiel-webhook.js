@@ -25,7 +25,7 @@
 //   document_deleted — Documento eliminado
 
 const { createClient } = require('@supabase/supabase-js');
-const { clientIp, reportError, logSecurityEvent } = require('./_security');
+const { clientIp, reportError, logSecurityEvent, maskEmail } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 
 const MIFIEL_BASE = () =>
@@ -97,7 +97,7 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: JSON.stringify({ ok: true, skipped: true }) };
   }
 
-  console.log(`[Mifiel webhook] ${eventType}`, JSON.stringify(data).slice(0, 200));
+  console.log(`[Mifiel webhook] ${eventType}`, 'campos:', Object.keys(data || {}).join(','));
 
   // ── Capa 2: verificar contra la API de Mifiel para eventos que cambian estado
   const EVENTOS_VERIFICAR = ['document_closed', 'signer_completed', 'signer_rejected'];
@@ -229,7 +229,7 @@ exports.handler = async (event) => {
           );
           await sb.from('firmas_electronicas').update({ firmantes: updated }).eq('mifiel_id', mifielId);
         }
-        console.log(`✍️ Firmante ${data.signer?.email} completó documento ${mifielId}`);
+        console.log(`✍️ Firmante ${maskEmail(data.signer?.email)} completó documento ${mifielId}`);
         break;
       }
 

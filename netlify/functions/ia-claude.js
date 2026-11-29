@@ -8,7 +8,7 @@
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY — opcionales, para rate limiting distribuido
 
 const { handleCors, clientIp, safeJson } = require('./_security');
-const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
+const { checkRateLimit } = require('./_rate-limiter');
 
 // Modelo por modo: Sonnet para análisis complejos, Haiku para tareas rápidas
 const MODELOS = {

@@ -14,7 +14,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -37,7 +37,6 @@ exports.handler = async (event) => {
 
   const { data: uData, error: uErr } = await sb.auth.getUser(token);
   if (uErr || !uData?.user) return { statusCode: 401, headers, body: JSON.stringify({ error: 'Sesión no válida.' }) };
-  const meta = uData.user.user_metadata || {};
 
   // Parsear multipart manualmente (Netlify Functions no lo hace automáticamente)
   const contentType = event.headers['content-type'] || event.headers['Content-Type'] || '';
@@ -76,7 +75,6 @@ exports.handler = async (event) => {
 
 // ── Parser de multipart/form-data sin dependencias externas ──
 function parseMultipart(buffer, boundary) {
-  const boundaryBuf = Buffer.from('\r\n' + boundary);
   const firstBoundary = Buffer.from(boundary + '\r\n');
   const parts = {};
   let pos = buffer.indexOf(firstBoundary);

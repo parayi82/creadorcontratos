@@ -66,7 +66,7 @@ function httpPost(urlStr, body, headers) {
 async function waSend(telefono, payload) {
   const tel = normalizarTel(telefono);
   if (!tel) {
-    console.warn(`_whatsapp: número inválido "${telefono}", mensaje no enviado`);
+    console.warn(`_whatsapp: número inválido (…${String(telefono || '').slice(-4)}), mensaje no enviado`);
     return null;
   }
   const phoneId = process.env.WHATSAPP_PHONE_ID;

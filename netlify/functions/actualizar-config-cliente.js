@@ -10,11 +10,9 @@
 // Authorization: Bearer <access_token>
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
-
-const CAMPOS_PERMITIDOS = ['contacto_rrhh', 'email_contacto', 'tel', 'tolerancia_retraso_min'];
 
 exports.handler = async (event) => {
   const corsResult = handleCors(event);

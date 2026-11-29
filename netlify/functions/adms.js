@@ -17,6 +17,7 @@
 
 const { createClient } = require('@supabase/supabase-js');
 const { combinarAsistencia, normHora } = require('./_adms-merge');
+const { maskRfc } = require('./_security');
 
 const TXT = { 'Content-Type': 'text/plain; charset=utf-8' };
 const ok  = (body) => ({ statusCode: 200, headers: TXT, body: String(body) });
@@ -247,6 +248,6 @@ async function processAttlog(sb, sn, body) {
     return ok('OK: 0');
   }
 
-  console.log(`adms: ${registros.length} registros procesados para ${clienteRFC} (SN:${sn})`);
+  console.log(`adms: ${registros.length} registros procesados para ${maskRfc(clienteRFC)} (SN:${sn})`);
   return ok(`OK: ${registros.length}`);
 }

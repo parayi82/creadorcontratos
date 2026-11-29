@@ -11,7 +11,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -58,7 +58,7 @@ exports.handler = async (event) => {
         rfc: rfcLimpio,
         empresa: empresa.trim(),
         plan: (plan || 'pyme').toLowerCase(),
-        cuota: cuota != null ? Number(cuota) : undefined,
+        cuota: (cuota !== undefined && cuota !== null) ? Number(cuota) : undefined,
         trial: !!trial,
         trial_expires: trial
           ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()

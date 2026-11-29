@@ -51,7 +51,6 @@ exports.handler = async (event) => {
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
   const { data: uData, error: uErr } = await sb.auth.getUser(token);
   if (uErr || !uData?.user) return { statusCode: 401, headers, body: JSON.stringify({ error: 'Sesión no válida.' }) };
-  const meta = uData.user.user_metadata || {};
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400, headers, body: JSON.stringify({ error: 'JSON inválido.' }) }; }

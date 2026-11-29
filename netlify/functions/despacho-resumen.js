@@ -1,24 +1,29 @@
 // netlify/functions/despacho-resumen.js
 //
-// Resumen consolidado (solo lectura) para el panel de despacho / matriz:
-// junta en UNA llamada las métricas de todas las empresas (RFC) de la cuenta,
-// para ver el panorama del grupo y el comparativo por sucursal.
+// Resumen consolidado (solo lectura) para el panel de matriz / despacho:
+// junta en UNA llamada las métricas de todas las sucursales (o empresas) de la
+// cuenta, para el panorama del grupo, el comparativo y los reportes.
 //
-// POST {}  (Authorization: Bearer <access_token> de una cuenta tipo despacho)
+// POST { desde?, hasta?, rfcs? }   (Authorization: Bearer <token> de una cuenta tipo despacho)
+//   desde/hasta  YYYY-MM-DD. Default: los últimos 6 meses (el último, el mes en curso).
+//                Máximo 24 meses.
+//   rfcs         subconjunto de claves de sucursal (cliente_rfc). Default: todas.
+//                Las que no son de la cuenta se ignoran.
 //
 // Devuelve:
 //   despacho:   { nombre, color, tipo }      tipo: contador|abogado|rrhh|otro|empresa
-//   periodo:    { hoy, meses:[{mes,desde,hasta}] }   últimos 6 meses, el último = mes en curso
-//   serie:      [{ mes, plantilla, plantilla_inicio, altas, bajas, asist:{...} }]  consolidado
-//   sucursales: [{ rfc, empresa, num_trabajadores, serie:[...], asist:{...}, contratos:{con,total},
-//                  docs_mes, alertas:{total,alta}, actas_provisionales, firmas_pendientes }]
-//   avisos:     [texto]  secciones que no se pudieron leer o quedaron incompletas
+//   periodo:    { hoy, desde, hasta, meses:[{mes,desde,hasta}] }
+//   fuente:     'sql' (fn_resumen_matriz) | 'js' (respaldo sin la migración)
+//   serie:      consolidado por mes [{ mes, plantilla, plantilla_inicio, altas, bajas, asist }]
+//   sucursales: ver la forma en _resumen-cartera.js
+//   avisos:     secciones que no se pudieron leer o quedaron incompletas
 //
-// Por qué existe: antes el panel pedía 3 consultas por empresa vía
-// mutar-datos-cliente (con límite de 60/min por IP) y contaba renglones
-// devueltos, así que una empresa con más de 1,000 asistencias al mes se
-// quedaba en 1,000. Aquí los conteos son exactos (count + head) y se calcula
-// todo del lado del servidor, filtrando SIEMPRE por los RFC de la cartera.
+// Ruta principal: la función SQL fn_resumen_matriz (migración
+// 20261129000000_matriz_sucursales.sql) agrupa en la base de datos. Con 17
+// sucursales × 1,000 trabajadores y 6 meses (~2.6 millones de asistencias) tarda
+// ~1 s; el respaldo JS (paginado + conteos) no cabe en los 10 s de Netlify a esa
+// escala y solo da el detalle de asistencias por sucursal del último mes.
+// Siempre filtra por los RFC activos de la cartera de quien llama.
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
@@ -27,9 +32,13 @@ const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const R = require('./_resumen-cartera');
 
-const ESTATUS = ['presente', 'retraso', 'falta_injustificada', 'falta_justificada', 'sin_registro'];
 const PAGINA = 1000;
-const MAX_PAGINAS = 30; // 30,000 renglones por sección como tope de seguridad
+const MAX_PAGINAS = 30; // 30,000 renglones por sección como tope de seguridad (respaldo JS)
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+const COLS_BASE = 'cliente_rfc, empresa, num_trabajadores';
+const COLS_SUCURSAL = COLS_BASE + ', rfc_fiscal, sucursal, estado, ciudad, registro_patronal';
+const esColumnaFaltante = e => /42703|does not exist|rfc_fiscal|sucursal|registro_patronal|salario_diario|motivo_baja/i.test(`${e?.code || ''} ${e?.message || ''}`);
+const esFuncionFaltante = e => /PGRST202|42883|fn_resumen_matriz|Could not find the function/i.test(`${e?.code || ''} ${e?.message || ''}`);
 
 // Ejecuta tareas async con un máximo de `n` en paralelo
 async function enParalelo(tareas, n = 10) {
@@ -62,7 +71,7 @@ exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'Método no permitido' }) };
   }
-  const rl = await checkRateLimit(clientIp(event), 'despacho-resumen', 20, 60);
+  const rl = await checkRateLimit(clientIp(event), 'despacho-resumen', 30, 60);
   if (rl.limited) return rateLimitResponse(headers, rl.resetAt);
 
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
@@ -76,7 +85,7 @@ exports.handler = async (event) => {
     global: {
       fetch: (url, options = {}) => {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 6000);
+        const timer = setTimeout(() => ctrl.abort(), 8000);
         return fetch(url, { ...options, signal: ctrl.signal }).finally(() => clearTimeout(timer));
       },
     },
@@ -84,11 +93,14 @@ exports.handler = async (event) => {
   const ok  = (obj)       => ({ statusCode: 200, headers, body: JSON.stringify(obj) });
   const err = (code, msg) => ({ statusCode: code, headers, body: JSON.stringify({ error: msg }) });
 
+  let body = {};
+  try { body = JSON.parse(event.body || '{}') || {}; } catch { return err(400, 'JSON inválido'); }
+
   try {
     const { data: uData, error: uErr } = await sb.auth.getUser(token);
     if (uErr || !uData?.user) return err(401, 'Sesión no válida.');
     const meta = uData.user.user_metadata || {};
-    if (meta.tipo !== 'despacho') return err(403, 'Esta función es solo para cuentas de despacho o matriz.');
+    if (meta.tipo !== 'despacho') return err(403, 'Esta función es solo para cuentas de matriz o despacho.');
 
     const { data: desp, error: dErr } = await sb
       .from('despachos').select('id, nombre, color, tipo')
@@ -96,22 +108,47 @@ exports.handler = async (event) => {
     if (dErr) return err(500, 'Error al buscar el perfil: ' + dErr.message);
     if (!desp) return err(404, 'No se encontró un perfil activo. Contacte a su asesor.');
 
-    const { data: cartera, error: cErr } = await sb
-      .from('despacho_clientes').select('cliente_rfc, empresa, num_trabajadores')
-      .eq('despacho_id', desp.id).eq('activo', true).order('empresa');
+    const leerCartera = cols => sb.from('despacho_clientes').select(cols)
+      .eq('despacho_id', desp.id).eq('activo', true).order('empresa').order('cliente_rfc');
+    let { data: cartera, error: cErr } = await leerCartera(COLS_SUCURSAL);
+    if (cErr && esColumnaFaltante(cErr)) ({ data: cartera, error: cErr } = await leerCartera(COLS_BASE));
     if (cErr) throw cErr;
+    cartera = cartera || [];
 
+    // ── Periodo ──
     const hoy = R.hoyCDMX();
-    const meses = R.ventanaMeses(hoy, 6);
-    const mesActual = meses[meses.length - 1];
-    const base = {
-      despacho: { nombre: desp.nombre, color: desp.color, tipo: desp.tipo || 'otro' },
-      periodo: { hoy, meses },
-    };
-    const rfcs = (cartera || []).map(c => String(c.cliente_rfc).toUpperCase());
-    if (!rfcs.length) return ok({ ...base, serie: [], sucursales: [], avisos: [] });
+    let meses;
+    if (body.desde || body.hasta) {
+      const desde = String(body.desde || ''), hasta = String(body.hasta || '');
+      if (!FECHA.test(desde) || !FECHA.test(hasta)) return err(400, 'Fechas inválidas (YYYY-MM-DD).');
+      if (hasta < desde) return err(400, '"hasta" debe ser igual o posterior a "desde".');
+      meses = R.mesesEntre(desde, hasta > hoy ? hoy : hasta);
+      if (!meses.length) return err(400, 'El periodo está en el futuro.');
+      if (meses.length > 24) return err(400, 'El periodo máximo es de 24 meses.');
+    } else {
+      meses = R.ventanaMeses(hoy, 6);
+    }
+    const periodo = { hoy, desde: meses[0].desde, hasta: meses[meses.length - 1].hasta, meses };
 
+    // ── Sucursales pedidas (siempre dentro de la cartera) ──
+    if (Array.isArray(body.rfcs) && body.rfcs.length) {
+      const pedidas = new Set(body.rfcs.map(r => String(r).toUpperCase().trim()));
+      cartera = cartera.filter(c => pedidas.has(String(c.cliente_rfc).toUpperCase()));
+    }
+    const base = { despacho: { nombre: desp.nombre, color: desp.color, tipo: desp.tipo || 'otro' }, periodo };
+    const rfcs = cartera.map(c => String(c.cliente_rfc).toUpperCase());
+    if (!rfcs.length) return ok({ ...base, fuente: 'sql', serie: [], sucursales: [], avisos: [] });
+
+    // ── Ruta principal: fn_resumen_matriz ──
+    const { data: rpc, error: rpcErr } = await sb.rpc('fn_resumen_matriz', { p_rfcs: rfcs, p_desde: periodo.desde, p_hasta: periodo.hasta });
+    if (!rpcErr && rpc) {
+      return ok({ ...base, fuente: 'sql', ...R.armarDesdeRPC(rpc, cartera, meses), avisos: [] });
+    }
+    if (rpcErr && !esFuncionFaltante(rpcErr)) console.warn('fn_resumen_matriz:', rpcErr.message);
+
+    // ── Respaldo: lecturas paginadas y conteos (sin la migración) ──
     const avisos = [];
+    if (rpcErr && esFuncionFaltante(rpcErr)) avisos.push('Cálculo básico: falta aplicar la actualización de base de datos de sucursales (los reportes detallados por mes y la escala de miles de trabajadores la requieren).');
     const seccion = async (nombre, fn, vacio) => {
       try {
         const r = await fn();
@@ -122,24 +159,26 @@ exports.handler = async (event) => {
         return vacio;
       }
     };
+    const { desde, hasta } = periodo;
+    const mesAct = meses[meses.length - 1];
 
-    // ── Lecturas por renglón (columnas mínimas, todas las páginas) ──
-    const [trab, contratos, docsMes, alertas, actas, firmas] = await Promise.all([
-      seccion('Plantilla', () => leerTodo(() => sb.from('trabajadores')
-        .select('id, cliente_rfc, activo, fecha_ingreso, fecha_baja')
-        .in('cliente_rfc', rfcs).order('id')), { rows: [] }),
+    const [trab, contratos, docs, alertas, actas, firmas] = await Promise.all([
+      seccion('Plantilla', async () => {
+        const q = cols => leerTodo(() => sb.from('trabajadores').select(cols).in('cliente_rfc', rfcs).order('id'));
+        try { return await q('id, cliente_rfc, activo, fecha_ingreso, fecha_baja, puesto, motivo_baja, salario_diario'); }
+        catch (e) { if (!esColumnaFaltante(e)) throw e; return await q('id, cliente_rfc, activo, fecha_ingreso, fecha_baja, puesto'); }
+      }, { rows: [] }),
       seccion('Contratos', () => leerTodo(() => sb.from('documentos_expediente')
         .select('cliente_rfc, trabajador_id').in('cliente_rfc', rfcs)
         .ilike('tipo', '%contrato%').not('trabajador_id', 'is', null).order('id')), { rows: [] }),
-      seccion('Documentos del mes', () => leerTodo(() => sb.from('documentos_expediente')
+      seccion('Documentos del periodo', () => leerTodo(() => sb.from('documentos_expediente')
         .select('cliente_rfc').in('cliente_rfc', rfcs)
-        .gte('fecha', mesActual.desde).lte('fecha', mesActual.hasta).order('id')), { rows: [] }),
+        .gte('fecha', desde).lte('fecha', hasta).order('id')), { rows: [] }),
       seccion('Alertas', async () => {
         try {
           return await leerTodo(() => sb.from('alertas_laborales').select('cliente_rfc, urgencia')
             .in('cliente_rfc', rfcs).or('resuelta.is.null,resuelta.eq.false').order('id'));
         } catch {
-          // Producción sin la columna `resuelta` (antes del motor de asistencias)
           return await leerTodo(() => sb.from('alertas_laborales').select('cliente_rfc, urgencia')
             .in('cliente_rfc', rfcs).eq('leida', false).order('id'));
         }
@@ -150,62 +189,33 @@ exports.handler = async (event) => {
         .select('cliente_rfc, estado, allsign_estado').in('cliente_rfc', rfcs).order('id')), { rows: [] }),
     ]);
 
-    // ── Conteos exactos de asistencias ──
     const contar = (filtro) => async () => {
       const { count, error } = await filtro(sb.from('asistencias').select('*', { count: 'exact', head: true }));
       if (error) throw error;
       return count || 0;
     };
-    // Por sucursal, mes en curso
+    const ES = R.ESTATUS_JS;
     const tareasSuc = [];
-    for (const rfc of rfcs) for (const st of ESTATUS) {
-      tareasSuc.push(contar(q => q.eq('cliente_rfc', rfc).eq('status', st)
-        .gte('fecha', mesActual.desde).lte('fecha', mesActual.hasta)));
+    for (const rfc of rfcs) for (const st of ES) {
+      tareasSuc.push(contar(q => q.eq('cliente_rfc', rfc).eq('status', st).gte('fecha', mesAct.desde).lte('fecha', mesAct.hasta)));
     }
-    // Consolidado, cada mes de la ventana
     const tareasMes = [];
-    for (const m of meses) for (const st of ESTATUS) {
-      tareasMes.push(contar(q => q.in('cliente_rfc', rfcs).eq('status', st)
-        .gte('fecha', m.desde).lte('fecha', m.hasta)));
+    for (const m of meses) for (const st of ES) {
+      tareasMes.push(contar(q => q.in('cliente_rfc', rfcs).eq('status', st).gte('fecha', m.desde).lte('fecha', m.hasta)));
     }
     const conteos = await seccion('Asistencias', async () => {
       const todos = await enParalelo([...tareasSuc, ...tareasMes], 12);
       return { suc: todos.slice(0, tareasSuc.length), mes: todos.slice(tareasSuc.length) };
     }, null);
-    const asistDe = (arr, k) => arr
-      ? Object.fromEntries(ESTATUS.map((st, j) => [st, arr[k * ESTATUS.length + j]]))
-      : null;
+    const asistDe = (arr, k) => Object.fromEntries(ES.map((st, j) => [st, arr[k * ES.length + j]]));
 
-    // ── Armado ──
-    const trabPor = R.porRfc(trab.rows);
-    const contrPor = R.porRfc(contratos.rows);
-    const docsPor = R.porRfc(docsMes.rows);
-    const alerPor = R.porRfc(alertas.rows);
-    const actasPor = R.porRfc(actas.rows);
-    const firmPor = R.porRfc(firmas.rows);
-
-    const sucursales = (cartera || []).map((c, k) => {
-      const rfc = rfcs[k];
-      const t = trabPor.get(rfc) || [];
-      const al = alerPor.get(rfc) || [];
-      return {
-        rfc,
-        empresa: c.empresa || rfc,
-        num_trabajadores: c.num_trabajadores || null,
-        serie: R.serieTrabajadores(t, meses),
-        asist: asistDe(conteos?.suc, k),
-        contratos: R.coberturaContratos(t, contrPor.get(rfc) || []),
-        docs_mes: (docsPor.get(rfc) || []).length,
-        alertas: { total: al.length, alta: al.filter(a => a.urgencia === 'alta').length },
-        actas_provisionales: (actasPor.get(rfc) || []).length,
-        firmas_pendientes: (firmPor.get(rfc) || []).filter(f => R.estadoFirma(f) === 'pendiente').length,
-      };
-    });
-
-    const serieTrab = R.serieTrabajadores(trab.rows, meses);
-    const serie = serieTrab.map((s, k) => ({ ...s, asist: asistDe(conteos?.mes, k) }));
-
-    return ok({ ...base, serie, sucursales, avisos });
+    const armado = R.armarDesdeFilas({
+      trabajadores: trab.rows, contratos: contratos.rows, docs: docs.rows,
+      alertas: alertas.rows, actas: actas.rows, firmas: firmas.rows,
+      asistSuc: conteos ? new Map(rfcs.map((r, k) => [r, asistDe(conteos.suc, k)])) : null,
+      asistMes: conteos ? meses.map((_, k) => asistDe(conteos.mes, k)) : null,
+    }, cartera, meses);
+    return ok({ ...base, fuente: 'js', ...armado, avisos });
   } catch (e) {
     console.error('despacho-resumen:', e?.message || e);
     reportError('despacho-resumen', e).catch(() => {});

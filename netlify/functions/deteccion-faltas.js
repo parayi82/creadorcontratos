@@ -68,36 +68,41 @@ exports.handler = async (event) => {
   };
 
   try {
-    // ── 1. Trabajadores activos ───────────────────────────────────────────
-    const { data: trabajadores, error: errTrab } = await sb
+    // ── 1. Trabajadores activos (paginado: PostgREST regresa máx. 1,000 por
+    //       respuesta; sin paginar, los trabajadores 1,001+ de la plataforma
+    //       nunca se cerraban) ─────────────────────────────────────────────
+    const trabajadores = await leerPaginado(() => sb
       .from('trabajadores')
       .select('id, nombre, cliente_rfc, fecha_ingreso, created_at, dias_descanso')
-      .eq('activo', true);
-    if (errTrab) throw errTrab;
-    if (!trabajadores?.length) {
+      .eq('activo', true)
+      .order('id'));
+    if (!trabajadores.length) {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ...resumen, nota: 'Sin trabajadores activos.' }) };
     }
 
-    // ── 2. Registros de ayer ──────────────────────────────────────────────
+    // ── 2. Registros de ayer (por lotes de ids: un .in() con miles de UUID
+    //       no cabe en la URL) ─────────────────────────────────────────────
     const ids = trabajadores.map(t => t.id);
-    const { data: asistenciasAyer, error: errAsis } = await sb
-      .from('asistencias')
-      .select('trabajador_id, status')
-      .eq('fecha', ayer)
-      .in('trabajador_id', ids);
-    if (errAsis) throw errAsis;
+    const asistenciasAyer = await porLotes(ids, async lote => {
+      const { data, error } = await sb.from('asistencias')
+        .select('trabajador_id, status').eq('fecha', ayer).in('trabajador_id', lote);
+      if (error) throw error;
+      return data || [];
+    });
 
     const asistenciaMap = {};
     (asistenciasAyer || []).forEach(a => { asistenciaMap[a.trabajador_id] = a.status; });
 
     // ── 3. Vacaciones autorizadas/gozadas que cubren ayer ─────────────────
-    const { data: vacs } = await sb
-      .from('vacaciones_programadas')
-      .select('trabajador_id, incluye_finde')
-      .in('estado', ['autorizada', 'gozada'])
-      .lte('fecha_inicio', ayer)
-      .gte('fecha_fin', ayer)
-      .in('trabajador_id', ids);
+    const vacs = await porLotes(ids, async lote => {
+      const { data } = await sb.from('vacaciones_programadas')
+        .select('trabajador_id, incluye_finde')
+        .in('estado', ['autorizada', 'gozada'])
+        .lte('fecha_inicio', ayer)
+        .gte('fecha_fin', ayer)
+        .in('trabajador_id', lote);
+      return data || [];   // sin la tabla: se comporta como antes (sin vacaciones)
+    });
     const ayerDow = new Date(ayer + 'T12:00:00Z').getUTCDay();
     const trabajadorMap = {};
     trabajadores.forEach(t => { trabajadorMap[t.id] = t; });
@@ -142,9 +147,11 @@ exports.handler = async (event) => {
     }
 
     // ── 5. Retrasos → alerta informativa (el acta la levanta el patrón) ───
-    const conRetraso = trabajadores.filter(t => asistenciaMap[t.id] === 'retraso');
-    for (const t of conRetraso) {
-      const { error } = await sb.from('alertas_laborales').upsert({
+    //       En lotes de 500 (antes: una llamada por trabajador, que con miles
+    //       de retardos no cabía en el tiempo de la función).
+    const alertasRetraso = trabajadores
+      .filter(t => asistenciaMap[t.id] === 'retraso')
+      .map(t => ({
         cliente_rfc:       t.cliente_rfc,
         tipo:              'retraso',
         trabajador_nombre: t.nombre,
@@ -154,9 +161,22 @@ exports.handler = async (event) => {
         mensaje:           `${t.nombre} llegó tarde el ${fmtFecha(ayer)}. Si desea levantar un acta de amonestación, genérela en Herramientas → Acta Administrativa y seleccione el tipo "Retardo/Atraso".`,
         urgencia:          'media',
         leida:             false,
-      }, { onConflict: 'cliente_rfc,tipo,trabajador_nombre,fecha_alerta' });
-      if (error) resumen.errores.push(`retraso id:${t.id}: ${error.message}`);
-      else resumen.alertas_retrasos++;
+      }));
+    // Dos trabajadores homónimos de la misma empresa chocan en la llave única
+    // (cliente_rfc, tipo, trabajador_nombre, fecha_alerta): dentro de un mismo
+    // lote PostgreSQL rechazaría todo el lote, así que se deja uno.
+    const vistos = new Set();
+    const alertasUnicas = alertasRetraso.filter(a => {
+      const k = `${a.cliente_rfc}|${a.trabajador_nombre}`;
+      if (vistos.has(k)) return false;
+      vistos.add(k); return true;
+    });
+    for (let i = 0; i < alertasUnicas.length; i += 500) {
+      const lote = alertasUnicas.slice(i, i + 500);
+      const { error } = await sb.from('alertas_laborales')
+        .upsert(lote, { onConflict: 'cliente_rfc,tipo,trabajador_nombre,fecha_alerta' });
+      if (error) resumen.errores.push(`retrasos batch ${i}: ${error.message}`);
+      else resumen.alertas_retrasos += lote.length;
     }
 
     if (resumen.errores.length) {
@@ -184,35 +204,35 @@ async function runBackfill(sb, hoy, ayer) {
   };
 
   try {
-    const { data: trabajadores, error: tErr } = await sb
+    const trabajadores = await leerPaginado(() => sb
       .from('trabajadores')
       .select('id, nombre, cliente_rfc, fecha_ingreso, created_at, dias_descanso')
       .eq('activo', true)
-      .not('fecha_ingreso', 'is', null);
-    if (tErr) throw tErr;
-    if (!trabajadores?.length) {
+      .not('fecha_ingreso', 'is', null)
+      .order('id'));
+    if (!trabajadores.length) {
       return { statusCode: 200, headers, body: JSON.stringify({ ok: true, ...resumen, nota: 'Sin trabajadores con fecha_ingreso.' }) };
     }
 
     const ids = trabajadores.map(t => t.id);
 
-    // Registros existentes (paginado para no perder filas >1000)
+    // Registros existentes (paginado y por lotes de ids para no perder filas
+    // >1000 ni exceder el largo de la URL)
     const existeSet = new Set();
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await sb.from('asistencias')
-        .select('trabajador_id,fecha')
-        .in('trabajador_id', ids)
-        .range(from, from + 999);
-      if (error) throw error;
-      (data || []).forEach(a => existeSet.add(`${a.trabajador_id}|${a.fecha}`));
-      if (!data || data.length < 1000) break;
-    }
+    const existentes = await porLotes(ids, lote => leerPaginado(() => sb.from('asistencias')
+      .select('trabajador_id,fecha')
+      .in('trabajador_id', lote)
+      .order('trabajador_id').order('fecha')), 100, 4);
+    existentes.forEach(a => existeSet.add(`${a.trabajador_id}|${a.fecha}`));
 
     // Vacaciones autorizadas/gozadas (todas)
-    const { data: vacs } = await sb.from('vacaciones_programadas')
-      .select('trabajador_id, fecha_inicio, fecha_fin, incluye_finde')
-      .in('estado', ['autorizada', 'gozada'])
-      .in('trabajador_id', ids);
+    const vacs = await porLotes(ids, async lote => {
+      const { data } = await sb.from('vacaciones_programadas')
+        .select('trabajador_id, fecha_inicio, fecha_fin, incluye_finde')
+        .in('estado', ['autorizada', 'gozada'])
+        .in('trabajador_id', lote);
+      return data || [];
+    });
     const vacPorTrab = {};
     (vacs || []).forEach(v => { (vacPorTrab[v.trabajador_id] ||= []).push(v); });
 
@@ -265,6 +285,31 @@ async function runBackfill(sb, hoy, ayer) {
 }
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
+
+// Lee todas las páginas de una consulta (PostgREST regresa máx. 1,000 renglones).
+// `crear` debe devolver un query builder nuevo con un .order() estable.
+async function leerPaginado(crear, pagina = 1000) {
+  const rows = [];
+  for (let desde = 0; ; desde += pagina) {
+    const { data, error } = await crear().range(desde, desde + pagina - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pagina) return rows;
+  }
+}
+
+// Ejecuta `fn(lote)` sobre lotes de `tam` ids, hasta `paralelo` a la vez, y
+// concatena los resultados. 150 UUID ≈ 5.5 KB de URL.
+async function porLotes(ids, fn, tam = 150, paralelo = 6) {
+  const lotes = [];
+  for (let i = 0; i < ids.length; i += tam) lotes.push(ids.slice(i, i + tam));
+  const out = [];
+  for (let i = 0; i < lotes.length; i += paralelo) {
+    const res = await Promise.all(lotes.slice(i, i + paralelo).map(fn));
+    res.forEach(r => out.push(...r));
+  }
+  return out;
+}
 
 // ¿El trabajador descansa el día de la semana `dow` (0=domingo..6=sábado,
 // convención Date.getUTCDay())? Si el trabajador tiene dias_descanso

@@ -815,7 +815,7 @@ renderPanelMembrete('mem-logo-container');
 
   // Datos del membrete
   setV('mem-empresa', p.get('empresa'));
-  setV('mem-rfc', p.get('rfc'));
+  setV('mem-rfc', (p.get('rfc')||'').replace(/-S\d{2,3}$/,'')); // sin clave interna de sucursal
 
   // Datos del trabajador (campos comunes a todos los tipos)
   setV('trabajador', p.get('trabajador'));

@@ -1203,8 +1203,9 @@ function initPortal(){
   const c = clienteActual;
 
   // Sidebar
-  document.getElementById('sb-empresa-name').textContent = c.empresa;
-  document.getElementById('sb-rfc-display').textContent = c.rfc;
+  // En sucursales que comparten RFC, c.rfc es una clave interna 'RFC-S02': se muestra el RFC fiscal y el nombre de la sucursal
+  document.getElementById('sb-empresa-name').textContent = c.empresa + (_modoDespacho?.sucursal ? ' · ' + _modoDespacho.sucursal : '');
+  document.getElementById('sb-rfc-display').textContent = _modoDespacho?.rfc_fiscal || String(c.rfc || '').replace(/-S\d{2,3}$/, '');
   document.getElementById('sb-contacto-name').textContent = c.contacto;
   const planBadge = document.getElementById('sb-plan-badge');
   planBadge.textContent = 'Plan '+c.plan;

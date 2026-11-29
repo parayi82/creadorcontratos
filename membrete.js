@@ -252,7 +252,8 @@ window.precargarMembreteDesdePortal = async function(sb) {
             const el = document.getElementById(id); if(el && !el.value) el.value = _g.empresa || '';
           });
           ['rfc_patron','rfc_emp','f-rfc','mem-rfc'].forEach(id => {
-            const el = document.getElementById(id); if(el && !el.value) el.value = _g.rfc || '';
+            // RFC fiscal: en sucursales que comparten RFC, _g.rfc es una clave interna 'RFC-S02'
+            const el = document.getElementById(id); if(el && !el.value) el.value = _g.rfc_fiscal || String(_g.rfc || '').replace(/-S\d{2,3}$/,'');
           });
           if(typeof render === 'function') render();
         } catch(_) {}

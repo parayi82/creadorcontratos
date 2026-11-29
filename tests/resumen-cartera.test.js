@@ -25,6 +25,51 @@ async function test(nombre, fn) {
   console.log('_resumen-cartera');
   const R = require('../netlify/functions/_resumen-cartera');
 
+  await test('mesesEntre recorta el primer y último mes al rango', () => {
+    const m = R.mesesEntre('2026-01-15', '2026-03-10');
+    assert.deepStrictEqual(m, [
+      { mes: '2026-01', desde: '2026-01-15', hasta: '2026-01-31' },
+      { mes: '2026-02', desde: '2026-02-01', hasta: '2026-02-28' },
+      { mes: '2026-03', desde: '2026-03-01', hasta: '2026-03-10' },
+    ]);
+  });
+
+  await test('ficha: el RFC fiscal sale de rfc_fiscal o quitando la clave interna -Snn', () => {
+    assert.strictEqual(R.ficha({ cliente_rfc: 'gno150301ab1-s03', empresa: 'Grupo' }).rfc_fiscal, 'GNO150301AB1');
+    assert.strictEqual(R.ficha({ cliente_rfc: 'GNO150301AB1-S03', rfc_fiscal: 'GNO150301AB1' }).rfc, 'GNO150301AB1-S03');
+    assert.strictEqual(R.ficha({ cliente_rfc: 'AAA010101AA1' }).rfc_fiscal, 'AAA010101AA1');
+  });
+
+  await test('armarDesdeRPC: arma sucursales y consolida por mes', () => {
+    const meses = R.mesesEntre('2026-10-01', '2026-11-15');
+    const j = {
+      asist: [{ rfc: 'A', mes: '2026-11', status: 'presente', n: 10 }, { rfc: 'B', mes: '2026-11', status: 'presente', n: 5 },
+              { rfc: 'B', mes: '2026-10', status: 'retraso', n: 2 }],
+      trab: [{ rfc: 'A', mes: '2026-10', plantilla: 3, plantilla_inicio: 3, altas: 0, bajas: 0 },
+             { rfc: 'A', mes: '2026-11', plantilla: 4, plantilla_inicio: 3, altas: 1, bajas: 0 },
+             { rfc: 'B', mes: '2026-10', plantilla: 2, plantilla_inicio: 2, altas: 0, bajas: 0 },
+             { rfc: 'B', mes: '2026-11', plantilla: 1, plantilla_inicio: 2, altas: 0, bajas: 1 }],
+      actual: [{ rfc: 'A', activos: 4, con_contrato: 3, con_salario: 2, suma_sd: 900, ant_0_1: 1, ant_1_3: 3, ant_3_5: 0, ant_5_10: 0, ant_10: 0 }],
+      puestos: [{ rfc: 'A', puesto: 'Cajero', n: 1 }, { rfc: 'A', puesto: 'Almacén', n: 3 }],
+      motivos: [{ rfc: 'B', motivo: 'Renuncia', n: 1 }],
+      docs: [{ rfc: 'A', n: 7 }], alertas: [{ rfc: 'B', total: 2, alta: 1 }], actas: [], firmas: [{ rfc: 'A', n: 1 }],
+      vacaciones: [{ rfc: 'A', estado: 'autorizada', n: 2, dias: 9 }],
+    };
+    const { sucursales, serie } = R.armarDesdeRPC(j, [{ cliente_rfc: 'A', empresa: 'Uno' }, { cliente_rfc: 'B', empresa: 'Dos', sucursal: 'Sur' }], meses);
+    assert.deepStrictEqual(serie.map(x => x.plantilla), [5, 5]);
+    assert.deepStrictEqual(serie[1].asist, { presente: 15 });
+    assert.deepStrictEqual(serie[0].asist, { retraso: 2 });
+    const [a, b] = sucursales;
+    assert.deepStrictEqual(a.contratos, { con: 3, total: 4 });
+    assert.strictEqual(a.puestos[0].puesto, 'Almacén');
+    assert.strictEqual(a.docs_periodo, 7);
+    assert.deepStrictEqual(a.vacaciones, { autorizada: { n: 2, dias: 9 } });
+    assert.deepStrictEqual(b.alertas, { total: 2, alta: 1 });
+    assert.strictEqual(b.sucursal, 'Sur');
+    assert.deepStrictEqual(b.contratos, { con: 0, total: 0 });
+    assert.strictEqual(b.serie[1].bajas, 1);
+  });
+
   await test('ventanaMeses: 6 meses, el último termina hoy y cruza el año', () => {
     const m = R.ventanaMeses('2027-02-10', 6);
     assert.deepStrictEqual(m.map(x => x.mes), ['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02']);
@@ -133,8 +178,11 @@ async function test(nombre, fn) {
     'tok-matriz':  { id: 'u1', user_metadata: { tipo: 'despacho' } },
     'tok-cliente': { id: 'u2', user_metadata: { rfc: 'AAA010101AA1' } },
   };
+  let rpcLlamado = null;
   const fakeSupabase = { createClient: () => ({
     from: q,
+    // Sin la migración: PostgREST responde PGRST202 (función inexistente) → respaldo JS
+    rpc: async (fn, args) => { rpcLlamado = { fn, args }; return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.fn_resumen_matriz' } }; },
     auth: { getUser: async t => usuarios[t] ? { data: { user: usuarios[t] }, error: null } : { data: null, error: { message: 'x' } } },
   }) };
   const fakeRL = { checkRateLimit: async () => ({ limited: false }), rateLimitResponse: () => ({ statusCode: 429 }) };
@@ -146,7 +194,7 @@ async function test(nombre, fn) {
   };
   process.env.SUPABASE_URL = 'http://x'; process.env.SUPABASE_SERVICE_KEY = 'k';
   const { handler } = require('../netlify/functions/despacho-resumen.js');
-  const llamar = tok => handler({ httpMethod: 'POST', headers: tok ? { authorization: 'Bearer ' + tok } : {}, body: '{}' });
+  const llamar = (tok, b = {}) => handler({ httpMethod: 'POST', headers: tok ? { authorization: 'Bearer ' + tok } : {}, body: JSON.stringify(b) });
 
   await test('sin token → 401; cuenta de cliente (no despacho) → 403', async () => {
     assert.strictEqual((await llamar(null)).statusCode, 401);
@@ -160,7 +208,13 @@ async function test(nombre, fn) {
     assert.strictEqual(res.statusCode, 200, res.body);
     assert.strictEqual(body.despacho.tipo, 'empresa');
     assert.deepStrictEqual(body.sucursales.map(s => s.rfc), ['AAA010101AA1', 'BBB010101BB2']);
-    assert.deepStrictEqual(body.avisos, []);
+    assert.strictEqual(body.fuente, 'js');
+    assert.strictEqual(body.avisos.length, 1, 'debe avisar que falta la migración');
+  });
+
+  await test('intenta primero fn_resumen_matriz solo con los RFC de la cartera', () => {
+    assert.strictEqual(rpcLlamado.fn, 'fn_resumen_matriz');
+    assert.deepStrictEqual(rpcLlamado.args.p_rfcs, ['AAA010101AA1', 'BBB010101BB2']);
   });
 
   await test('nunca consulta un RFC fuera de la cartera activa', () => {
@@ -176,10 +230,10 @@ async function test(nombre, fn) {
   });
 
   await test('asistencias con conteo exacto: 1,500 presentes en Centro', () => {
-    assert.strictEqual(body.sucursales[0].asist.presente, 1500);
+    assert.strictEqual(body.sucursales[0].serie.at(-1).asist.presente, 1500);
     assert.strictEqual(body.serie.at(-1).asist.presente, 1500);
     assert.strictEqual(body.serie.at(-1).asist.falta_injustificada, 1, 'sumó la falta de un RFC ajeno');
-    assert.strictEqual(body.sucursales[1].asist.retraso, 1);
+    assert.strictEqual(body.sucursales[1].serie.at(-1).asist.retraso, 1);
   });
 
   await test('contratos, alertas sin resolver, actas abiertas y firmas pendientes por sucursal', () => {
@@ -189,7 +243,20 @@ async function test(nombre, fn) {
     assert.deepStrictEqual(s.alertas, { total: 1, alta: 1 });
     assert.strictEqual(s.actas_provisionales, 1);
     assert.strictEqual(c.firmas_pendientes, 1);
-    assert.strictEqual(s.docs_mes, 2);
+    assert.strictEqual(s.docs_periodo, 2);
+  });
+
+  await test('rfcs: filtra a las sucursales pedidas e ignora las ajenas', async () => {
+    const r = JSON.parse((await llamar('tok-matriz', { rfcs: ['bbb010101bb2', 'ZZZ010101ZZ9'] })).body);
+    assert.deepStrictEqual(r.sucursales.map(s => s.rfc), ['BBB010101BB2']);
+    assert.ok(!consultados.has('ZZZ010101ZZ9'));
+  });
+
+  await test('periodo: valida fechas y limita a 24 meses', async () => {
+    assert.strictEqual((await llamar('tok-matriz', { desde: 'x', hasta: hoy })).statusCode, 400);
+    assert.strictEqual((await llamar('tok-matriz', { desde: '2020-01-01', hasta: hoy })).statusCode, 400);
+    const r = JSON.parse((await llamar('tok-matriz', { desde: mesAct + '-01', hasta: hoy })).body);
+    assert.strictEqual(r.periodo.meses.length, 1);
   });
 
   Module._load = origLoad;

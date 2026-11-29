@@ -13,6 +13,9 @@
 //   filtros: { campo: valor, ... } para WHERE en update/delete
 //   conflicto: string (solo para upsert, ej. 'trabajador_id,fecha')
 //
+// POST { tabla, accion:'select', cliente_rfc, columnas?, filtros?, order?, limit?, offset?, count? }
+//   offset + limit: página concreta · count:true agrega el total exacto en `count`
+//
 // Authorization: Bearer <access_token>
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
@@ -60,8 +63,10 @@ exports.handler = async (event) => {
     if (!Array.isArray(paths) || !paths.length) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'paths[] es obligatorio para storage_remove.' }) };
     }
-    // Validar que cada path comience con el RFC del cliente
-    const pathsInvalidos = paths.filter(p => !String(p).toUpperCase().startsWith(rfcU));
+    // Validar que cada path esté DENTRO de la carpeta del cliente. Con la "/"
+    // final: sin ella, quien opera ABC010101AB1 podía borrar archivos de su
+    // sucursal ABC010101AB1-S02 (o de cualquier RFC que empiece igual).
+    const pathsInvalidos = paths.filter(p => !String(p).toUpperCase().startsWith(rfcU + '/') || String(p).includes('..'));
     if (pathsInvalidos.length) {
       return { statusCode: 403, headers, body: JSON.stringify({ error: 'Paths no pertenecen al cliente.' }) };
     }
@@ -77,7 +82,8 @@ exports.handler = async (event) => {
     }
     const columnas = body.columnas || '*';
     const filtros_sel = body.filtros || {};
-    let q = sb.from(tabla).select(columnas).eq('cliente_rfc', rfcU);
+    // count:true → devuelve también el total exacto (para paginar listas largas)
+    let q = sb.from(tabla).select(columnas, body.count ? { count: 'exact' } : undefined).eq('cliente_rfc', rfcU);
     for (const [k, v] of Object.entries(filtros_sel)) {
       if (k === 'activo') {
         if (v === false || v === 'false') q = q.or('activo.eq.false,fecha_baja.not.is.null');
@@ -93,11 +99,15 @@ exports.handler = async (event) => {
       } else q = q.eq(k, v);
     }
     if (body.order)  q = q.order(body.order.campo, { ascending: body.order.asc ?? true });
-    if (body.limit)  q = q.limit(body.limit);
+    // offset + limit → página concreta (antes solo había limit, y toda lista
+    // paginada repetía siempre la primera página)
+    const offset = Math.max(0, parseInt(body.offset, 10) || 0);
+    if (body.limit && offset) q = q.range(offset, offset + Number(body.limit) - 1);
+    else if (body.limit)      q = q.limit(body.limit);
     if (body.single) q = q.maybeSingle();
-    const { data, error } = await q;
+    const { data, error, count } = await q;
     if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
-    return { statusCode: 200, headers, body: JSON.stringify({ ok: true, data }) };
+    return { statusCode: 200, headers, body: JSON.stringify(body.count ? { ok: true, data, count } : { ok: true, data }) };
   }
 
   // ── Tablas de datos ──
@@ -120,7 +130,8 @@ exports.handler = async (event) => {
 
     // Para trabajadores/asistencias: garantizar que el cliente existe en la tabla clientes (FK)
     // Los clientes de despacho no pasan por el flujo de pago y no tienen registro en clientes.
-    if ((tabla === 'trabajadores' || tabla === 'asistencias') && (accion === 'insert' || accion === 'upsert')) {
+    // (checadores también: su FK a clientes(rfc) sigue vigente — sql-adms.sql)
+    if ((tabla === 'trabajadores' || tabla === 'asistencias' || tabla === 'checadores') && (accion === 'insert' || accion === 'upsert')) {
       try {
         // Verificar si ya existe
         const { data: existe } = await sb.from('clientes').select('rfc').eq('rfc', rfcU).maybeSingle();

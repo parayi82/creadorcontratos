@@ -1050,6 +1050,9 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1g8US8iFJ8CxnSaF_4MHgA_gqyyAr3W';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let clienteRFC = null, clienteEmpresa = null, clienteNumTrab = null;
+// RFC que se IMPRIME en documentos y reportes. clienteRFC es la llave de los datos y,
+// en sucursales que comparten RFC, es una clave interna 'RFC-S02'; aquí se quita el sufijo.
+function rfcImpreso(){ return String(clienteRFC||'').replace(/-S\d{2,3}$/,''); }
 let toleranciaRetrasoMin = 10; // minutos de gracia según el RIT; se carga desde user_metadata
 // ── Paginación del roster ──
 const ROSTER_PAGE_SIZE = 100;
@@ -1202,7 +1205,7 @@ async function cargarTrabajadores(){
             method:'POST',
             headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
             body: JSON.stringify({ tabla:'trabajadores', accion:'select', cliente_rfc:clienteRFC,
-              columnas, filtros, order:{campo:'nombre',asc:true}, limit: hasta-desde+1 }),
+              columnas, filtros, order:{campo:'nombre',asc:true}, limit: hasta-desde+1, offset: desde, count: true }),
           });
           const r = await resp.json();
           if(!resp.ok){
@@ -1210,7 +1213,9 @@ async function cargarTrabajadores(){
             return { data:[], count:0 };
           }
           console.log('[despacho] fetchProxy ok, registros:', r.data?.length, 'filtros:', JSON.stringify(filtros));
-          return { data: r.data||[], count: r.data?.length||0 };
+          // count viene del servidor (total real); si el backend aún no lo
+          // soporta, se usa lo recibido como antes
+          return { data: r.data||[], count: (typeof r.count === 'number') ? r.count : (r.data?.length||0) };
         } catch(e){
           console.error('[despacho] fetchProxy excepción:', e.message);
           return { data:[], count:0 };
@@ -4400,7 +4405,7 @@ async function imprimirAvisoVacaciones(id){
   <h1>Aviso y control de vacaciones</h1>
   <div class="sub">Artículos 76, 80 y 81 de la Ley Federal del Trabajo</div>
 
-  <p><strong>${(clienteEmpresa||clienteRFC||'').toString()}</strong>, en su carácter de patrón, hace constar que
+  <p><strong>${(clienteEmpresa||rfcImpreso()||'').toString()}</strong>, en su carácter de patrón, hace constar que
   concede al trabajador que se indica el periodo vacacional siguiente, con goce de sueldo íntegro:</p>
 
   <table>
@@ -4426,7 +4431,7 @@ async function imprimirAvisoVacaciones(id){
 
   <div class="firmas">
     <div class="firma">${t?.nombre||''}<br><span style="font-size:9pt;color:#555;">Trabajador — recibí copia</span></div>
-    <div class="firma">${(clienteEmpresa||clienteRFC||'')}<br><span style="font-size:9pt;color:#555;">Por el patrón</span></div>
+    <div class="firma">${(clienteEmpresa||rfcImpreso()||'')}<br><span style="font-size:9pt;color:#555;">Por el patrón</span></div>
   </div>
 
   <div class="nota">
@@ -4597,7 +4602,7 @@ function construirHTMLReporteExtras(){
 
 <h2>I. Datos generales</h2>
 <div class="dato"><strong>Trabajador(a):</strong> ${esc(trabajadorActual.nombre)}</div>
-<div class="dato"><strong>Empresa (RFC):</strong> ${esc(clienteEmpresa||'')} (${esc(clienteRFC||'')})</div>
+<div class="dato"><strong>Empresa (RFC):</strong> ${esc(clienteEmpresa||'')} (${esc(rfcImpreso())})</div>
 <div class="dato"><strong>Periodo:</strong> Semana del ${lunes} al ${domingo}</div>
 <div class="dato"><strong>Jornada semanal legal (${anioSemana}):</strong> ${analisis.tope.ordinaria} horas</div>
 ${salario>0?`<div class="dato"><strong>Salario diario:</strong> ${fmtMXN(salario)} (cuota por hora: ${fmtMXN(salario/JORNADA_DIARIA_DEFAULT)})</div>`:''}
@@ -4746,7 +4751,7 @@ function pdfConstanciaBlob(d, nombreEncargado, imgTrab, imgEnc){
   const dato = (k,v)=>{ doc.setFont('times','bold'); doc.setFontSize(10.5); doc.text(k, M, y);
     doc.setFont('times','normal'); doc.text(String(v), M+52, y); y += 6; };
   dato('Trabajador(a):', trabajadorActual.nombre);
-  dato('Empresa (RFC):', (clienteEmpresa||'') + ' (' + (clienteRFC||'') + ')');
+  dato('Empresa (RFC):', (clienteEmpresa||'') + ' (' + rfcImpreso() + ')');
   dato('Fecha del registro:', diaSeleccionado);
   y += 3;
 
@@ -4938,7 +4943,7 @@ function construirHTMLConstanciaDia(d, nombreEncargado, imgTrab, imgEnc){
 <p style="text-align:center;font-size:12px;color:#555;">Arts. 784 y 804 de la Ley Federal del Trabajo · Firmada el ${ahora}</p>
 
 <div class="dato"><strong>Trabajador(a):</strong> ${esc(trabajadorActual.nombre)}</div>
-<div class="dato"><strong>Empresa (RFC):</strong> ${esc(clienteEmpresa||'')} (${esc(clienteRFC||'')})</div>
+<div class="dato"><strong>Empresa (RFC):</strong> ${esc(clienteEmpresa||'')} (${esc(rfcImpreso())})</div>
 <div class="dato"><strong>Fecha del registro:</strong> ${diaSeleccionado}</div>
 
 <table>
@@ -6131,7 +6136,7 @@ async function exportarAsistenciasTrabajador() {
     const filas = [
       ['REPORTE INDIVIDUAL DE ASISTENCIAS — ClickLaboral.mx'],
       ['Trabajador:', t.nombre, '', 'Puesto:', t.puesto || '—'],
-      ['Empresa:', clienteEmpresa || clienteRFC, '', 'RFC:', clienteRFC || '—'],
+      ['Empresa:', clienteEmpresa || rfcImpreso(), '', 'RFC:', rfcImpreso() || '—'],
       ['Período:', `${desde} al ${hasta}`, '', 'Generado:', hoy],
       ['Art. 804 LFT:', nomMeta.articulo_804_lft || ''],
       [],
@@ -6216,7 +6221,7 @@ async function exportarAsistenciasGrupal() {
 
     const filas = [
       [`LISTA DE ASISTENCIA — ${mesNombre.toUpperCase()} — ClickLaboral.mx`],
-      ['Empresa:', clienteEmpresa || clienteRFC, '', 'RFC:', clienteRFC || '—'],
+      ['Empresa:', clienteEmpresa || rfcImpreso(), '', 'RFC:', rfcImpreso() || '—'],
       ['Período:', `${desde} al ${hasta}`, '', 'Días laborales:', nomMeta.dias_laborales || diasCols.length],
       ['Generado:', new Date().toLocaleString('es-MX'), '', '', ''],
       [`Constancia conforme Art. 804 LFT. P=Presente RT=Retraso FI=Falta injust. FJ=Falta just. V=Vacaciones PRM=Permiso INC=Incap.`],
@@ -6302,7 +6307,7 @@ async function exportarExpedienteIndividual() {
     const filasDatos = [
       ['EXPEDIENTE INDIVIDUAL DEL TRABAJADOR — ART. 804 LFT', ''],
       ['Empresa', clienteEmpresa],
-      ['RFC', clienteRFC || ''],
+      ['RFC', rfcImpreso()],
       ['Nombre del trabajador', t.nombre],
       ['Puesto', t.puesto || ''],
       ['NSS', t.nss || t.nss || ''],
@@ -6454,8 +6459,8 @@ async function exportarConstanciaArt804(trabajadorId) {
 }
 
 function abrirConstanciaHtml(json, desde, hasta) {
-  const empresa = clienteEmpresa || clienteRFC || '—';
-  const rfc     = clienteRFC || '—';
+  const empresa = clienteEmpresa || rfcImpreso() || '—';
+  const rfc     = rfcImpreso() || '—';
   const nomMeta = json.meta_nom || {};
   const trabajadores = json.trabajadores || [];
   const dias = (json.dias || []);
@@ -6901,8 +6906,10 @@ async function iniciarApp(session) {
       const _barra = document.createElement('div');
       _barra.id = 'barra-despacho';
       _barra.style.cssText = 'position:sticky;top:0;z-index:300;background:'+(_g.color||'#1e3a5f')+';color:#fff;padding:8px 20px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;';
-      _barra.innerHTML = '<span>🗂️ <strong>'+(_g.despacho||'Despacho')+'</strong> — gestionando a: <strong>'+(_g.empresa||_g.rfc)+'</strong> ('+_g.rfc+')</span>'
-        + '<a href="panel-despacho.html" style="color:#fff;font-weight:700;text-decoration:underline;white-space:nowrap;">↩ Cambiar de cliente</a>';
+      const _e = s => String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+      const _suc = _g.sucursal ? ' · ' + _e(_g.sucursal) : '';
+      _barra.innerHTML = '<span>🗂️ <strong>'+_e(_g.despacho||'Despacho')+'</strong> — gestionando a: <strong>'+_e(_g.empresa||_g.rfc)+_suc+'</strong> ('+_e(_g.rfc_fiscal||String(_g.rfc).replace(/-S\d{2,3}$/,''))+')</span>'
+        + '<a href="panel-despacho.html" style="color:#fff;font-weight:700;text-decoration:underline;white-space:nowrap;">↩ Cambiar '+(_g.tipo==='empresa'?'de sucursal':'de cliente')+'</a>';
       document.body.prepend(_barra);
     }
     const lnk = document.getElementById('link-volver-portal');

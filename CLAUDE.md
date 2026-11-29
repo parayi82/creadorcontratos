@@ -95,6 +95,16 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - **Dominio canónico: `https://clicklaboral.mx` (sin www).** Confirmado en Netlify (Domain management, 6 nov 2026): `clicklaboral.mx` es el *Primary domain* y `www.clicklaboral.mx` redirige a él. Todas las URLs públicas (canonical, og:url, JSON-LD, sitemap, robots, llms.txt, `/alternativas/`, blog y `generate-blog-post.js`) usan la versión sin www. Las únicas menciones a `www` que deben quedarse son las **listas de orígenes permitidos** en `netlify/functions/_security.js`, `netlify/functions/_admin-auth.js` y `supabase/config.toml`: un visitante puede llegar por www antes del redirect, y quitarlas rompería CORS o el login.
 - Lo que no vive en el repo (Capterra/G2/ComparaSoftware, LinkedIn, Wikidata, co-menciones en medios): textos listos en `docs/geo/kit-perfiles.md`. Las reseñas deben ser de clientes reales; nunca redactarlas ni incentivarlas sin declararlo.
 
+## CI de seguridad (`.github/workflows/security-audit.yml`, noviembre 2026)
+
+- Hasta el 29 de noviembre de 2026 **fallaba siempre en el primer paso** (`npm ci`): `package-lock.json` no incluía eslint ni sus dependencias, así que nunca auditaba nada. Se regeneró el lockfile, solo agregando el árbol de eslint, y se declaró `eslint-plugin-no-secrets`, que `.eslintrc.js` usaba sin estar en `package.json`. Si agregas una dependencia, actualiza también el lockfile (`npm install`), o CI vuelve a caer.
+- **Lint con `--max-warnings 60`**, la línea base revisada aviso por aviso:
+  - 23 son la regla que marca *todos* los `console.log` para revisión.
+  - El resto son textos de mensajes y correos con variables como `nombre`/`rfc`; ninguno es SQL ni URL.
+  - Ese tope bloquea cualquier aviso nuevo. Si limpias avisos, baja el número.
+- **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
+- **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
+
 ## Herramientas de este repo
 
 - `graphify-out/` (si existe) es un artefacto local generado por la herramienta externa `graphify` para explorar el grafo de dependencias del código — está en `.gitignore`, no se commitea.

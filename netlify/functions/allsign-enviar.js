@@ -18,7 +18,7 @@
 //
 // Variables de entorno:
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY
-//   ALLSIGN_API_KEY   — allsign_live_sk_xxx (producción) | allsign_test_sk_xxx (sandbox)
+//   ALLSIGN_API_KEY   — clave secreta de AllSign (la de producción o la de sandbox)
 //   ALLSIGN_ENV       — "production" | "sandbox" (default: sandbox)
 //   ALLSIGN_OWNER_EMAIL — email del dueño de la cuenta AllSign (para invitedByEmail)
 

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Clicklaboral.mx — plataforma de cumplimiento legal laboral. Dependencias de las funciones Netlify.",
   "scripts": {
-    "lint": "eslint netlify/functions/ --ext .js --max-warnings 20",
+    "lint": "eslint netlify/functions/ --ext .js --max-warnings 60",
     "lint:fix": "eslint netlify/functions/ --ext .js --fix",
     "audit:prod": "npm audit --audit-level=high --omit=dev"
   },

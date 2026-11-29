@@ -942,18 +942,18 @@ select.form-input { cursor: pointer; }
     <!-- ══ SOLICITUDES ══ -->
     <div class="panel" id="panel-despachos">
       <div class="card" style="margin-bottom:16px;">
-        <div class="card-title">➕ Dar de alta un despacho (marca blanca)</div>
+        <div class="card-title">➕ Dar de alta una matriz con sucursales o un despacho (marca blanca)</div>
         <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">Contadores, abogados o consultores de RRHH que gestionan su cartera de clientes, o empresas con varias sucursales (tipo "Matriz con sucursales", una sucursal por RFC), desde <strong>/panel-despacho.html</strong> con su propia marca.</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-          <input id="dsp-nombre" placeholder="Nombre del despacho *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+          <input id="dsp-nombre" placeholder="Nombre de la empresa o despacho *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
           <input id="dsp-email" type="email" placeholder="Correo de acceso *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
           <input id="dsp-pass" placeholder="Contraseña (mín. 8) *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
           <input id="dsp-color" type="color" value="#1e3a5f" title="Color de su marca" style="padding:3px;border:1px solid var(--border);border-radius:8px;height:38px;">
           <select id="dsp-tipo" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <option value="empresa" selected>Empresa con sucursales (matriz) — cobro manual, sin tope</option>
             <option value="contador">Contador / Despacho contable</option>
             <option value="abogado">Abogado / Despacho jurídico</option>
             <option value="rrhh">Consultor RRHH</option>
-            <option value="empresa">Empresa con sucursales (matriz)</option>
             <option value="otro">Otro</option>
           </select>
           <select id="dsp-rango" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
@@ -962,6 +962,7 @@ select.form-input { cursor: pointer; }
             <option value="25-49">Plan Pro — 25 a 49 clientes ($249/cliente)</option>
             <option value="50+">Plan Enterprise — 50+ clientes (precio especial)</option>
           </select>
+          <div style="grid-column:1/-1;font-size:11px;color:var(--ink3);">El plan por número de clientes solo limita a los despachos. Una matriz no tiene tope de sucursales (se cobra manualmente) y las da de alta ella misma desde su panel, sin pasar por Stripe.</div>
         </div>
         <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
           <button class="btn btn-primary btn-sm" onclick="crearDespacho()">Crear despacho</button>

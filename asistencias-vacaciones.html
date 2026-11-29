@@ -6909,7 +6909,7 @@ async function iniciarApp(session) {
       const _e = s => String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
       const _suc = _g.sucursal ? ' · ' + _e(_g.sucursal) : '';
       _barra.innerHTML = '<span>🗂️ <strong>'+_e(_g.despacho||'Despacho')+'</strong> — gestionando a: <strong>'+_e(_g.empresa||_g.rfc)+_suc+'</strong> ('+_e(_g.rfc_fiscal||String(_g.rfc).replace(/-S\d{2,3}$/,''))+')</span>'
-        + '<a href="panel-despacho.html" style="color:#fff;font-weight:700;text-decoration:underline;white-space:nowrap;">↩ Cambiar '+(_g.tipo==='empresa'?'de sucursal':'de cliente')+'</a>';
+        + '<a href="panel-despacho.html" style="color:#fff;font-weight:700;text-decoration:underline;white-space:nowrap;">↩ Cambiar '+((t => !!t && !['contador','abogado','rrhh'].includes(t))(_g.tipo)?'de sucursal':'de cliente')+'</a>';
       document.body.prepend(_barra);
     }
     const lnk = document.getElementById('link-volver-portal');

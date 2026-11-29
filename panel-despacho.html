@@ -3,32 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panel de Despacho y Matriz</title>
+<title>Panel Matriz y Sucursales</title>
 <!--
   ═══════════════════════════════════════════════════════════════════
-  PANEL DE DESPACHO / MATRIZ (marca blanca)
-  · Despachos: contadores, abogados, RRHH con una cartera de empresas.
-  · Matriz: una empresa con varias sucursales, cada sucursal con su RFC.
+  PANEL DE MATRIZ Y SUCURSALES (marca blanca)
+  · Pensado para una empresa grande con varias sucursales. También lo usan
+    despachos (contadores, abogados, RRHH) con una cartera de empresas.
+  · El tipo de cuenta está en despachos.tipo: 'contador' | 'abogado' | 'rrhh'
+    → vocabulario de despacho ("clientes"); cualquier otro ('empresa', 'otro')
+    → matriz y sucursales.
+  · Se cobra manualmente: dar de alta sucursales NO pasa por Stripe ni tiene
+    tope por plan (solo despachos.max_clientes si el admin lo fija).
   ═══════════════════════════════════════════════════════════════════
   CÓMO DAR DE ALTA UNA CUENTA (lo hace el administrador de Clicklaboral):
-  Usar la función admin gestionar-despachos con accion:'crear'.
+  dashboard-compliance → Despachos → tipo "Matriz con sucursales"
+  (gestionar-despachos accion:'crear', tipo_despacho:'empresa').
   User Metadata mínimo requerido:
 
   {
     "tipo": "despacho",
-    "nombre_despacho": "Despacho Contable González",
+    "nombre_despacho": "Grupo Norte",
     "color": "#0f766e"
   }
 
-  · tipo_despacho = 'empresa' (tabla despachos.tipo) convierte el panel en
-    "Matriz y sucursales": mismos datos, vocabulario de sucursal.
-  · La relación cuenta ↔ empresas (RFC) vive en la tabla despacho_clientes (DB).
-  · Para agregar empresas usar gestionar-despachos (admin)
-    o el formulario de alta de este panel (si el RFC no tiene datos previos).
-  · La cuenta solo puede ver/gestionar los RFC de su cartera.
-  · "Panorama" suma las métricas de todos los RFC de la cartera
-    (netlify/functions/despacho-resumen.js, solo lectura). Al entrar a una
-    empresa, todo vuelve a filtrarse por un solo RFC.
+  · Cada sucursal es un renglón en despacho_clientes y sus datos se guardan
+    con su propia clave (cliente_rfc), completamente separados.
+  · Si varias sucursales comparten RFC, despacho-cartera les asigna una clave
+    interna RFC-S02, RFC-S03…; el RFC real va en rfc_fiscal y es el que se
+    imprime en los documentos.
+  · "Panorama general" y "Reportes" suman todas las sucursales
+    (netlify/functions/despacho-resumen.js → fn_resumen_matriz, solo lectura).
+    Al entrar a una sucursal, su dashboard es el de siempre y solo ve sus datos.
   ═══════════════════════════════════════════════════════════════════
 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -130,6 +135,46 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
   .wrap{padding:0 16px;}
   .kpi .v{font-size:24px;}
 }
+
+/* Formularios y tarjetas de sucursal */
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;}
+.form-grid label,.rep-ctrl label{font-size:11px;font-weight:600;color:var(--ink2);display:flex;flex-direction:column;gap:4px;}
+.inp{padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;color:var(--ink);width:100%;font-weight:400;}
+.hint{font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.5;}
+.hint.info{color:#1d4ed8;}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;}
+.card .sub2{font-size:11px;color:var(--ink3);line-height:1.55;margin-bottom:8px;}
+.chip{display:inline-block;font-size:10px;font-weight:600;background:#eef2f7;color:var(--ink2);border-radius:10px;padding:2px 8px;}
+.edit-box{border-top:1px dashed var(--border);margin-top:14px;padding-top:12px;}
+/* Reportes */
+.rep-ctrl{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:end;}
+.suc-pick summary{list-style:none;cursor:pointer;padding:9px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-weight:400;color:var(--ink);background:#fff;}
+.suc-pick summary::-webkit-details-marker{display:none;}
+.suc-pick[open] summary{border-color:var(--acento);}
+.suc-list{margin-top:6px;max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:10px;background:#fff;font-weight:400;}
+.suc-list .row{display:flex;gap:8px;align-items:center;padding:3px 0;font-size:12px;color:var(--ink);}
+.suc-list .acc{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.lnk{background:none;border:1px solid var(--border);border-radius:14px;padding:3px 10px;font-size:11px;color:var(--ink2);cursor:pointer;}
+.metricas{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 16px;font-size:12px;color:var(--ink);margin-top:8px;}
+.metricas label{display:flex;gap:6px;align-items:center;font-weight:400;font-size:12px;color:var(--ink);flex-direction:row;}
+.metricas h4{grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink3);margin-top:8px;}
+.rep-hoja{background:#fff;border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-top:14px;}
+.rep-hoja h2{font-size:18px;}
+.rep-hoja .meta{font-size:12px;color:var(--ink3);margin:4px 0 14px;line-height:1.5;}
+table.rep{border-collapse:collapse;width:100%;font-size:12.5px;}
+table.rep th{font-size:10.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--ink2);text-align:right;padding:9px 8px;border-bottom:1px solid var(--border);background:#fafbfc;white-space:nowrap;}
+table.rep td{padding:8px;border-bottom:1px solid var(--border);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+table.rep th:first-child,table.rep td:first-child{text-align:left;white-space:normal;min-width:150px;}
+table.rep td:first-child small{display:block;color:var(--ink3);font-size:11px;}
+table.rep tfoot td{font-weight:700;background:#fafbfc;border-top:1.5px solid var(--border);}
+@media print{
+  body{background:#fff;}
+  body *{visibility:hidden;}
+  #rep-hoja,#rep-hoja *{visibility:visible;}
+  #rep-hoja{position:absolute;left:0;top:0;width:100%;border:none;padding:0;margin:0;}
+  .no-print,details.datos{display:none!important;}
+  .tabla-wrap{overflow:visible!important;}
+}
 </style>
 </head>
 <body>
@@ -137,8 +182,8 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
 <!-- LOGIN -->
 <div id="pantalla-login">
   <div class="login-box">
-    <h2 id="login-titulo">Panel de Despacho y Matriz</h2>
-    <p>Acceso para despachos autorizados (contadores, abogados y consultores de RRHH) y para empresas con varias sucursales.</p>
+    <h2 id="login-titulo">Panel Matriz y Sucursales</h2>
+    <p>Acceso para empresas con varias sucursales y para despachos autorizados (contadores, abogados y consultores de RRHH).</p>
     <div class="msg" id="login-msg"></div>
     <input type="email" id="login-email" placeholder="Correo de la cuenta">
     <input type="password" id="login-pass" placeholder="Contraseña">
@@ -150,22 +195,23 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
 <div id="pantalla-panel" style="display:none;">
   <div class="topbar">
     <div>
-      <h1 id="nombre-despacho">Mi Despacho</h1>
-      <div class="sub"><span id="sub-gestion">Gestión de cartera</span> · <span id="num-clientes">0</span> <span id="sub-unidad">cliente(s)</span></div>
+      <h1 id="nombre-despacho">Mi empresa</h1>
+      <div class="sub"><span id="sub-gestion">Matriz y sucursales</span> · <span id="num-clientes">0</span> <span id="sub-unidad">sucursal(es)</span></div>
     </div>
     <button onclick="salir()">Cerrar sesión</button>
   </div>
   <div class="wrap">
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-panorama" aria-selected="true" onclick="verTab('panorama')">Panorama general</button>
-      <button class="tab" role="tab" id="tab-unidades" aria-selected="false" onclick="verTab('unidades')"><span id="tab-unidades-txt">Clientes</span></button>
+      <button class="tab" role="tab" id="tab-unidades" aria-selected="false" onclick="verTab('unidades')"><span id="tab-unidades-txt">Sucursales</span></button>
+      <button class="tab" role="tab" id="tab-reportes" aria-selected="false" onclick="verTab('reportes')">Reportes</button>
     </div>
 
     <!-- ── PANORAMA CONSOLIDADO ── -->
     <section id="vista-panorama">
       <div class="pano-head">
         <div>
-          <h2 id="pano-titulo">Panorama de la cartera</h2>
+          <h2 id="pano-titulo">Panorama del grupo</h2>
           <div class="sub" id="pano-sub">Cargando…</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -179,7 +225,7 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
         <div class="graficas">
           <div class="gcard">
             <h3>Plantilla total</h3>
-            <div class="gsub">Trabajadores activos al cierre de cada mes, todas las <span class="u-pl">empresas</span></div>
+            <div class="gsub">Trabajadores activos al cierre de cada mes, todas las <span class="u-pl">sucursales</span></div>
             <div id="g-plantilla"></div>
           </div>
           <div class="gcard">
@@ -195,26 +241,30 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
           </div>
           <div class="gcard">
             <h3>Cómo se reparten las jornadas del mes</h3>
-            <div class="gsub" id="g-jornadas-sub">Mes en curso, todas las <span class="u-pl">empresas</span></div>
+            <div class="gsub">Mes en curso, todas las <span class="u-pl">sucursales</span></div>
             <div class="leyenda" id="ley-jornadas"></div>
             <div id="g-jornadas"></div>
           </div>
         </div>
-
         <div class="nota">* Mes en curso, con datos hasta hoy.</div>
 
-        <h2 style="font-size:17px;margin:26px 0 2px;">Comparativo por <span class="u-sg">empresa</span></h2>
+        <h2 style="font-size:17px;margin:26px 0 2px;">Comparativo por <span class="u-sg">sucursal</span></h2>
         <div style="font-size:12px;color:var(--ink3);">Mes en curso. Haga clic en un encabezado para ordenar.</div>
         <div class="graficas">
           <div class="gcard">
-            <h3>Asistencia del mes por <span class="u-sg">empresa</span></h3>
+            <h3>Asistencia del mes por <span class="u-sg">sucursal</span></h3>
             <div class="gsub">La línea punteada es el promedio del grupo</div>
             <div id="g-asis-suc"></div>
           </div>
           <div class="gcard">
-            <h3>Plantilla por <span class="u-sg">empresa</span></h3>
+            <h3>Plantilla por <span class="u-sg">sucursal</span></h3>
             <div class="gsub">Trabajadores activos hoy</div>
             <div id="g-plant-suc"></div>
+          </div>
+          <div class="gcard" id="gcard-estados" style="display:none;">
+            <h3>Plantilla por estado</h3>
+            <div class="gsub">Trabajadores activos hoy, sumando las <span class="u-pl">sucursales</span> de cada entidad</div>
+            <div id="g-estados"></div>
           </div>
         </div>
         <div class="tabla-wrap"><table class="comp" id="tabla-comp"></table></div>
@@ -227,32 +277,92 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
       </div>
     </section>
 
-    <!-- ── EMPRESAS / SUCURSALES (vista de siempre) ── -->
+    <!-- ── SUCURSALES (cada una entra a su dashboard de siempre) ── -->
     <section id="vista-unidades" style="display:none;">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div style="font-size:13px;color:var(--ink2);" id="txt-seleccione">Seleccione un cliente para gestionar sus expedientes, asistencias y documentos. Los datos de cada cliente están completamente separados.</div>
-        <button class="btn btn-o" onclick="mostrarAltaCliente()" id="btn-agregar">＋ Agregar cliente</button>
+      <div class="toolbar">
+        <div style="font-size:13px;color:var(--ink2);max-width:720px;" id="txt-seleccione"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input class="inp" id="buscar-suc" placeholder="Buscar por nombre, RFC, estado…" oninput="renderUnidades()" style="width:240px;">
+          <button class="btn btn-o" onclick="mostrarAltaCliente()" id="btn-agregar">＋ Agregar sucursal</button>
+        </div>
       </div>
       <div class="card" id="form-alta-cliente" style="display:none;margin-top:14px;">
-        <h3 style="margin-bottom:10px;" id="alta-titulo">Nuevo cliente en su cartera</h3>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-          <input id="nc-empresa" placeholder="Nombre de la empresa *" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
-          <input id="nc-rfc" placeholder="RFC de la empresa *" maxlength="13" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;text-transform:uppercase;">
-          <input id="nc-trab" type="number" min="1" max="9999" placeholder="Planta estimada de trabajadores (opcional)" style="padding:10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+        <h3 style="margin-bottom:10px;" id="alta-titulo">Nueva sucursal</h3>
+        <div class="form-grid">
+          <label class="solo-matriz">Nombre de la sucursal *<input class="inp" id="nc-sucursal" placeholder="Sucursal Guadalajara Centro" maxlength="120"></label>
+          <label><span id="lbl-empresa">Razón social *</span><input class="inp" id="nc-empresa" placeholder="Grupo Norte, S.A. de C.V." maxlength="200"></label>
+          <label>RFC *<input class="inp" id="nc-rfc" placeholder="GNO150301AB1" maxlength="16" style="text-transform:uppercase;" oninput="pistaRFC()"></label>
+          <label>Estado<select class="inp" id="nc-estado"></select></label>
+          <label>Ciudad o municipio<input class="inp" id="nc-ciudad" maxlength="120"></label>
+          <label class="solo-matriz">Registro patronal IMSS<input class="inp" id="nc-registro" maxlength="20" style="text-transform:uppercase;"></label>
+          <label>Planta estimada de trabajadores<input class="inp" id="nc-trab" type="number" min="1" max="99999"></label>
         </div>
+        <div class="hint info" id="nc-pista" style="display:none;"></div>
         <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap;">
-          <button class="btn btn-p" onclick="altaCliente()" id="btn-alta">Agregar a mi cartera</button>
+          <button class="btn btn-p" onclick="altaCliente()" id="btn-alta">Agregar sucursal</button>
           <button class="btn btn-o" onclick="document.getElementById('form-alta-cliente').style.display='none'">Cancelar</button>
           <span id="nc-msg" style="font-size:12px;color:var(--red);"></span>
         </div>
-        <div style="font-size:11px;color:var(--ink3);margin-top:10px;" id="alta-nota">Después de agregarlo, entre a "Gestionar cliente" para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.</div>
+        <div class="hint" id="alta-nota"></div>
       </div>
       <div id="area-herramientas" style="display:none;"></div>
       <div class="grid" id="grid-clientes"></div>
     </section>
 
+    <!-- ── REPORTES CONSOLIDADOS ── -->
+    <section id="vista-reportes" style="display:none;">
+      <div class="rep-ctrl no-print">
+        <label>Reporte<select class="inp" id="rep-tipo" onchange="cambioTipoReporte()"></select></label>
+        <label>Periodo<select class="inp" id="rep-periodo" onchange="cambioPeriodo()">
+          <option value="mes">Mes en curso</option>
+          <option value="mes_ant">Mes anterior</option>
+          <option value="3m">Últimos 3 meses</option>
+          <option value="6m" selected>Últimos 6 meses</option>
+          <option value="anio">Año en curso</option>
+          <option value="12m">Últimos 12 meses</option>
+          <option value="custom">Personalizado…</option>
+        </select></label>
+        <label id="lbl-desde" style="display:none;">Desde<input class="inp" type="date" id="rep-desde"></label>
+        <label id="lbl-hasta" style="display:none;">Hasta<input class="inp" type="date" id="rep-hasta"></label>
+        <label>Agrupar por<select class="inp" id="rep-agrupar">
+          <option value="sucursal">Sucursal</option>
+          <option value="estado">Estado</option>
+          <option value="mes">Mes (todo el grupo)</option>
+          <option value="sucursal_mes">Sucursal y mes</option>
+          <option value="total">Solo total del grupo</option>
+        </select></label>
+        <div><div style="font-size:11px;font-weight:600;color:var(--ink2);margin-bottom:4px;" class="u-Pl-txt">Sucursales</div>
+          <details class="suc-pick" id="rep-suc"><summary id="rep-suc-resumen">Todas</summary>
+            <div class="suc-list">
+              <div class="acc"><button class="lnk" onclick="selSuc('todas')">Todas</button><button class="lnk" onclick="selSuc('ninguna')">Ninguna</button><span id="rep-estados-acc"></span></div>
+              <div id="rep-suc-lista"></div>
+            </div>
+          </details>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-p" onclick="generarReporte()">Generar</button>
+          <button class="btn btn-o btn-s" onclick="csvReporte()">⬇ CSV</button>
+          <button class="btn btn-o btn-s" onclick="window.print()">🖨 Imprimir / PDF</button>
+        </div>
+      </div>
+      <div class="card no-print" id="rep-personal" style="display:none;margin-top:12px;">
+        <h3>Reporte personalizado</h3>
+        <div style="font-size:12px;color:var(--ink3);">Elija los indicadores que quiere ver. Puede guardar la combinación con un nombre para usarla después (se guarda en este navegador).</div>
+        <div class="metricas" id="rep-metricas"></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;">
+          <input class="inp" id="rep-nombre" placeholder="Nombre del reporte (p. ej. Junta mensual de RH)" maxlength="80" style="max-width:320px;">
+          <button class="btn btn-o btn-s" onclick="guardarPersonalizado()">Guardar reporte</button>
+          <button class="btn btn-o btn-s" id="btn-borrar-rep" style="display:none;color:var(--red);border-color:var(--red);" onclick="borrarPersonalizado()">Eliminar este reporte</button>
+          <span id="rep-guardado" style="font-size:12px;color:var(--ink3);"></span>
+        </div>
+      </div>
+      <div class="rep-hoja" id="rep-hoja">
+        <div style="color:var(--ink3);font-size:13px;">Elija el reporte, el periodo y las sucursales, y presione <b>Generar</b>.</div>
+      </div>
+    </section>
+
     <div class="vacio" id="sin-clientes" style="display:none;">
-      <span id="sin-clientes-txt">Su cuenta aún no tiene clientes asignados.<br>Contacte a su asesor para vincular su cartera.</span>
+      <span id="sin-clientes-txt"></span>
     </div>
     <div class="pie" id="pie-marca">Plataforma de cumplimiento laboral</div>
   </div>
@@ -262,50 +372,81 @@ table.comp .emp small{display:block;font-weight:400;color:var(--ink3);font-size:
 <script>
 const sb = supabase.createClient('https://hpzgqaplrywwjuvrzhcp.supabase.co','sb_publishable_1g8US8iFJ8CxnSaF_4MHgA_gqyyAr3W');
 let despacho = null;
-let RESUMEN = null;
+let RESUMEN = null;   // Panorama: últimos 6 meses, todas las sucursales
+let REP = null;       // Último reporte generado
 
-// ── Vocabulario: despacho (cartera de clientes) o matriz (sucursales) ──
+const ESTADOS_MX = ['Aguascalientes','Baja California','Baja California Sur','Campeche','Chiapas','Chihuahua','Ciudad de México','Coahuila','Colima','Durango','Estado de México','Guanajuato','Guerrero','Hidalgo','Jalisco','Michoacán','Morelos','Nayarit','Nuevo León','Oaxaca','Puebla','Querétaro','Quintana Roo','San Luis Potosí','Sinaloa','Sonora','Tabasco','Tamaulipas','Tlaxcala','Veracruz','Yucatán','Zacatecas'];
+const TIPOS_DESPACHO = ['contador','abogado','rrhh'];
+const sinSufijo = r => String(r || '').replace(/-S\d{2,3}$/, '');
+
+// ── Vocabulario: matriz con sucursales (default) o despacho con cartera ──
 const VOCAB = {
-  despacho: { sg:'cliente', pl:'clientes', Sg:'Cliente', Pl:'Clientes', grupo:'de la cartera', gestion:'Gestión de cartera',
-              agregar:'＋ Agregar cliente', altaTit:'Nuevo cliente en su cartera', altaBtn:'Agregar a mi cartera',
+  empresa:  { sg:'sucursal', pl:'sucursales', Sg:'Sucursal', Pl:'Sucursales', grupo:'del grupo', gestion:'Matriz y sucursales', unidad:'sucursal(es)',
+              agregar:'＋ Agregar sucursal', altaTit:'Nueva sucursal', altaBtn:'Agregar sucursal', lblEmpresa:'Razón social *',
+              quitarConf:'¿Quitar "{n}" de sus sucursales?\n\nLa sucursal deja de verse en este panel. Sus datos no se eliminan de la plataforma.',
+              seleccione:'Cada sucursal tiene su propio dashboard, expedientes, asistencias y documentos, separados de las demás. El Panorama general y los Reportes las suman.',
+              altaNota:'Si la sucursal comparte RFC con otra, se registra con una clave interna (RFC-S02, RFC-S03…) para separar su información; en contratos y documentos se imprime el RFC real. Después de agregarla, entre a su dashboard para dar de alta a sus trabajadores.',
+              vacio:'Aún no hay sucursales registradas.<br>Agregue la primera con el botón de abajo o contacte a su asesor.',
+              yaEsta:'Ese RFC ya está registrado.' },
+  despacho: { sg:'cliente', pl:'clientes', Sg:'Cliente', Pl:'Clientes', grupo:'de la cartera', gestion:'Gestión de cartera', unidad:'cliente(s)',
+              agregar:'＋ Agregar cliente', altaTit:'Nuevo cliente en su cartera', altaBtn:'Agregar a mi cartera', lblEmpresa:'Nombre de la empresa *',
               quitarConf:'¿Quitar "{n}" de su cartera?\n\nEsta acción desvincula al cliente de su despacho. Sus datos no se eliminan de la plataforma.',
               seleccione:'Seleccione un cliente para gestionar sus expedientes, asistencias y documentos. Los datos de cada cliente están completamente separados.',
-              altaNota:'Después de agregarlo, entre a "Gestionar cliente" para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.',
+              altaNota:'Después de agregarlo, entre a su dashboard para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.',
               vacio:'Su cuenta aún no tiene clientes asignados.<br>Contacte a su asesor para vincular su cartera.',
               yaEsta:'Ese RFC ya está en su cartera.' },
-  empresa:  { sg:'sucursal', pl:'sucursales', Sg:'Sucursal', Pl:'Sucursales', grupo:'del grupo', gestion:'Matriz y sucursales',
-              agregar:'＋ Agregar sucursal', altaTit:'Nueva sucursal', altaBtn:'Agregar sucursal',
-              quitarConf:'¿Quitar "{n}" de sus sucursales?\n\nLa sucursal deja de verse en este panel. Sus datos no se eliminan de la plataforma.',
-              seleccione:'Seleccione una sucursal para gestionar sus expedientes, asistencias y documentos. Cada sucursal (RFC) guarda sus datos por separado; el Panorama general los suma.',
-              altaNota:'Cada sucursal se registra con su propio RFC. Después de agregarla, entre a su dashboard para dar de alta a sus trabajadores. Si el RFC ya tiene información en la plataforma, la vinculación debe hacerla su asesor.',
-              vacio:'Su cuenta aún no tiene sucursales registradas.<br>Contacte a su asesor para vincularlas.',
-              yaEsta:'Ese RFC ya está registrado como sucursal.' },
 };
-let V = VOCAB.despacho;
-function aplicarVocabulario(tipo){
-  V = tipo === 'empresa' ? VOCAB.empresa : VOCAB.despacho;
+let V = VOCAB.empresa;
+const esMatriz = () => !TIPOS_DESPACHO.includes(despacho?.tipo);
+function aplicarVocabulario(){
+  V = esMatriz() ? VOCAB.empresa : VOCAB.despacho;
   const set = (id, v, html) => { const el = document.getElementById(id); if (el) el[html?'innerHTML':'textContent'] = v; };
   set('sub-gestion', V.gestion);
-  set('sub-unidad', tipo === 'empresa' ? 'sucursal(es)' : 'cliente(s)');
+  set('sub-unidad', V.unidad);
   set('tab-unidades-txt', V.Pl);
   set('pano-titulo', 'Panorama ' + V.grupo);
   set('btn-agregar', V.agregar);
   set('alta-titulo', V.altaTit);
   set('btn-alta', V.altaBtn);
+  set('lbl-empresa', V.lblEmpresa);
   set('txt-seleccione', V.seleccione);
   set('alta-nota', V.altaNota);
   set('sin-clientes-txt', V.vacio, true);
   document.querySelectorAll('.u-sg').forEach(e => e.textContent = V.sg);
   document.querySelectorAll('.u-pl').forEach(e => e.textContent = V.pl);
+  document.querySelectorAll('.u-Pl-txt').forEach(e => e.textContent = V.Pl);
+  document.querySelectorAll('.solo-matriz').forEach(e => e.style.display = esMatriz() ? '' : 'none');
+  const ag = document.getElementById('rep-agrupar');
+  if (ag){ ag.options[0].textContent = V.Sg; ag.options[3].textContent = V.Sg + ' y mes'; }
+}
+// Nombre visible de una sucursal (renglón de la cartera o del resumen)
+const nombreDe = s => s.sucursal || s.empresa || s.rfc;
+function detalleDe(s){
+  const fiscal = s.rfc_fiscal || s.rfcFiscal || sinSufijo(s.rfc);
+  const partes = [];
+  if (s.sucursal && s.empresa) partes.push(s.empresa);
+  partes.push('RFC ' + fiscal + (fiscal !== s.rfc ? ' · clave ' + s.rfc : ''));
+  const lugar = [s.ciudad, s.estado].filter(Boolean).join(', ');
+  if (lugar) partes.push(lugar);
+  return partes.join(' · ');
+}
+
+// Detalle corto para tablas: ubicación, y el RFC solo si las sucursales no comparten uno
+function detalleCorto(s){
+  const lugar = [s.ciudad, s.estado].filter(Boolean).join(', ');
+  const fiscales = new Set(despacho.clientes.map(c=>c.rfcFiscal));
+  const rfc = fiscales.size > 1 ? 'RFC ' + (s.rfc_fiscal || s.rfcFiscal || sinSufijo(s.rfc)) : '';
+  return [lugar, rfc].filter(Boolean).join(' · ');
 }
 
 function verTab(t){
-  document.getElementById('tab-panorama').setAttribute('aria-selected', t==='panorama');
-  document.getElementById('tab-unidades').setAttribute('aria-selected', t==='unidades');
-  document.getElementById('vista-panorama').style.display = t==='panorama' ? 'block' : 'none';
-  document.getElementById('vista-unidades').style.display = t==='unidades' ? 'block' : 'none';
+  ['panorama','unidades','reportes'].forEach(k=>{
+    document.getElementById('tab-'+k).setAttribute('aria-selected', t===k);
+    document.getElementById('vista-'+k).style.display = t===k ? 'block' : 'none';
+  });
   try { sessionStorage.setItem('cl_panel_tab', t); } catch(e){}
   if (t === 'panorama' && RESUMEN) renderGraficas();
+  if (t === 'reportes') prepararReportes();
 }
 
 async function init(){
@@ -351,14 +492,14 @@ async function cargarPanel(user){
   const meta = user.user_metadata || {};
   if (meta.tipo !== 'despacho'){
     document.getElementById('login-msg').textContent =
-      'Esta cuenta no es de despacho ni de matriz. Si es cliente, entre por el portal de clientes.';
+      'Esta cuenta no es de matriz ni de despacho. Si es cliente, entre por el portal de clientes.';
     await sb.auth.signOut();
     return;
   }
 
-  // Listar clientes VÍA BACKEND para garantizar filtro por despacho_id correcto
+  // Listar sucursales VÍA BACKEND para garantizar filtro por despacho_id correcto
   // (no depende de RLS del lado del navegador)
-  let dcRows = [];
+  let dcRows = [], tipo = null;
   try {
     const { data: sd0 } = await sb.auth.getSession();
     const tok0 = sd0?.session?.access_token || '';
@@ -368,62 +509,80 @@ async function cargarPanel(user){
       body: JSON.stringify({ accion: 'listar' }),
     });
     const listData = await listResp.json().catch(() => ({}));
-    if (listResp.ok) dcRows = listData.clientes || [];
-    else console.warn('listar clientes:', listData.error || listResp.status);
+    if (listResp.ok){ dcRows = listData.clientes || []; tipo = listData.tipo || null; }
+    else console.warn('listar:', listData.error || listResp.status);
   } catch(e) {
-    console.warn('Error al listar clientes:', e.message || e);
+    console.warn('Error al listar:', e.message || e);
   }
 
   despacho = {
-    nombre: meta.nombre_despacho || 'Mi Despacho',
+    nombre: meta.nombre_despacho || 'Mi empresa',
     color: meta.color || '#1e3a5f',
-    // tipo_despacho del metadata es provisional; despacho-resumen trae el de la tabla despachos
-    tipo: (despacho && despacho.tipo) || meta.tipo_despacho || 'otro',
-    clientes: dcRows.map(c => ({ rfc: c.cliente_rfc, empresa: c.empresa || c.cliente_rfc, numTrab: c.num_trabajadores || null })),
+    // despachos.tipo (tabla) manda; el metadata solo si el backend no lo trae
+    tipo: tipo || (despacho && despacho.tipo) || meta.tipo_despacho || 'empresa',
+    clientes: dcRows.map(c => ({
+      rfc: c.cliente_rfc, rfcFiscal: c.rfc_fiscal || sinSufijo(c.cliente_rfc),
+      empresa: c.empresa || c.cliente_rfc, sucursal: c.sucursal || null,
+      estado: c.estado || null, ciudad: c.ciudad || null, registro: c.registro_patronal || null,
+      numTrab: c.num_trabajadores || null,
+    })),
   };
 
-  // Marca blanca: nombre y color del despacho
+  // Marca blanca: nombre y color
   document.documentElement.style.setProperty('--acento', despacho.color);
   document.getElementById('nombre-despacho').textContent = despacho.nombre;
   document.title = despacho.nombre + ' · Panel';
   document.getElementById('num-clientes').textContent = despacho.clientes.length;
-  aplicarVocabulario(despacho.tipo);
+  aplicarVocabulario();
+  const selEstado = document.getElementById('nc-estado');
+  if (!selEstado.options.length) selEstado.innerHTML = '<option value="">—</option>' + ESTADOS_MX.map(e=>`<option>${e}</option>`).join('');
 
   document.getElementById('pantalla-login').style.display = 'none';
   document.getElementById('pantalla-panel').style.display = 'block';
 
-  const grid = document.getElementById('grid-clientes');
   if (!despacho.clientes.length){
     document.getElementById('sin-clientes').style.display = 'block';
-    document.getElementById('vista-panorama').style.display = 'none';
     document.querySelector('.tabs').style.display = 'none';
-    // Sin empresas: solo queda la vista de alta
+    ['panorama','reportes'].forEach(k=>document.getElementById('vista-'+k).style.display = 'none');
     document.getElementById('vista-unidades').style.display = 'block';
-    grid.innerHTML = '';
+    renderUnidades();
     return;
   }
   document.getElementById('sin-clientes').style.display = 'none';
   document.querySelector('.tabs').style.display = 'flex';
   let tabIni = 'panorama';
   try { tabIni = sessionStorage.getItem('cl_panel_tab') || 'panorama'; } catch(e){}
-  verTab(tabIni === 'unidades' ? 'unidades' : 'panorama');
-
-  grid.innerHTML = despacho.clientes.map((c,i)=>`
-    <div class="card" id="cli-${i}">
-      <h3>${esc(c.empresa || c.rfc)}</h3>
-      <div class="rfc">${esc(c.rfc)}</div>
-      ${c.numTrab ? `<div style="font-size:11px;color:var(--ink3);margin-bottom:4px;">Planta estimada: <strong>${c.numTrab}</strong> trabajador${c.numTrab===1?'':'es'}</div>` : ''}
-      <div class="stats" id="stats-${i}"><span class="stat" style="color:var(--ink3);">Cargando…</span></div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <button class="btn btn-p" onclick="entrarAlDashboard(${i})">Entrar al dashboard →</button>
-        <button class="btn btn-o" style="color:var(--red);border-color:var(--red);" onclick="quitarCliente(${i})">✕ Quitar</button>
-      </div>
-    </div>`).join('');
+  renderUnidades();
+  verTab(['unidades','reportes'].includes(tabIni) ? tabIni : 'panorama');
 
   // Un solo resumen consolidado para todo el panel. Si el endpoint no responde,
-  // las tarjetas vuelven al conteo anterior (un cliente a la vez, sin mezclar RFCs).
+  // las tarjetas vuelven al conteo anterior (una empresa a la vez, sin mezclar RFCs).
   const okResumen = await cargarResumen();
   if (!okResumen) despacho.clientes.forEach((c,i)=>cargarStats(c,i));
+}
+
+// ── Tarjetas de sucursales ──
+function renderUnidades(){
+  const grid = document.getElementById('grid-clientes');
+  if (!despacho) return;
+  const q = (document.getElementById('buscar-suc')?.value || '').trim().toLowerCase();
+  const lista = despacho.clientes.map((c,i)=>({ c, i }))
+    .filter(({c}) => !q || [c.sucursal, c.empresa, c.rfc, c.rfcFiscal, c.estado, c.ciudad].filter(Boolean).join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>nombreDe(a.c).localeCompare(nombreDe(b.c),'es'));
+  grid.innerHTML = lista.map(({c,i})=>`
+    <div class="card" id="cli-${i}">
+      <h3>${esc(nombreDe(c))}</h3>
+      <div class="sub2">${esc(detalleDe(c))}${c.registro ? '<br>Registro patronal ' + esc(c.registro) : ''}</div>
+      ${c.numTrab ? `<div style="font-size:11px;color:var(--ink3);margin-bottom:4px;">Planta estimada: <strong>${fmtN(c.numTrab)}</strong> trabajador${c.numTrab===1?'':'es'}</div>` : ''}
+      <div class="stats" id="stats-${i}"><span class="stat" style="color:var(--ink3);">${RESUMEN ? 'Sin datos' : 'Cargando…'}</span></div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn btn-p" onclick="entrarAlDashboard(${i})">Entrar al dashboard →</button>
+        <button class="btn btn-o btn-s" onclick="abrirEdicion(${i})">Editar</button>
+        <button class="btn btn-o btn-s" style="color:var(--red);border-color:var(--red);" onclick="quitarCliente(${i})">✕ Quitar</button>
+      </div>
+      <div class="edit-box" id="edit-${i}" style="display:none;"></div>
+    </div>`).join('') || (q ? '<div class="vacio" style="grid-column:1/-1;">Sin resultados.</div>' : '');
+  if (RESUMEN) renderTarjetas();
 }
 
 async function cargarStats(c,i){
@@ -463,8 +622,10 @@ async function cargarStats(c,i){
 // ═══════════════════════════════════════════════════════════════════
 const fmtN = n => (n ?? 0).toLocaleString('es-MX');
 const fmtP = (x, dec=1) => x == null || !isFinite(x) ? '—' : (Math.round(x*Math.pow(10,dec))/Math.pow(10,dec)).toLocaleString('es-MX',{minimumFractionDigits:dec,maximumFractionDigits:dec}) + '%';
+const fmtM = x => x == null || !isFinite(x) ? '—' : '$' + Math.round(x).toLocaleString('es-MX');
 const MES_CORTO = m => { const [y,mm] = m.split('-').map(Number); return new Date(Date.UTC(y,mm-1,15)).toLocaleDateString('es-MX',{month:'short',timeZone:'UTC'}).replace('.',''); };
 const MES_LARGO = m => { const [y,mm] = m.split('-').map(Number); return new Date(Date.UTC(y,mm-1,15)).toLocaleDateString('es-MX',{month:'long',year:'numeric',timeZone:'UTC'}); };
+const FECHA_LARGA = f => new Date(f+'T12:00:00Z').toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 
 // Asistencia: presente+retraso ÷ jornadas que debían trabajarse
 function pctAsis(a){
@@ -474,29 +635,34 @@ function pctAsis(a){
   return base ? pres / base * 100 : null;
 }
 function ultimo(arr){ return arr[arr.length-1]; }
+const asistMes = s => ultimo(s.serie)?.asist || null;
 
-// Semáforo por empresa (siempre con texto, nunca solo color)
+// Semáforo por sucursal (siempre con texto, nunca solo color)
 function estadoDe(s){
-  const asis = pctAsis(s.asist);
+  const asis = pctAsis(asistMes(s));
   const cob = s.contratos.total ? s.contratos.con / s.contratos.total : 1;
   if (s.alertas.alta > 0 || s.actas_provisionales > 0 || cob < 0.5) return { k:'crit', t:'Atender', c:'var(--st-crit)', o:0 };
   if (cob < 1 || (asis != null && asis < 90) || s.firmas_pendientes > 0) return { k:'warn', t:'Revisar', c:'var(--st-warn)', o:1 };
   return { k:'ok', t:'En orden', c:'var(--st-ok)', o:2 };
 }
 
+async function pedirResumen(cuerpo){
+  const { data: sd } = await sb.auth.getSession();
+  const tok = sd?.session?.access_token || '';
+  const resp = await fetch('/api/despacho-resumen', {
+    method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+tok }, body: JSON.stringify(cuerpo || {}),
+  });
+  const r = await resp.json().catch(()=>({}));
+  if (!resp.ok) throw new Error(r.error || ('Error ' + resp.status));
+  return r;
+}
+
 async function cargarResumen(){
   const cuerpo = document.getElementById('pano-cuerpo');
   cuerpo.classList.add('cargando');
   try {
-    const { data: sd } = await sb.auth.getSession();
-    const tok = sd?.session?.access_token || '';
-    const resp = await fetch('/api/despacho-resumen', {
-      method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+tok }, body:'{}',
-    });
-    const r = await resp.json().catch(()=>({}));
-    if (!resp.ok) throw new Error(r.error || ('Error ' + resp.status));
-    RESUMEN = r;
-    if (r.despacho?.tipo && r.despacho.tipo !== despacho.tipo){ despacho.tipo = r.despacho.tipo; aplicarVocabulario(despacho.tipo); }
+    RESUMEN = await pedirResumen({});
+    if (RESUMEN.despacho?.tipo && RESUMEN.despacho.tipo !== despacho.tipo){ despacho.tipo = RESUMEN.despacho.tipo; aplicarVocabulario(); }
     renderPanorama();
     renderTarjetas();
     return true;
@@ -509,6 +675,10 @@ async function cargarResumen(){
   }
 }
 
+function avisosHTML(R){
+  return (R.avisos||[]).length ? `<div class="avisos">⚠️ ${R.avisos.map(esc).join(' · ')}</div>` : '';
+}
+
 function renderPanorama(){
   const R = RESUMEN, S = R.sucursales, serie = R.serie;
   const actual = ultimo(serie), previo = serie[serie.length-2];
@@ -516,9 +686,7 @@ function renderPanorama(){
   const ahora = new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
   document.getElementById('pano-sub').textContent =
     `${S.length} ${S.length===1?V.sg:V.pl} · ${MES_LARGO(actual.mes)} (al día ${dia}) · actualizado ${ahora}`;
-
-  const av = document.getElementById('pano-avisos');
-  av.innerHTML = (R.avisos||[]).length ? `<div class="avisos">⚠️ Algunos datos están incompletos: ${R.avisos.map(esc).join(' · ')}</div>` : '';
+  document.getElementById('pano-avisos').innerHTML = avisosHTML(R);
 
   // ── KPI consolidados ──
   const sum = f => S.reduce((a,s)=>a+(f(s)||0),0);
@@ -529,10 +697,10 @@ function renderPanorama(){
   const con = sum(s=>s.contratos.con), tot = sum(s=>s.contratos.total);
   const alT = sum(s=>s.alertas.total), alA = sum(s=>s.alertas.alta);
   const actas = sum(s=>s.actas_provisionales), firmas = sum(s=>s.firmas_pendientes);
-  const docs = sum(s=>s.docs_mes);
   const fi = actual.asist?.falta_injustificada, ret = actual.asist?.retraso;
   const nAtender = S.filter(s=>estadoDe(s).k==='crit').length;
-  const delta = (d, suf='') => d===0 ? 'igual que el mes anterior' : (d>0?'▲ ':'▼ ') + fmtN(Math.abs(d)) + suf + ' vs. mes anterior';
+  const nomina = sum(s=>s.actual?.suma_sd) * 30.4, conSal = sum(s=>s.actual?.con_salario);
+  const delta = (d) => d===0 ? 'igual que el mes anterior' : (d>0?'▲ ':'▼ ') + fmtN(Math.abs(d)) + ' vs. mes anterior';
   const kpis = [
     { k:'Plantilla activa', v:fmtN(plant), d: previo ? delta(dPlant) : '' },
     { k:'Asistencia del mes', v:fmtP(asis), d: asisPrev!=null && asis!=null ? `${MES_CORTO(previo.mes)}: ${fmtP(asisPrev)}` : 'Presente o con retardo' },
@@ -540,8 +708,8 @@ function renderPanorama(){
     { k:'Retardos', v: ret==null?'—':fmtN(ret), d:'Jornadas con retardo en el mes' },
     { k:'Rotación del mes', v:fmtP(rot), d:`${fmtN(actual.bajas)} baja(s) · ${fmtN(actual.altas)} alta(s)` },
     { k:'Cobertura de contratos', v: tot ? fmtP(con/tot*100,0) : '—', d:`${fmtN(con)} de ${fmtN(tot)} activos con contrato` },
-    { k:'Alertas activas', v:fmtN(alT), d:`${fmtN(alA)} de urgencia alta · ${fmtN(firmas)} firma(s) pendiente(s)` },
-    { k:`${V.Pl} por atender`, v:fmtN(nAtender), d:`de ${fmtN(S.length)} · ${fmtN(docs)} documento(s) generados este mes` },
+    { k:'Nómina mensual estimada', v: conSal ? fmtM(nomina) : '—', d: conSal ? `Salario diario × 30.4 de ${fmtN(conSal)} trabajador(es) con salario capturado` : 'Sin salarios capturados' },
+    { k:`${V.Pl} por atender`, v:fmtN(nAtender), d:`de ${fmtN(S.length)} · ${fmtN(alT)} alerta(s), ${fmtN(alA)} alta(s) · ${fmtN(firmas)} firma(s) pendiente(s)` },
   ];
   document.getElementById('kpis').innerHTML = kpis.map(x=>`
     <div class="kpi"><div class="k">${esc(x.k)}</div><div class="v">${x.v}</div><div class="d">${esc(x.d)}</div></div>`).join('');
@@ -747,7 +915,7 @@ function graficaBarrasH(id, filas, fmt, opts={}){
     svgEl('line', { x1:xr, x2:xr, y1:2, y2:8+n*fila, stroke:'var(--ink2)', 'stroke-dasharray':'4 3' }, g);
     txt(g, xr, 8+n*fila+14, 'Promedio ' + fmt(opts.ref), { 'text-anchor':'middle' });
   }
-  tablaDatos(cont, [V.Sg, opts.col || 'Valor'], filas.map(f=>[f.t, f.v==null?'sin datos':fmt(f.v)]));
+  tablaDatos(cont, [opts.colNombre || V.Sg, opts.col || 'Valor'], filas.map(f=>[f.t, f.v==null?'sin datos':fmt(f.v)]));
 }
 
 function renderGraficas(){
@@ -758,38 +926,44 @@ function renderGraficas(){
   graficaMovimientos('g-movimientos', serie);
   graficaLineaPct('g-asistencia', serie);
   graficaJornadas('g-jornadas', ultimo(serie).asist);
-  const asisSuc = S.map(s=>({ t:s.empresa, v:pctAsis(s.asist), tt:[
-      { k:'asistencia', v:fmtP(pctAsis(s.asist)), color:'var(--s1)' },
-      { k:'faltas injustificadas', v:fmtN(s.asist?.falta_injustificada) }, { k:'retardos', v:fmtN(s.asist?.retraso) }] }))
+  const asisSuc = S.map(s=>{ const a = asistMes(s); return { t:nombreDe(s), v:pctAsis(a), tt:[
+      { k:'asistencia', v:fmtP(pctAsis(a)), color:'var(--s1)' },
+      { k:'faltas injustificadas', v:fmtN(a?.falta_injustificada) }, { k:'retardos', v:fmtN(a?.retraso) }] }; })
     .sort((a,b)=>(b.v??-1)-(a.v??-1));
   graficaBarrasH('g-asis-suc', asisSuc, v=>fmtP(v), { max:100, ref:pctAsis(ultimo(serie).asist), col:'Asistencia' });
-  const plSuc = S.map(s=>({ t:s.empresa, v:ultimo(s.serie).plantilla })).sort((a,b)=>b.v-a.v);
+  const plSuc = S.map(s=>({ t:nombreDe(s), v:s.actual ? s.actual.activos : ultimo(s.serie).plantilla })).sort((a,b)=>b.v-a.v);
   graficaBarrasH('g-plant-suc', plSuc, v=>fmtN(v), { col:'Plantilla' });
+  // Por estado: solo si las sucursales tienen estado capturado
+  const porEdo = new Map();
+  S.forEach(s=>{ if (!s.estado) return; porEdo.set(s.estado, (porEdo.get(s.estado)||0) + (s.actual ? s.actual.activos : ultimo(s.serie).plantilla)); });
+  const card = document.getElementById('gcard-estados');
+  card.style.display = porEdo.size ? '' : 'none';
+  if (porEdo.size) graficaBarrasH('g-estados', [...porEdo].map(([t,v])=>({ t, v })).sort((a,b)=>b.v-a.v), v=>fmtN(v), { col:'Plantilla', colNombre:'Estado' });
 }
 
 // ── Tabla comparativa ──
 let ORDEN = { col:'estado', asc:true };
 const COLS = [
-  { k:'empresa', t:()=>V.Sg, v:s=>s.empresa, f:s=>`${esc(s.empresa)}<small>${esc(s.rfc)}</small>`, cls:'emp' },
+  { k:'empresa', t:()=>V.Sg, v:s=>nombreDe(s), f:s=>`${esc(nombreDe(s))}<small>${esc(detalleCorto(s))}</small>`, cls:'emp' },
+  { k:'estado', t:()=>'Estado', v:s=>estadoDe(s).o, f:s=>{ const e=estadoDe(s); return `<span class="estado"><span class="pt" style="background:${e.c}"></span>${e.t}</span>`; } },
   { k:'plantilla', t:()=>'Plantilla', v:s=>ultimo(s.serie).plantilla, f:s=>fmtN(ultimo(s.serie).plantilla) },
   { k:'mov', t:()=>'Altas / bajas', v:s=>ultimo(s.serie).altas-ultimo(s.serie).bajas, f:s=>`${fmtN(ultimo(s.serie).altas)} / ${fmtN(ultimo(s.serie).bajas)}` },
-  { k:'asis', t:()=>'Asistencia', v:s=>pctAsis(s.asist) ?? -1, f:s=>fmtP(pctAsis(s.asist)) },
-  { k:'fi', t:()=>'Faltas inj.', v:s=>s.asist?.falta_injustificada ?? -1, f:s=>s.asist?fmtN(s.asist.falta_injustificada):'—' },
-  { k:'ret', t:()=>'Retardos', v:s=>s.asist?.retraso ?? -1, f:s=>s.asist?fmtN(s.asist.retraso):'—' },
+  { k:'asis', t:()=>'Asistencia', v:s=>pctAsis(asistMes(s)) ?? -1, f:s=>fmtP(pctAsis(asistMes(s))) },
+  { k:'fi', t:()=>'Faltas inj.', v:s=>asistMes(s)?.falta_injustificada ?? -1, f:s=>asistMes(s)?fmtN(asistMes(s).falta_injustificada):'—' },
+  { k:'ret', t:()=>'Retardos', v:s=>asistMes(s)?.retraso ?? -1, f:s=>asistMes(s)?fmtN(asistMes(s).retraso):'—' },
   { k:'contr', t:()=>'Contratos', v:s=>s.contratos.total ? s.contratos.con/s.contratos.total : -1, f:s=>s.contratos.total ? `${fmtP(s.contratos.con/s.contratos.total*100,0)} <small style="color:var(--ink3)">(${s.contratos.con}/${s.contratos.total})</small>` : '—' },
   { k:'alertas', t:()=>'Alertas', v:s=>s.alertas.total, f:s=>`${fmtN(s.alertas.total)}${s.alertas.alta?` <small style="color:var(--ink3)">(${s.alertas.alta} alta)</small>`:''}` },
   { k:'actas', t:()=>'Actas', v:s=>s.actas_provisionales, f:s=>fmtN(s.actas_provisionales) },
   { k:'firmas', t:()=>'Firmas', v:s=>s.firmas_pendientes, f:s=>fmtN(s.firmas_pendientes) },
 ];
-// Estado va justo después del nombre: es lo primero que se busca
-COLS.splice(1, 0, { k:'estado', t:()=>'Estado', v:s=>estadoDe(s).o, f:s=>{ const e=estadoDe(s); return `<span class="estado"><span class="pt" style="background:${e.c}"></span>${e.t}</span>`; } });
 function ordenarPor(k){ ORDEN = { col:k, asc: ORDEN.col===k ? !ORDEN.asc : (k==='empresa'||k==='estado') }; renderTabla(); }
+const indiceDe = rfc => despacho.clientes.findIndex(c=>String(c.rfc).toUpperCase()===rfc);
 function renderTabla(){
-  const S = RESUMEN.sucursales.map((s,i)=>({ ...s, _i: despacho.clientes.findIndex(c=>String(c.rfc).toUpperCase()===s.rfc) }));
+  const S = RESUMEN.sucursales.map(s=>({ ...s, _i: indiceDe(s.rfc) }));
   const col = COLS.find(c=>c.k===ORDEN.col) || COLS[0];
   S.sort((a,b)=>{ const x=col.v(a), y=col.v(b); const r = typeof x==='string' ? x.localeCompare(y,'es') : x-y; return ORDEN.asc ? r : -r; });
   const flecha = k => ORDEN.col===k ? (ORDEN.asc?' ▲':' ▼') : '';
-  const serie = RESUMEN.serie, a = ultimo(serie);
+  const a = ultimo(RESUMEN.serie);
   const sum = f => RESUMEN.sucursales.reduce((t,s)=>t+(f(s)||0),0);
   const con = sum(s=>s.contratos.con), tot = sum(s=>s.contratos.total);
   document.getElementById('tabla-comp').innerHTML = `
@@ -801,38 +975,351 @@ function renderTabla(){
       <td>${tot?fmtP(con/tot*100,0):'—'}</td><td>${fmtN(sum(s=>s.alertas.total))}</td><td>${fmtN(sum(s=>s.actas_provisionales))}</td><td>${fmtN(sum(s=>s.firmas_pendientes))}</td><td></td></tr></tfoot>`;
 }
 
-// Tarjetas de la pestaña de empresas con los números del resumen
+// Tarjetas de la pestaña de sucursales con los números del resumen
 function renderTarjetas(){
+  if (!RESUMEN) return;
   despacho.clientes.forEach((c,i)=>{
     const s = RESUMEN.sucursales.find(x=>x.rfc===String(c.rfc).toUpperCase());
     const el = document.getElementById('stats-'+i);
     if (!el || !s) return;
     const e = estadoDe(s);
     el.innerHTML = `
-      <span class="stat"><strong>${fmtN(ultimo(s.serie).plantilla)}</strong>Trabajadores</span>
-      <span class="stat"><strong>${fmtP(pctAsis(s.asist),0)}</strong>Asistencia/mes</span>
+      <span class="stat"><strong>${fmtN(s.actual ? s.actual.activos : ultimo(s.serie).plantilla)}</strong>Trabajadores</span>
+      <span class="stat"><strong>${fmtP(pctAsis(asistMes(s)),0)}</strong>Asistencia/mes</span>
       <span class="stat"><strong>${s.contratos.total?fmtP(s.contratos.con/s.contratos.total*100,0):'—'}</strong>Con contrato</span>
       <span class="stat"><strong>${fmtN(s.alertas.total)}</strong>Alertas</span>
       <span class="estado" style="align-self:center;"><span class="pt" style="background:${e.c}"></span>${e.t}</span>`;
   });
 }
 
-function descargarCSV(){
-  if (!RESUMEN) return;
+function bajarCSV(filas, nombre){
   const q = v => { const s = String(v ?? ''); return /[",\n;]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
-  const num = x => x==null ? '' : String(Math.round(x*10)/10);
-  const filas = [[V.Sg,'RFC','Plantilla','Altas del mes','Bajas del mes','Asistencia %','Presente','Retardos','Faltas injustificadas','Faltas justificadas','Sin registro','Con contrato','Activos','Alertas activas','Alertas alta','Actas abiertas','Firmas pendientes','Documentos del mes','Estado']];
-  RESUMEN.sucursales.forEach(s=>{ const u=ultimo(s.serie), a=s.asist||{};
-    filas.push([s.empresa, s.rfc, u.plantilla, u.altas, u.bajas, num(pctAsis(s.asist)), a.presente, a.retraso, a.falta_injustificada, a.falta_justificada, a.sin_registro,
-      s.contratos.con, s.contratos.total, s.alertas.total, s.alertas.alta, s.actas_provisionales, s.firmas_pendientes, s.docs_mes, estadoDe(s).t]); });
   const csv = '﻿' + filas.map(f=>f.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
-  a.download = `panorama-${ultimo(RESUMEN.serie).mes}.csv`;
+  a.download = nombre;
   document.body.appendChild(a); a.click(); a.remove();
 }
+function descargarCSV(){
+  if (!RESUMEN) return;
+  const num = x => x==null ? '' : String(Math.round(x*10)/10);
+  const filas = [[V.Sg,'Razón social','RFC','Clave interna','Estado','Ciudad','Plantilla','Altas del mes','Bajas del mes','Asistencia %','Presente','Retardos','Faltas injustificadas','Faltas justificadas','Sin registro','Con contrato','Activos','Alertas activas','Alertas alta','Actas abiertas','Firmas pendientes','Semáforo']];
+  RESUMEN.sucursales.forEach(s=>{ const u=ultimo(s.serie), a=asistMes(s)||{};
+    filas.push([nombreDe(s), s.empresa, s.rfc_fiscal, s.rfc !== s.rfc_fiscal ? s.rfc : '', s.estado||'', s.ciudad||'', u.plantilla, u.altas, u.bajas, num(pctAsis(asistMes(s))), a.presente, a.retraso, a.falta_injustificada, a.falta_justificada, a.sin_registro,
+      s.contratos.con, s.contratos.total, s.alertas.total, s.alertas.alta, s.actas_provisionales, s.firmas_pendientes, estadoDe(s).t]); });
+  bajarCSV(filas, `panorama-${ultimo(RESUMEN.serie).mes}.csv`);
+}
 
-let _rsz; window.addEventListener('resize', ()=>{ clearTimeout(_rsz); _rsz = setTimeout(renderGraficas, 150); });
+let _rsz; window.addEventListener('resize', ()=>{ clearTimeout(_rsz); _rsz = setTimeout(()=>{ renderGraficas(); if (REP && document.getElementById('vista-reportes').style.display !== 'none') renderReporte(); }, 150); });
+
+// ═══════════════════════════════════════════════════════════════════
+// REPORTES (comunes y personalizados) — todas o algunas sucursales
+// ═══════════════════════════════════════════════════════════════════
+// Agregado de un grupo: suma de sucursales en un rango de meses.
+//   idx: índices de meses · porMes: el grupo es un solo mes (sin "foto de hoy")
+function agregar(R, sucs, idx, porMes){
+  const a = { ini:0, fin:0, altas:0, bajas:0, asist:{}, asistOk:true, foto:!porMes,
+    activos:0, con_contrato:0, con_salario:0, suma_sd:0, docs:0, alertas:0, alta:0, actas:0, firmas:0,
+    ant:{ a0_1:0, a1_3:0, a3_5:0, a5_10:0, a10:0 }, vac:{}, vacOk:true, puestos:{}, motivos:{} };
+  const i0 = idx[0], i1 = idx[idx.length-1];
+  const todas = sucs.length === R.sucursales.length;
+  for (const s of sucs){
+    a.ini += s.serie[i0].plantilla_inicio; a.fin += s.serie[i1].plantilla;
+    for (const i of idx){
+      a.altas += s.serie[i].altas; a.bajas += s.serie[i].bajas;
+      const as = s.serie[i].asist;
+      if (!as) a.asistOk = false; else for (const k in as) a.asist[k] = (a.asist[k]||0) + as[k];
+    }
+    if (porMes) continue;
+    const f = s.actual || {};
+    a.activos += f.activos||0; a.con_contrato += f.con_contrato||0; a.con_salario += f.con_salario||0; a.suma_sd += f.suma_sd||0;
+    for (const k in a.ant) a.ant[k] += f.antiguedad?.[k]||0;
+    a.docs += s.docs_periodo||0; a.alertas += s.alertas.total; a.alta += s.alertas.alta;
+    a.actas += s.actas_provisionales; a.firmas += s.firmas_pendientes;
+    if (!s.vacaciones) a.vacOk = false; else for (const [e,v] of Object.entries(s.vacaciones)){ a.vac[e] = a.vac[e] || { n:0, dias:0 }; a.vac[e].n += v.n; a.vac[e].dias += v.dias; }
+    (s.puestos||[]).forEach(p=>{ a.puestos[p.puesto] = (a.puestos[p.puesto]||0) + p.n; });
+    (s.motivos||[]).forEach(m=>{ a.motivos[m.motivo] = (a.motivos[m.motivo]||0) + m.n; });
+  }
+  // Todo el grupo: la serie consolidada sí trae asistencias por mes aun en el cálculo básico
+  if (todas && !a.asistOk){
+    const tot = {}; let ok = true;
+    for (const i of idx){ const as = R.serie[i].asist; if (!as){ ok = false; break; } for (const k in as) tot[k] = (tot[k]||0) + as[k]; }
+    if (ok){ a.asist = tot; a.asistOk = true; }
+  }
+  return a;
+}
+const A = (a,k) => a.asistOk ? (a.asist[k]||0) : null;
+const F = (a,f) => a.foto ? f(a) : null;
+// Catálogo de indicadores. fmt: n número · p porcentaje · m dinero · s con signo
+const MET = {
+  plantilla_ini:{ g:'Plantilla', t:'Plantilla al inicio', c:'Plantilla inicio', f:a=>a.ini },
+  plantilla_fin:{ g:'Plantilla', t:'Plantilla al cierre', c:'Plantilla cierre', f:a=>a.fin },
+  altas:        { g:'Plantilla', t:'Altas', f:a=>a.altas },
+  bajas:        { g:'Plantilla', t:'Bajas', f:a=>a.bajas },
+  neto:         { g:'Plantilla', t:'Altas − bajas', f:a=>a.altas-a.bajas, fmt:'s' },
+  rotacion:     { g:'Plantilla', t:'Rotación %', f:a=>{ const p=(a.ini+a.fin)/2; return p ? a.bajas/p*100 : null; }, fmt:'p' },
+  presente:     { g:'Asistencia', t:'Jornadas a tiempo', c:'A tiempo', f:a=>A(a,'presente') },
+  retardos:     { g:'Asistencia', t:'Retardos', f:a=>A(a,'retraso') },
+  fj:           { g:'Asistencia', t:'Faltas justificadas', c:'Faltas just.', f:a=>A(a,'falta_justificada') },
+  fi:           { g:'Asistencia', t:'Faltas injustificadas', c:'Faltas inj.', f:a=>A(a,'falta_injustificada') },
+  sin_registro: { g:'Asistencia', t:'Días sin registro', c:'Sin registro', f:a=>A(a,'sin_registro') },
+  vac_j:        { g:'Asistencia', t:'Días de vacaciones gozados', c:'Vacaciones (días)', f:a=>A(a,'vacaciones') },
+  permisos:     { g:'Asistencia', t:'Permisos', f:a=>A(a,'permiso') },
+  incap:        { g:'Asistencia', t:'Incapacidades', f:a=>A(a,'incapacidad') },
+  pct_asis:     { g:'Asistencia', t:'Asistencia %', f:a=>a.asistOk ? pctAsis(a.asist) : null, fmt:'p' },
+  pct_punt:     { g:'Asistencia', t:'Puntualidad %', f:a=>{ if (!a.asistOk) return null; const p=(a.asist.presente||0), r=(a.asist.retraso||0); return p+r ? p/(p+r)*100 : null; }, fmt:'p' },
+  activos:      { g:'Cumplimiento', t:'Activos hoy', f:a=>F(a,a=>a.activos) },
+  con_contrato: { g:'Cumplimiento', t:'Con contrato', f:a=>F(a,a=>a.con_contrato) },
+  sin_contrato: { g:'Cumplimiento', t:'Sin contrato', f:a=>F(a,a=>a.activos-a.con_contrato) },
+  pct_contr:    { g:'Cumplimiento', t:'Cobertura de contratos %', c:'Contratos %', f:a=>F(a,a=>a.activos ? a.con_contrato/a.activos*100 : null), fmt:'p' },
+  docs:         { g:'Cumplimiento', t:'Documentos generados', c:'Documentos', f:a=>F(a,a=>a.docs) },
+  firmas:       { g:'Cumplimiento', t:'Firmas pendientes', f:a=>F(a,a=>a.firmas) },
+  actas:        { g:'Cumplimiento', t:'Actas sin cerrar', f:a=>F(a,a=>a.actas) },
+  alertas:      { g:'Cumplimiento', t:'Alertas activas', f:a=>F(a,a=>a.alertas) },
+  alertas_alta: { g:'Cumplimiento', t:'Alertas de urgencia alta', c:'Alertas alta', f:a=>F(a,a=>a.alta) },
+  con_salario:  { g:'Nómina', t:'Con salario capturado', c:'Con salario', f:a=>F(a,a=>a.con_salario) },
+  sal_prom:     { g:'Nómina', t:'Salario diario promedio', c:'Salario diario prom.', f:a=>F(a,a=>a.con_salario ? a.suma_sd/a.con_salario : null), fmt:'m' },
+  nom_dia:      { g:'Nómina', t:'Nómina diaria estimada', c:'Nómina diaria', f:a=>F(a,a=>a.suma_sd), fmt:'m' },
+  nom_mes:      { g:'Nómina', t:'Nómina mensual estimada', c:'Nómina mensual', f:a=>F(a,a=>a.suma_sd*30.4), fmt:'m' },
+  vac_aut:      { g:'Vacaciones', t:'Días de vacaciones autorizados', c:'Vac. autorizadas (días)', f:a=>F(a,a=>a.vacOk ? ((a.vac.autorizada?.dias||0)+(a.vac.gozada?.dias||0)) : null) },
+  vac_sol:      { g:'Vacaciones', t:'Solicitudes de vacaciones por autorizar', c:'Vac. por autorizar', f:a=>F(a,a=>a.vacOk ? (a.vac.solicitada?.n||0) : null) },
+  ant_0_1:      { g:'Antigüedad', t:'Menos de 1 año', f:a=>F(a,a=>a.ant.a0_1) },
+  ant_1_3:      { g:'Antigüedad', t:'1 a 3 años', f:a=>F(a,a=>a.ant.a1_3) },
+  ant_3_5:      { g:'Antigüedad', t:'3 a 5 años', f:a=>F(a,a=>a.ant.a3_5) },
+  ant_5_10:     { g:'Antigüedad', t:'5 a 10 años', f:a=>F(a,a=>a.ant.a5_10) },
+  ant_10:       { g:'Antigüedad', t:'Más de 10 años', f:a=>F(a,a=>a.ant.a10) },
+};
+const REPORTES = {
+  ejecutivo:    { t:'Resumen ejecutivo', m:['plantilla_fin','altas','bajas','rotacion','pct_asis','fi','retardos','pct_contr','alertas_alta','actas'] },
+  asistencia:   { t:'Asistencia y puntualidad', m:['presente','retardos','fj','fi','sin_registro','vac_j','permisos','incap','pct_asis','pct_punt'] },
+  rotacion:     { t:'Plantilla y rotación', m:['plantilla_ini','altas','bajas','neto','plantilla_fin','rotacion'], extra:'motivos' },
+  cumplimiento: { t:'Cumplimiento documental', m:['activos','con_contrato','sin_contrato','pct_contr','docs','firmas','actas','alertas','alertas_alta'] },
+  nomina:       { t:'Nómina estimada', m:['activos','con_salario','sal_prom','nom_dia','nom_mes'] },
+  antiguedad:   { t:'Antigüedad de la plantilla', m:['activos','ant_0_1','ant_1_3','ant_3_5','ant_5_10','ant_10'] },
+  vacaciones:   { t:'Vacaciones', m:['vac_aut','vac_sol','vac_j'] },
+  puestos:      { t:'Plantilla por puesto', matriz:'puestos' },
+  motivos:      { t:'Bajas por motivo', matriz:'motivos' },
+  personalizado:{ t:'Personalizado…', m:[] },
+};
+const LS_REP = 'cl_matriz_reportes_v1';
+function leerGuardados(){ try { return JSON.parse(localStorage.getItem(LS_REP) || '[]') || []; } catch(e){ return []; } }
+function escribirGuardados(l){ try { localStorage.setItem(LS_REP, JSON.stringify(l)); return true; } catch(e){ return false; } }
+
+let _repListo = false;
+function prepararReportes(){
+  llenarTiposReporte();
+  if (_repListo) return;
+  _repListo = true;
+  // Indicadores para el reporte personalizado, agrupados
+  const grupos = {};
+  Object.entries(MET).forEach(([k,m])=>{ (grupos[m.g] = grupos[m.g] || []).push([k,m]); });
+  document.getElementById('rep-metricas').innerHTML = Object.entries(grupos).map(([g,l])=>
+    `<h4>${esc(g)}</h4>` + l.map(([k,m])=>`<label><input type="checkbox" class="rep-met" value="${k}">${esc(m.t)}</label>`).join('')).join('');
+  // Sucursales con su estado
+  const lista = despacho.clientes.slice().sort((a,b)=>nombreDe(a).localeCompare(nombreDe(b),'es'));
+  document.getElementById('rep-suc-lista').innerHTML = lista.map(c=>
+    `<label class="row"><input type="checkbox" class="rep-chk" value="${esc(c.rfc)}" data-estado="${esc(c.estado||'')}" checked onchange="resumenSeleccion()">${esc(nombreDe(c))}<span style="color:var(--ink3);font-size:11px;">${esc(c.estado||'')}</span></label>`).join('');
+  const edos = [...new Set(despacho.clientes.map(c=>c.estado).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  document.getElementById('rep-estados-acc').innerHTML = edos.map(e=>`<button class="lnk" data-edo="${esc(e)}" onclick="selSuc('estado', this.dataset.edo)">${esc(e)}</button>`).join('');
+  resumenSeleccion();
+  cambioPeriodo();
+}
+function llenarTiposReporte(){
+  const sel = document.getElementById('rep-tipo'), actual = sel.value;
+  const guardados = leerGuardados();
+  sel.innerHTML = Object.entries(REPORTES).map(([k,r])=>`<option value="${k}">${esc(r.t)}</option>`).join('')
+    + (guardados.length ? '<optgroup label="Mis reportes">' + guardados.map(g=>`<option value="g:${esc(g.id)}">${esc(g.nombre)}</option>`).join('') + '</optgroup>' : '');
+  if (actual && [...sel.options].some(o=>o.value===actual)) sel.value = actual;
+  cambioTipoReporte();
+}
+function cambioTipoReporte(){
+  const v = document.getElementById('rep-tipo').value;
+  const g = v.startsWith('g:') ? leerGuardados().find(x=>'g:'+x.id===v) : null;
+  document.getElementById('rep-personal').style.display = (v === 'personalizado' || g) ? 'block' : 'none';
+  document.getElementById('btn-borrar-rep').style.display = g ? '' : 'none';
+  if (g){
+    document.querySelectorAll('.rep-met').forEach(c=>{ c.checked = g.metricas.includes(c.value); });
+    document.getElementById('rep-nombre').value = g.nombre;
+    if (g.agrupar) document.getElementById('rep-agrupar').value = g.agrupar;
+  }
+}
+function guardarPersonalizado(){
+  const nombre = document.getElementById('rep-nombre').value.trim();
+  const metricas = [...document.querySelectorAll('.rep-met:checked')].map(c=>c.value);
+  const msg = document.getElementById('rep-guardado');
+  if (!nombre || !metricas.length){ msg.textContent = 'Escriba un nombre y elija al menos un indicador.'; return; }
+  const l = leerGuardados().filter(x=>x.nombre !== nombre);
+  const id = Date.now().toString(36);
+  l.push({ id, nombre, metricas, agrupar: document.getElementById('rep-agrupar').value });
+  msg.textContent = escribirGuardados(l) ? 'Guardado en este navegador.' : 'No se pudo guardar en este navegador.';
+  llenarTiposReporte();
+  document.getElementById('rep-tipo').value = 'g:' + id;
+  cambioTipoReporte();
+}
+function borrarPersonalizado(){
+  const v = document.getElementById('rep-tipo').value;
+  escribirGuardados(leerGuardados().filter(x=>'g:'+x.id !== v));
+  document.getElementById('rep-tipo').value = 'personalizado';
+  llenarTiposReporte();
+}
+function selSuc(modo, edo){
+  document.querySelectorAll('.rep-chk').forEach(c=>{
+    c.checked = modo === 'todas' ? true : modo === 'ninguna' ? false : c.dataset.estado === edo;
+  });
+  resumenSeleccion();
+}
+function seleccionadas(){ return [...document.querySelectorAll('.rep-chk:checked')].map(c=>c.value); }
+function resumenSeleccion(){
+  const n = seleccionadas().length, t = despacho.clientes.length;
+  document.getElementById('rep-suc-resumen').textContent = n === t ? `Todas (${t})` : n ? `${n} de ${t}` : 'Ninguna';
+}
+const iso = d => d.toISOString().slice(0,10);
+function hoyLocal(){ const p = {}; new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value); return `${p.year}-${p.month}-${p.day}`; }
+function rangoPeriodo(){
+  const v = document.getElementById('rep-periodo').value;
+  const hoy = hoyLocal(), [y,m] = hoy.split('-').map(Number);
+  const ini = atras => iso(new Date(Date.UTC(y, m-1-atras, 1)));
+  if (v === 'mes') return [ini(0), hoy];
+  if (v === 'mes_ant') return [ini(1), iso(new Date(Date.UTC(y, m-1, 0)))];
+  if (v === '3m') return [ini(2), hoy];
+  if (v === '6m') return [ini(5), hoy];
+  if (v === '12m') return [ini(11), hoy];
+  if (v === 'anio') return [`${y}-01-01`, hoy];
+  return [document.getElementById('rep-desde').value, document.getElementById('rep-hasta').value];
+}
+function cambioPeriodo(){
+  const custom = document.getElementById('rep-periodo').value === 'custom';
+  document.getElementById('lbl-desde').style.display = custom ? '' : 'none';
+  document.getElementById('lbl-hasta').style.display = custom ? '' : 'none';
+  if (custom && !document.getElementById('rep-desde').value){
+    const [d,h] = (()=>{ const hoy = hoyLocal(); return [hoy.slice(0,8)+'01', hoy]; })();
+    document.getElementById('rep-desde').value = d; document.getElementById('rep-hasta').value = h;
+  }
+}
+function definicionReporte(){
+  const v = document.getElementById('rep-tipo').value;
+  if (v.startsWith('g:') || v === 'personalizado'){
+    const metricas = [...document.querySelectorAll('.rep-met:checked')].map(c=>c.value);
+    const nombre = v.startsWith('g:') ? (leerGuardados().find(x=>'g:'+x.id===v)?.nombre || 'Reporte personalizado') : 'Reporte personalizado';
+    return { t:nombre, m:metricas };
+  }
+  return REPORTES[v];
+}
+async function generarReporte(){
+  const hoja = document.getElementById('rep-hoja');
+  const def = definicionReporte();
+  const rfcs = seleccionadas();
+  const [desde, hasta] = rangoPeriodo();
+  const error = t => { hoja.innerHTML = `<div class="avisos">${esc(t)}</div>`; };
+  if (!rfcs.length) return error('Elija al menos una ' + V.sg + '.');
+  if (!def.matriz && !def.m.length) return error('Elija al menos un indicador para el reporte personalizado.');
+  if (!desde || !hasta || hasta < desde) return error('Revise las fechas del periodo.');
+  hoja.classList.add('cargando');
+  try {
+    const todas = rfcs.length === despacho.clientes.length;
+    REP = await pedirResumen({ desde, hasta, rfcs: todas ? undefined : rfcs });
+    REP._def = def; REP._agrupar = document.getElementById('rep-agrupar').value;
+    renderReporte();
+  } catch(e){
+    error('No se pudo generar el reporte: ' + (e.message || e));
+  } finally { hoja.classList.remove('cargando'); }
+}
+function gruposDe(R, modo){
+  const S = R.sucursales, M = R.periodo.meses, todos = M.map((_,i)=>i);
+  if (modo === 'estado'){
+    const m = new Map();
+    S.forEach(s=>{ const k = s.estado || 'Sin estado'; if (!m.has(k)) m.set(k, []); m.get(k).push(s); });
+    return [...m].sort((a,b)=>a[0].localeCompare(b[0],'es')).map(([t,sucs])=>({ t, sub: sucs.length + ' ' + (sucs.length===1?V.sg:V.pl), sucs, idx:todos }));
+  }
+  if (modo === 'mes') return M.map((m,i)=>({ t: MES_LARGO(m.mes), sub: FECHA_LARGA(m.desde)+' – '+FECHA_LARGA(m.hasta), sucs:S, idx:[i], porMes:true }));
+  if (modo === 'sucursal_mes') return S.flatMap(s=>M.map((m,i)=>({ t: nombreDe(s) + ' · ' + MES_LARGO(m.mes), sub: detalleCorto(s), sucs:[s], idx:[i], porMes:true })));
+  if (modo === 'total') return [];
+  return S.slice().sort((a,b)=>nombreDe(a).localeCompare(nombreDe(b),'es')).map(s=>({ t: nombreDe(s), sub: detalleCorto(s), sucs:[s], idx:todos }));
+}
+function fmtMet(k, v){
+  if (v == null || (typeof v === 'number' && !isFinite(v))) return '—';
+  const f = MET[k]?.fmt;
+  if (f === 'p') return fmtP(v); if (f === 'm') return fmtM(v);
+  if (f === 's') return (v > 0 ? '+' : '') + fmtN(v);
+  return fmtN(Math.round(v*100)/100);
+}
+let REP_TABLA = null;
+function renderReporte(){
+  const R = REP, def = R._def, modo = R._agrupar, hoja = document.getElementById('rep-hoja');
+  const S = R.sucursales, M = R.periodo.meses;
+  const grupos = gruposDe(R, modo);
+  const total = { t: 'Total' + (S.length === despacho.clientes.length ? ' del grupo' : ' de la selección'), sucs:S, idx:M.map((_,i)=>i) };
+  const nSel = S.length;
+  const meta = `${FECHA_LARGA(R.periodo.desde)} a ${FECHA_LARGA(R.periodo.hasta)} · ${nSel} ${nSel===1?V.sg:V.pl}${nSel < despacho.clientes.length ? ' seleccionada(s)' : ''} · agrupado por ${document.getElementById('rep-agrupar').selectedOptions[0].textContent.toLowerCase()} · generado ${new Date().toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})}`;
+  let cab, filas = [], pie = null, notaFoto = false;
+  if (def.matriz){
+    // Matriz: renglones = grupos, columnas = puestos o motivos
+    if (modo === 'mes' || modo === 'sucursal_mes'){
+      hoja.innerHTML = `<h2>${esc(despacho.nombre)} · ${esc(def.t)}</h2><div class="meta">${esc(meta)}</div><div class="avisos">Este reporte no se desglosa por mes. Agrúpelo por ${esc(V.sg)}, por estado o solo total.</div>`;
+      REP_TABLA = null; return;
+    }
+    const gs = grupos.length ? grupos : [total];
+    const aggs = gs.map(g=>agregar(R, g.sucs, g.idx, false));
+    const aggT = agregar(R, total.sucs, total.idx, false);
+    const campo = def.matriz;
+    const cats = Object.entries(aggT[campo]).sort((a,b)=>b[1]-a[1]);
+    const top = cats.slice(0, 12).map(c=>c[0]), resto = cats.length > 12;
+    cab = [grupos.length ? (modo==='estado'?'Estado':V.Sg) : '', ...top, ...(resto?['Otros']:[]), 'Total'];
+    const fila = (g, a) => {
+      const vals = top.map(c=>a[campo][c]||0);
+      const otros = resto ? Object.entries(a[campo]).filter(([c])=>!top.includes(c)).reduce((s,[,n])=>s+n,0) : null;
+      const tot = Object.values(a[campo]).reduce((s,n)=>s+n,0);
+      return { t:g.t, sub:g.sub, v:[...vals, ...(resto?[otros]:[]), tot] };
+    };
+    if (grupos.length) filas = gs.map((g,i)=>fila(g, aggs[i]));
+    pie = fila(total, aggT);
+    REP_TABLA = { cab, filas, pie, fmt: v => fmtN(v), meta, titulo: def.t };
+  } else {
+    const ks = def.m.filter(k=>MET[k]);
+    cab = [grupos.length ? (modo==='estado'?'Estado':modo==='mes'?'Mes':V.Sg) : '', ...ks.map(k=>MET[k].c || MET[k].t)];
+    const fila = (g) => { const a = agregar(R, g.sucs, g.idx, !!g.porMes); if (g.porMes && ks.some(k=>MET[k].g!=='Plantilla' && MET[k].g!=='Asistencia')) notaFoto = true; return { t:g.t, sub:g.sub, v:ks.map(k=>MET[k].f(a)) }; };
+    filas = grupos.map(fila);
+    pie = fila(total);
+    REP_TABLA = { cab, filas, pie, ks, meta, titulo: def.t };
+  }
+  const T = REP_TABLA;
+  const celda = (v, j) => T.ks ? fmtMet(T.ks[j], v) : fmtN(v);
+  const asistIncompleta = T.ks && T.ks.some(k=>MET[k].g==='Asistencia') && [...filas, pie].some(f=>f.v.some((v,j)=>v==null && MET[T.ks[j]].g==='Asistencia'));
+  const notas = [];
+  if (notaFoto) notas.push('Los indicadores de cumplimiento, nómina, antigüedad y vacaciones son una foto de hoy y no se desglosan por mes (aparecen como —).');
+  if (asistIncompleta && R.fuente === 'js') notas.push('El detalle de asistencias por ' + V.sg + ' y mes requiere la actualización de base de datos de sucursales; mientras tanto solo está disponible el total del grupo por mes y el último mes por ' + V.sg + '.');
+  if (T.ks && T.ks.includes('pct_asis')) notas.push('Asistencia %: jornadas presente + retardo ÷ (presente + retardo + faltas + días sin registro).');
+  if (T.ks && T.ks.some(k=>k.startsWith('nom_') || k==='sal_prom')) notas.push('Nómina estimada: suma de salarios diarios capturados en el expediente de cada trabajador (× 30.4 al mes). No incluye prestaciones ni cuotas.');
+  if (T.ks && T.ks.includes('rotacion')) notas.push('Rotación: bajas del periodo ÷ plantilla promedio (inicio y cierre).');
+  // Gráfica del primer indicador por grupo
+  const kG = T.ks ? T.ks.find(k=>filas.some(f=>f.v[T.ks.indexOf(k)]!=null)) : null;
+  hoja.innerHTML = `
+    <h2>${esc(despacho.nombre)} · ${esc(T.titulo)}</h2>
+    <div class="meta">${esc(meta)}</div>
+    ${avisosHTML(R)}
+    ${kG && filas.length > 1 && filas.length <= 60 ? `<div class="gcard" style="margin-bottom:14px;"><h3>${esc(MET[kG].t)}</h3><div class="gsub">Por ${esc(cab[0].toLowerCase()||'grupo')}</div><div id="g-rep"></div></div>` : ''}
+    <div class="tabla-wrap" style="margin-top:0;"><table class="rep">
+      <thead><tr>${T.cab.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead>
+      ${filas.length ? `<tbody>${filas.map(f=>`<tr><td>${esc(f.t)}${f.sub?`<small>${esc(f.sub)}</small>`:''}</td>${f.v.map((v,j)=>`<td>${celda(v,j)}</td>`).join('')}</tr>`).join('')}</tbody>` : ''}
+      <tfoot><tr><td>${esc(pie.t)}</td>${pie.v.map((v,j)=>`<td>${celda(v,j)}</td>`).join('')}</tr></tfoot>
+    </table></div>
+    ${notas.length ? `<div class="nota">${notas.map(esc).join('<br>')}</div>` : ''}`;
+  if (kG && filas.length > 1 && filas.length <= 60){
+    const j = T.ks.indexOf(kG);
+    const datos = filas.map(f=>({ t:f.t, v:f.v[j] }));
+    if (modo !== 'mes') datos.sort((a,b)=>(b.v??-1)-(a.v??-1));
+    graficaBarrasH('g-rep', datos, v=>fmtMet(kG, v), { max: MET[kG].fmt==='p' ? 100 : undefined, col: MET[kG].t, colNombre: cab[0] || 'Grupo' });
+  }
+}
+function csvReporte(){
+  const T = REP_TABLA;
+  if (!T){ alert('Primero genere un reporte.'); return; }
+  const num = (v, j) => v == null ? '' : (T.ks && MET[T.ks[j]]?.fmt === 'p' ? String(Math.round(v*10)/10) : String(Math.round(v*100)/100));
+  const filas = [[T.titulo], [T.meta], [], T.cab,
+    ...T.filas.map(f=>[f.t, ...f.v.map(num)]),
+    [T.pie.t, ...T.pie.v.map(num)]];
+  bajarCSV(filas, `reporte-${T.titulo.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')}-${hoyLocal()}.csv`);
+}
 
 const HERRAMIENTAS = [
   // ── Gestión ──
@@ -861,12 +1348,17 @@ const HERRAMIENTAS = [
   { cat:'Documentos y cartas',  icon:'✉️', nombre:'Cartas laborales',                url:'cartas-laborales.html' },
 ];
 
+// Datos de la sucursal que leen el portal y las herramientas (cl_gestion)
+function datosGestion(c){
+  return {
+    rfc: c.rfc, rfc_fiscal: c.rfcFiscal || sinSufijo(c.rfc), empresa: c.empresa || c.rfc, sucursal: c.sucursal || null,
+    despacho: despacho.nombre, color: despacho.color, numTrab: c.numTrab || null, tipo: despacho.tipo,
+  };
+}
+
 function gestionar(i){
   const c = despacho.clientes[i];
-  sessionStorage.setItem('cl_gestion', JSON.stringify({
-    rfc: c.rfc, empresa: c.empresa || c.rfc, despacho: despacho.nombre, color: despacho.color,
-    numTrab: c.numTrab || null, tipo: despacho.tipo,
-  }));
+  sessionStorage.setItem('cl_gestion', JSON.stringify(datosGestion(c)));
   // Mostrar panel de herramientas en lugar de ir directamente
   mostrarHerramientas(c);
 }
@@ -907,68 +1399,118 @@ function mostrarAltaCliente(){
   f.style.display = f.style.display === 'none' ? 'block' : 'none';
 }
 
+// Aviso cuando el RFC ya tiene sucursales: la nueva recibe una clave interna
+function pistaRFC(){
+  const rfc = document.getElementById('nc-rfc').value.toUpperCase().replace(/[\s-]/g,'');
+  const pista = document.getElementById('nc-pista');
+  const mismas = despacho.clientes.filter(c=>c.rfcFiscal === rfc);
+  if (!esMatriz() || !mismas.length){ pista.style.display = 'none'; return; }
+  pista.style.display = 'block';
+  const nombres = mismas.slice(0,3).map(nombreDe).join(', ') + (mismas.length > 3 ? ` y ${mismas.length-3} más` : '');
+  pista.textContent = `Este RFC ya tiene ${mismas.length} ${mismas.length===1?'sucursal':'sucursales'} (${nombres}). La nueva se registrará con una clave interna propia para que su información quede separada; en los documentos se imprime el RFC ${rfc}.`;
+  const emp = document.getElementById('nc-empresa');
+  if (!emp.value) emp.value = mismas[0].empresa || '';
+}
+
+async function llamarCartera(cuerpo){
+  const { data: sd } = await sb.auth.getSession();
+  const tok = sd?.session?.access_token || '';
+  const resp = await fetch('/api/despacho-cartera', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+    body: JSON.stringify(cuerpo),
+  });
+  const res = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(res.error || `Error ${resp.status}.`);
+  return res;
+}
+async function recargar(){
+  RESUMEN = null; REP = null; REP_TABLA = null; _repListo = false;
+  // La sesión local basta para recargar; getUser() solo si no hay sesión guardada
+  const { data } = await sb.auth.getSession();
+  let u = data?.session?.user;
+  if (!u) u = (await sb.auth.getUser()).data?.user;
+  if (u) await cargarPanel(u);
+}
+
 async function altaCliente(){
   const msg = document.getElementById('nc-msg');
-  msg.textContent = '';
-  const empresa = document.getElementById('nc-empresa').value.trim();
-  const rfc = document.getElementById('nc-rfc').value.trim().toUpperCase();
-  const numTrabRaw = parseInt(document.getElementById('nc-trab').value, 10) || null;
-  if(!empresa || !rfc){ msg.textContent = 'Complete empresa y RFC.'; return; }
+  msg.style.color = 'var(--red)'; msg.textContent = '';
+  const val = id => document.getElementById(id).value.trim();
+  const empresa = val('nc-empresa'), sucursal = esMatriz() ? val('nc-sucursal') : '';
+  const rfc = val('nc-rfc').toUpperCase();
+  const numTrabRaw = parseInt(val('nc-trab'), 10) || null;
+  if (!empresa || !rfc){ msg.textContent = 'Complete ' + (esMatriz() ? 'razón social' : 'empresa') + ' y RFC.'; return; }
+  if (esMatriz() && !sucursal){ msg.textContent = 'Escriba el nombre de la sucursal.'; return; }
   const rfcLimpio = rfc.replace(/[\s-]/g,'');
-  if(!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(rfcLimpio)){
+  if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(rfcLimpio)){
     msg.textContent = 'El RFC "'+rfc+'" no tiene formato válido. Debe ser de 12 caracteres (persona moral, ej. ABC010101AB1) o 13 (persona física, ej. ABCD010101AB1).';
     return;
   }
-  if(despacho.clientes.some(c=>String(c.rfc).toUpperCase()===rfcLimpio)){ msg.textContent = V.yaEsta; return; }
+  if (!esMatriz() && despacho.clientes.some(c=>c.rfcFiscal===rfcLimpio)){ msg.textContent = V.yaEsta; return; }
 
   msg.style.color = 'var(--ink3)'; msg.textContent = 'Agregando…';
   try {
-    const { data: sd3 } = await sb.auth.getSession();
-    const _tok3 = sd3?.session?.access_token || '';
-    const respAgregar = await fetch('/api/despacho-cartera', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _tok3 },
-      body: JSON.stringify({ accion: 'agregar', rfc: rfcLimpio, empresa, num_trabajadores: numTrabRaw }),
-    });
-    const resAgregar = await respAgregar.json().catch(() => ({}));
-    if (!respAgregar.ok) throw new Error(resAgregar.error || 'Error al agregar.');
-    document.getElementById('nc-empresa').value = '';
-    document.getElementById('nc-rfc').value = '';
-    document.getElementById('nc-trab').value = '';
+    await llamarCartera({ accion: 'agregar', rfc: rfcLimpio, empresa, sucursal: sucursal || undefined,
+      estado: val('nc-estado') || undefined, ciudad: val('nc-ciudad') || undefined,
+      registro_patronal: esMatriz() ? (val('nc-registro') || undefined) : undefined, num_trabajadores: numTrabRaw });
+    ['nc-empresa','nc-sucursal','nc-rfc','nc-ciudad','nc-registro','nc-trab'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('nc-estado').value = '';
+    document.getElementById('nc-pista').style.display = 'none';
     document.getElementById('form-alta-cliente').style.display = 'none';
-    // Recargar el panel leyendo la lista actualizada desde la DB
-    const { data: { user: userActual } } = await sb.auth.getUser();
-    cargarPanel(userActual);
+    msg.textContent = '';
+    await recargar();
+    verTab('unidades');
   } catch(e){
     msg.style.color = 'var(--red)';
     msg.textContent = 'No se pudo agregar: ' + (e.message||e);
   }
 }
 
+// ── Editar datos de una sucursal ──
+function abrirEdicion(i){
+  const box = document.getElementById('edit-'+i), c = despacho.clientes[i];
+  if (box.style.display !== 'none'){ box.style.display = 'none'; return; }
+  const opt = v => '<option value="">—</option>' + ESTADOS_MX.map(e=>`<option${e===v?' selected':''}>${e}</option>`).join('');
+  box.innerHTML = `
+    <div class="form-grid">
+      ${esMatriz() ? `<label>Nombre de la sucursal<input class="inp" id="ed-suc-${i}" maxlength="120" value="${esc(c.sucursal||'')}"></label>` : ''}
+      <label>${esMatriz() ? 'Razón social' : 'Empresa'}<input class="inp" id="ed-emp-${i}" maxlength="200" value="${esc(c.empresa||'')}"></label>
+      <label>Estado<select class="inp" id="ed-edo-${i}">${opt(c.estado)}</select></label>
+      <label>Ciudad o municipio<input class="inp" id="ed-ciu-${i}" maxlength="120" value="${esc(c.ciudad||'')}"></label>
+      ${esMatriz() ? `<label>Registro patronal IMSS<input class="inp" id="ed-reg-${i}" maxlength="20" value="${esc(c.registro||'')}" style="text-transform:uppercase;"></label>` : ''}
+      <label>Planta estimada<input class="inp" id="ed-trab-${i}" type="number" min="1" value="${c.numTrab||''}"></label>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap;">
+      <button class="btn btn-p btn-s" onclick="guardarEdicion(${i})">Guardar</button>
+      <button class="btn btn-o btn-s" onclick="abrirEdicion(${i})">Cancelar</button>
+      <span id="ed-msg-${i}" style="font-size:12px;color:var(--red);"></span>
+    </div>
+    <div class="hint">El RFC no se puede cambiar: es la llave de los datos de la ${esc(V.sg)}.</div>`;
+  box.style.display = 'block';
+}
+async function guardarEdicion(i){
+  const c = despacho.clientes[i], msg = document.getElementById('ed-msg-'+i);
+  const v = id => { const el = document.getElementById(id+'-'+i); return el ? el.value.trim() : undefined; };
+  const cuerpo = { accion:'actualizar', rfc:c.rfc, empresa:v('ed-emp'), estado:v('ed-edo'), ciudad:v('ed-ciu'), num_trabajadores: v('ed-trab') || null };
+  if (esMatriz()){ cuerpo.sucursal = v('ed-suc'); cuerpo.registro_patronal = v('ed-reg'); }
+  msg.style.color = 'var(--ink3)'; msg.textContent = 'Guardando…';
+  try { await llamarCartera(cuerpo); await recargar(); verTab('unidades'); }
+  catch(e){ msg.style.color = 'var(--red)'; msg.textContent = 'No se pudo guardar: ' + (e.message||e); }
+}
+
 function entrarAlDashboard(i){
   const c = despacho.clientes[i];
-  sessionStorage.setItem('cl_gestion', JSON.stringify({
-    rfc: c.rfc, empresa: c.empresa || c.rfc, despacho: despacho.nombre, color: despacho.color,
-    numTrab: c.numTrab || null, tipo: despacho.tipo,
-  }));
+  sessionStorage.setItem('cl_gestion', JSON.stringify(datosGestion(c)));
   window.location.href = 'portal-cliente.html';
 }
 
 async function quitarCliente(i){
   const c = despacho.clientes[i];
-  if (!confirm(V.quitarConf.replace('{n}', c.empresa || c.rfc))) return;
+  if (!confirm(V.quitarConf.replace('{n}', nombreDe(c)))) return;
   try {
-    const { data: sd } = await sb.auth.getSession();
-    const tok = sd?.session?.access_token || '';
-    const resp = await fetch('/api/despacho-cartera', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-      body: JSON.stringify({ accion: 'quitar', rfc: c.rfc }),
-    });
-    const res = await resp.json().catch(()=>({}));
-    if (!resp.ok) throw new Error(res.error || `Error ${resp.status} al quitar.`);
-    const { data: { user: userActual } } = await sb.auth.getUser();
-    cargarPanel(userActual);
+    await llamarCartera({ accion: 'quitar', rfc: c.rfc });
+    await recargar();
   } catch(e) {
     alert('No se pudo quitar: ' + (e.message||e));
   }

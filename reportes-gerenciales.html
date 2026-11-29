@@ -176,7 +176,7 @@ async function init() {
         b.id = 'barra-desp';
         b.style.cssText = 'background:#1e3a5c;color:#fff;padding:8px 20px;font-size:12px;display:flex;justify-content:space-between;';
         const _e = s => String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-        b.innerHTML = '<span>🗂️ '+(_g.tipo==='empresa'?'Matriz':'Despacho')+' — gestionando: <strong>'+_e(_g.empresa||_g.rfc)+(_g.sucursal?' · '+_e(_g.sucursal):'')+'</strong></span>'
+        b.innerHTML = '<span>🗂️ '+((t => !!t && !['contador','abogado','rrhh'].includes(t))(_g.tipo)?'Matriz':'Despacho')+' — gestionando: <strong>'+_e(_g.empresa||_g.rfc)+(_g.sucursal?' · '+_e(_g.sucursal):'')+'</strong></span>'
           +'<a href="panel-despacho.html" style="color:#fff;font-weight:700;">↩ Cambiar</a>';
         document.body.prepend(b);
       }

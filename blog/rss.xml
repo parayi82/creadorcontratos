@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Sun, 29 Nov 2026 21:31:20 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 30 Nov 2026 22:16:42 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Cómo redactar correctamente el puesto y las funciones en un contrato laboral</title>
+      <link>https://clicklaboral.mx/blog/como-redactar-correctamente-el-puesto-y-las-funciones-en-un-contrato-laboral-2026-11-30.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/como-redactar-correctamente-el-puesto-y-las-funciones-en-un-contrato-laboral-2026-11-30.html</guid>
+      <pubDate>Mon, 30 Nov 2026 12:00:00 GMT</pubDate>
+      <category>Contratos</category>
+      <description>Un contrato laboral mal redactado en el apartado de puesto y funciones puede costarle a su empresa desde una demanda por despido injustificado hasta multas del IMSS por diferencias en salario integrad…</description>
+    </item>
     <item>
       <title>Tip: cómo evitar que las horas extra no documentadas se conviertan en una deuda millonaria</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-como-evitar-que-las-horas-extra-no-documentada-2026-11-29.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Thu, 12 Nov 2026 12:00:00 GMT</pubDate>
       <category>Noticias</category>
       <description>Desde 2021, México reconoce el teletrabajo en la Ley Federal del Trabajo, pero el modelo híbrido —parte presencial, parte remoto— opera en un vacío regulatorio que puede generar contingencias laborale…</description>
-    </item>
-    <item>
-      <title>Alerta: las multas por no tener Comisión de Seguridad e Higiene actualizada son hasta 435 UMAs</title>
-      <link>https://clicklaboral.mx/blog/noticia-alerta-las-multas-por-no-tener-comision-de-segurid-2026-11-11.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-las-multas-por-no-tener-comision-de-segurid-2026-11-11.html</guid>
-      <pubDate>Wed, 11 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Alerta Legal</category>
-      <description>Las empresas que no cuenten con una Comisión de Seguridad e Higiene debidamente constituida y actualizada pueden recibir multas de hasta 435 veces la Unidad de Medida y Actualización (UMA), equivalent…</description>
     </item>
   </channel>
 </rss>

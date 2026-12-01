@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Mon, 30 Nov 2026 22:16:42 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 01 Dec 2026 04:21:13 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: los 5 documentos que todo expediente laboral debe tener antes del mes 3</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-los-5-documentos-que-todo-expediente-laboral-d-2026-12-01.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-los-5-documentos-que-todo-expediente-laboral-d-2026-12-01.html</guid>
+      <pubDate>Tue, 01 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Antes de que el trabajador cumpla 90 días en su empresa, el expediente laboral debe estar completo: un expediente incompleto es el principal factor que debilita la defensa del patrón ante una demanda…</description>
+    </item>
     <item>
       <title>Cómo redactar correctamente el puesto y las funciones en un contrato laboral</title>
       <link>https://clicklaboral.mx/blog/como-redactar-correctamente-el-puesto-y-las-funciones-en-un-contrato-laboral-2026-11-30.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Fri, 13 Nov 2026 12:00:00 GMT</pubDate>
       <category>Terminación laboral</category>
       <description>Reducir personal por razones económicas es una de las decisiones más delicadas que enfrenta cualquier empresa en México. Hacerlo sin seguir el procedimiento legal correcto puede convertir una medida d…</description>
-    </item>
-    <item>
-      <title>Trabajo híbrido y derecho laboral mexicano: qué dice la LFT y qué vacíos legales quedan</title>
-      <link>https://clicklaboral.mx/blog/noticia-trabajo-hibrido-y-derecho-laboral-mexicano-que-dic-2026-11-12.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-trabajo-hibrido-y-derecho-laboral-mexicano-que-dic-2026-11-12.html</guid>
-      <pubDate>Thu, 12 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Noticias</category>
-      <description>Desde 2021, México reconoce el teletrabajo en la Ley Federal del Trabajo, pero el modelo híbrido —parte presencial, parte remoto— opera en un vacío regulatorio que puede generar contingencias laborale…</description>
     </item>
   </channel>
 </rss>

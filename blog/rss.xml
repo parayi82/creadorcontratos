@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Tue, 01 Dec 2026 04:21:13 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 02 Dec 2026 12:05:11 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: cómo calcular correctamente la prima vacacional proporcional al momento de una renuncia</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-como-calcular-correctamente-la-prima-vacaciona-2026-12-02.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-como-calcular-correctamente-la-prima-vacaciona-2026-12-02.html</guid>
+      <pubDate>Wed, 02 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Al momento de una renuncia voluntaria, el trabajador tiene derecho a recibir la prima vacacional proporcional al tiempo laborado en el año en curso, calculada con base en los días de vacaciones que le…</description>
+    </item>
     <item>
       <title>Tip: los 5 documentos que todo expediente laboral debe tener antes del mes 3</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-los-5-documentos-que-todo-expediente-laboral-d-2026-12-01.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Fri, 13 Nov 2026 12:00:00 GMT</pubDate>
       <category>Tip RH</category>
       <description>Pagar el 25 % sobre el salario ordinario cuando el trabajador labora en domingo suena sencillo, pero la mayoría de los patrones cometen un error antes de hacer ese cálculo: aplican el porcentaje sobre…</description>
-    </item>
-    <item>
-      <title>Reducción de personal por causas económicas: procedimiento legal correcto</title>
-      <link>https://clicklaboral.mx/blog/reduccion-de-personal-por-causas-economicas-procedimiento-legal-correcto-2026-11-13.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/reduccion-de-personal-por-causas-economicas-procedimiento-legal-correcto-2026-11-13.html</guid>
-      <pubDate>Fri, 13 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Terminación laboral</category>
-      <description>Reducir personal por razones económicas es una de las decisiones más delicadas que enfrenta cualquier empresa en México. Hacerlo sin seguir el procedimiento legal correcto puede convertir una medida d…</description>
     </item>
   </channel>
 </rss>

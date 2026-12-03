@@ -2013,6 +2013,122 @@ function renderNotifPrefs(){
 }
 
 // ════════════════════════════════════════════
+// NOM — SECTOR TRANSPORTE (autotransporte de carga)
+// ════════════════════════════════════════════
+// Normas de la SCT (hoy SICT) para el autotransporte de carga. Lista y
+// descripciones tomadas de transporte.mx ("Normas Oficiales Mexicanas NOMs que
+// aplican para el autotransporte de carga en México", consultado el 3 dic 2026).
+// Solo la NOM-012 trae enlace verificado al DOF en esa fuente; las demás se
+// buscan en el DOF por su clave. El avance se guarda en este navegador, por RFC
+// (igual que NOM-035).
+const NOM_TRANSPORTE = [
+  { id:'carga', titulo:'Autotransporte de carga', icon:'🚛', normas:[
+    { id:'nom012', clave:'NOM-012-SCT-2-2017', texto:'Regula el peso y dimensiones máximas de los vehículos de autotransporte que transitan en vías generales de comunicación de jurisdicción federal.', dof:'https://www.dof.gob.mx/nota_detalle_popup.php?codigo=5508944' },
+    { id:'nom068', clave:'NOM-068-SCT-2-2014', texto:'Establece las condiciones físico-mecánicas y de seguridad para la operación de vehículos de autotransporte federal de carga.' },
+    { id:'nom015', clave:'NOM-015-SCT-2-2022', texto:'Define las condiciones de seguridad en la estiba y sujeción de la carga que deben cumplir los vehículos de autotransporte.' },
+    { id:'nom014', clave:'NOM-014-SCT-2-2021', texto:'Especifica los requisitos técnicos y métodos de prueba de defensas traseras para vehículos con peso bruto vehicular superior a 4,536 kg.' },
+    { id:'nom035sct', clave:'NOM-035-SCT-2-2022', texto:'Establece especificaciones de seguridad y métodos de prueba para remolques, semirremolques y convertidores.' },
+    { id:'nom040', clave:'NOM-040-SCT-2-2012', texto:'Regula el transporte de objetos indivisibles de gran peso y/o volumen, así como las dimensiones de las combinaciones vehiculares y grúas industriales.' },
+    { id:'nom087', clave:'NOM-087-SCT-2-2017', texto:'Establece los tiempos de conducción y pausas para conductores de los servicios de autotransporte federal.', laboral:true },
+  ]},
+  { id:'peligrosos', titulo:'Materiales y residuos peligrosos', icon:'⚠️', opcional:true, normas:[
+    { id:'nom003', clave:'NOM-003-SCT-2008', texto:'Define las características de las etiquetas de envases y embalajes destinados al transporte de sustancias, materiales y residuos peligrosos.' },
+    { id:'nom004', clave:'NOM-004-SCT-2008', texto:'Establece el sistema de identificación de unidades destinadas al transporte de sustancias, materiales y residuos peligrosos.' },
+    { id:'nom005', clave:'NOM-005-SCT-2008', texto:'Proporciona información de emergencia para el transporte de sustancias, materiales y residuos peligrosos.' },
+    { id:'nom006', clave:'NOM-006-SCT-2-2023', texto:'Establece aspectos básicos de seguridad para el transporte terrestre de materiales y residuos peligrosos.' },
+    { id:'nom011', clave:'NOM-011-1-SCT-2-2022', texto:'Especifica las condiciones para el transporte de sustancias y materiales peligrosos envasados y/o embalados en cantidades limitadas.' },
+    { id:'nom020', clave:'NOM-020-SCT-2-2022', texto:'Define las especificaciones generales para el diseño, construcción y pruebas de autotanques destinados al transporte de sustancias, materiales y residuos peligrosos.' },
+    { id:'nom028', clave:'NOM-028-SCT2/2010', texto:'Establece disposiciones especiales y generales para el transporte de sustancias, materiales y residuos peligrosos de la clase 3 (líquidos inflamables).' },
+  ]},
+];
+const NOMT_ESTADOS = { cumple:{ t:'Cumple', bg:'#ccfbf1', col:'#0f766e' }, pendiente:{ t:'Pendiente', bg:'#fef3c7', col:'#92400e' }, na:{ t:'No aplica', bg:'#f1f5f9', col:'#64748b' } };
+
+function nomTransporteKey(){ return 'nomtransporte_'+(_rfcReal||clienteActual?.rfc||'demo'); }
+function nomTransporteLeer(){ try { return JSON.parse(localStorage.getItem(nomTransporteKey())||'{}') || {}; } catch(e){ return {}; } }
+function nomTransporteGuardar(d){ try { localStorage.setItem(nomTransporteKey(), JSON.stringify(d)); } catch(e){} }
+function nomTransporteEstado(id, estado){
+  const d = nomTransporteLeer();
+  d[id] = d[id] === estado ? undefined : estado;   // segundo clic en el mismo estado lo limpia
+  nomTransporteGuardar(d); renderNomTransporte();
+}
+function nomTransportePeligrosos(v){
+  const d = nomTransporteLeer(); d._peligrosos = !!v; nomTransporteGuardar(d); renderNomTransporte();
+}
+
+function renderNomTransporte(){
+  const el = document.getElementById('nomtransporte-contenido');
+  if(!el) return;
+  const d = nomTransporteLeer();
+  const grupos = NOM_TRANSPORTE.filter(g => !g.opcional || d._peligrosos);
+  const normas = grupos.flatMap(g => g.normas);
+  const aplicables = normas.filter(n => d[n.id] !== 'na');
+  const cumple = aplicables.filter(n => d[n.id] === 'cumple').length;
+  const pct = aplicables.length ? Math.round(cumple/aplicables.length*100) : 0;
+  const ringColor = pct>=75?'#0d9488':pct>=40?'#d97706':'#dc2626';
+  const ringText  = pct>=75?'✅ Cumplimiento alto':pct>=40?'⚠️ Cumplimiento parcial':'🔴 Cumplimiento bajo';
+  const circum = 2*Math.PI*30, dash = (pct/100)*circum;
+
+  let html = `<div style="margin-bottom:16px;">
+    <div style="font-size:13px;color:var(--ink2);line-height:1.5;padding:10px 14px;background:var(--sky);border:1px solid var(--border2);border-radius:var(--r-sm);">
+      <strong>Normas Oficiales Mexicanas para el autotransporte de carga</strong> · Emitidas por la SCT (hoy SICT). Marque el estado de cada norma en su empresa para ver su nivel de cumplimiento.
+    </div>
+  </div>
+  <div class="nom-prog-wrap">
+    <div class="nom-ring">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="30" fill="none" stroke="var(--border2)" stroke-width="8"/>
+        <circle cx="40" cy="40" r="30" fill="none" stroke="${ringColor}" stroke-width="8"
+          stroke-dasharray="${dash.toFixed(1)} ${circum.toFixed(1)}" stroke-linecap="round"/>
+      </svg>
+      <div class="nom-ring-label">${pct}%<span class="nom-ring-sub">${cumple}/${aplicables.length}</span></div>
+    </div>
+    <div style="flex:1;">
+      <div style="font-size:15px;font-weight:700;color:var(--ink);margin-bottom:4px;">${ringText}</div>
+      <div style="font-size:12px;color:var(--ink3);line-height:1.5;">${cumple} de ${aplicables.length} normas aplicables en cumplimiento · Las marcadas "No aplica" no cuentan · El avance se guarda en este navegador.</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--ink2);cursor:pointer;">
+        <input type="checkbox" ${d._peligrosos?'checked':''} onchange="nomTransportePeligrosos(this.checked)" style="accent-color:var(--teal);width:16px;height:16px;">
+        Mi empresa transporta sustancias, materiales o residuos peligrosos
+      </label>
+    </div>
+  </div>`;
+
+  grupos.forEach(g => {
+    const apl = g.normas.filter(n => d[n.id] !== 'na');
+    const ok  = apl.filter(n => d[n.id] === 'cumple').length;
+    const badgeBg  = apl.length && ok===apl.length ? '#ccfbf1' : ok>0 ? '#fef3c7' : '#fee2e2';
+    const badgeCol = apl.length && ok===apl.length ? '#0f766e' : ok>0 ? '#92400e' : '#991b1b';
+    html += `<div class="nom-seccion">
+      <div class="nom-seccion-hdr">
+        <div style="font-size:20px;flex-shrink:0;">${g.icon}</div>
+        <div class="nom-seccion-title">${g.titulo}<br><span style="font-size:10px;color:var(--ink3);font-weight:400;">${g.normas.length} normas</span></div>
+        <div class="nom-seccion-badge" style="background:${badgeBg};color:${badgeCol};">${ok}/${apl.length}</div>
+      </div>`;
+    g.normas.forEach(n => {
+      const est = d[n.id];
+      const botones = Object.entries(NOMT_ESTADOS).map(([k, e]) =>
+        `<button type="button" onclick="nomTransporteEstado('${n.id}','${k}')" style="font-size:11px;font-weight:600;padding:3px 9px;border-radius:12px;cursor:pointer;border:1px solid ${est===k?e.col:'var(--border2)'};background:${est===k?e.bg:'var(--white)'};color:${est===k?e.col:'var(--ink3)'};">${e.t}</button>`).join('');
+      const enlace = n.dof
+        ? `<a href="${n.dof}" target="_blank" rel="noopener" style="font-size:11px;">📄 Consultar en el DOF</a>`
+        : `<a href="https://www.dof.gob.mx/" target="_blank" rel="noopener" style="font-size:11px;">🔎 Buscar ${n.clave} en el DOF</a>`;
+      html += `<div class="nom-item" style="cursor:default;flex-wrap:wrap;">
+        <div style="flex:1;min-width:220px;">
+          <div class="nom-item-text" style="${est==='na'?'opacity:.55;':''}"><strong>${n.clave}</strong>${n.laboral?' <span style="font-size:10px;font-weight:700;background:#ede9fe;color:#5b21b6;padding:2px 7px;border-radius:10px;">Relación laboral</span>':''}<br>${n.texto}</div>
+          <div class="nom-item-art">${enlace}${n.laboral?' · Registre la jornada de sus operadores en <a href="#" onclick="window.location.href=\'asistencias-vacaciones.html\';return false;">Expedientes y asistencias</a> o con el checador.':''}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">${botones}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+
+  html += `<div style="margin-top:14px;padding:12px 14px;background:var(--sky);border:1px solid var(--border2);border-radius:var(--r-sm);font-size:12px;color:var(--ink2);line-height:1.6;">
+    ⚠️ <strong>Nota:</strong> Herramienta de autoevaluación orientativa. Estas son normas técnicas y de operación de la SCT (hoy SICT); además de ellas, su empresa debe cumplir las NOM de seguridad y salud de la STPS, como la NOM-035. Verifique la versión vigente de cada norma en el DOF. Fuente de la lista: transporte.mx.
+    <div style="margin-top:8px;"><button class="btn btn-primary btn-sm" onclick="goPanel('solicitudes')">Consultar a mi asesor →</button></div>
+  </div>`;
+
+  el.innerHTML = html;
+}
+// ════════════════════════════════════════════
 // NAVEGACIÓN
 // ════════════════════════════════════════════
 const panelTitles = {
@@ -2022,6 +2138,7 @@ const panelTitles = {
   solicitudes:'Solicitar asesoría', calculadora:'Calculadora laboral',
   asistente:'Asistente Legal IA',
   nom035:'NOM-035 — Dashboard de cumplimiento',
+  nomtransporte:'NOM — Sector transporte (autotransporte de carga)',
   historial:'Historial de movimientos de plantilla',
   firmas:'Mis firmas electrónicas',
   suscripcion:'Mi suscripción', configuracion:'Configuración'
@@ -2041,6 +2158,7 @@ function goPanel(id){
   if(id==='reportes') renderReportes();
   if(id==='asistente' && !window._asistInited) asistInit();
   if(id==='nom035') renderNom035();
+  if(id==='nomtransporte') renderNomTransporte();
   if(id==='historial') renderHistorial();
   if(id==='firmas') { cargarMisFirmas(); cargarCreditosFirma(); }
   cerrarSidebarMobile();

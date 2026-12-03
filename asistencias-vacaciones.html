@@ -3661,7 +3661,9 @@ async function renderTablero(){
         .select('trabajador_id,fecha,status')
         .eq('cliente_rfc',clienteRFC)
         .gte('fecha',fechaInicio).lte('fecha',fechaFin)
-        .order('fecha').range(offset, offset+BATCH-1);
+        // trabajador_id + fecha es único: con solo 'fecha' las páginas podían
+        // traslaparse o saltarse renglones
+        .order('fecha').order('trabajador_id').range(offset, offset+BATCH-1);
       if(error) throw error;
       todos=[...todos,...(data||[])];
       hayMas=(data||[]).length===BATCH;
@@ -3881,15 +3883,22 @@ async function leerViaFuncion(tabla, filtros, columnas){
     const { data: sd } = await sb.auth.getSession();
     const token = sd?.session?.access_token || '';
     if(!token) return null;
-    const resp = await fetch('/api/mutar-datos-cliente', {
-      method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body: JSON.stringify({ tabla, accion:'select', cliente_rfc: clienteRFC,
-                             columnas: columnas||'*', filtros: filtros||{} }),
-    });
-    if(!resp.ok) return null;
-    const r = await resp.json();
-    return r.ok ? (r.data||[]) : null;
+    // Todas las páginas (antes: máximo 1,000 renglones)
+    const todos = [];
+    for(let off = 0; off < 200000; off += 1000){
+      const resp = await fetch('/api/mutar-datos-cliente', {
+        method:'POST',
+        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+        body: JSON.stringify({ tabla, accion:'select', cliente_rfc: clienteRFC,
+                               columnas: columnas||'*', filtros: filtros||{}, limit: 1000, offset: off }),
+      });
+      if(!resp.ok) return todos.length ? todos : null;
+      const r = await resp.json();
+      if(!r.ok) return todos.length ? todos : null;
+      todos.push(...(r.data||[]));
+      if((r.data||[]).length < 1000) break;
+    }
+    return todos;
   }catch(_){ return null; }
 }
 
@@ -3899,12 +3908,18 @@ async function cargarVacProg(anio, forzar){
   const desde = `${anio-1}-01-01`, hasta = `${anio+1}-12-31`;
   let ok = false;
   try{
-    const { data, error } = await sb.from('vacaciones_programadas')
-      .select('*').eq('cliente_rfc', clienteRFC)
-      .lte('fecha_inicio', hasta).gte('fecha_fin', desde)
-      .order('fecha_inicio');
-    if(error) throw error;
-    vacProg = data || []; ok = true;
+    // Todas las páginas (plantillas grandes rebasan 1,000 periodos en 3 años)
+    const todos = [];
+    for(let off = 0; off < 200000; off += 1000){
+      const { data, error } = await sb.from('vacaciones_programadas')
+        .select('*').eq('cliente_rfc', clienteRFC)
+        .lte('fecha_inicio', hasta).gte('fecha_fin', desde)
+        .order('fecha_inicio').order('id').range(off, off + 999);
+      if(error) throw error;
+      todos.push(...(data || []));
+      if(!data || data.length < 1000) break;
+    }
+    vacProg = todos; ok = true;
   }catch(e){
     const msg = String(e.message||e);
     const via = await leerViaFuncion('vacaciones_programadas',
@@ -5025,36 +5040,68 @@ function getHorarioHabitual(trabId){
 
 
 // ── SELECT proxy para despachos (evita RLS en lectura) ──────────────────────
+// Lee de una tabla del cliente. Sin opts.limit ni opts.single lee TODAS las
+// páginas: PostgREST regresa máximo 1,000 renglones y, con plantillas de más de
+// 1,000 trabajadores, el control diario, las importaciones y las exportaciones
+// trabajaban con una lista cortada sin avisar.
 async function selectProxy(tabla, columnas, filtrosExtra={}, opts={}){
+  const paginar = !opts.limit && !opts.single;
   try {
     const { data: sd } = await sb.auth.getSession();
     const token = sd?.session?.access_token || '';
     const meta  = sd?.session?.user?.user_metadata || {};
     if(token && meta.tipo === 'despacho'){
-      const resp = await fetch('/api/mutar-datos-cliente', {
-        method:'POST',
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-        body: JSON.stringify({ tabla, accion:'select', cliente_rfc:clienteRFC, columnas, filtros:filtrosExtra,
-          order: opts.order, limit: opts.limit, single: opts.single }),
-      });
-      if(resp.ok){
+      const pedir = async (extra) => {
+        const resp = await fetch('/api/mutar-datos-cliente', {
+          method:'POST',
+          headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+          body: JSON.stringify({ tabla, accion:'select', cliente_rfc:clienteRFC, columnas, filtros:filtrosExtra,
+            order: opts.order, limit: opts.limit, single: opts.single, ...extra }),
+        });
+        if(!resp.ok) return null;
         const r = await resp.json();
-        if(r.ok) return { data: r.data||[], error:null };
+        return r.ok ? (r.data||[]) : null;
+      };
+      if(!paginar){
+        const d = await pedir({});
+        if(d) return { data: d, error:null };
+      } else {
+        const todos = [];
+        let ok = true;
+        for(let off = 0; off < 200000; off += 1000){
+          const d = await pedir({ limit: 1000, offset: off });
+          if(!d){ ok = false; break; }
+          todos.push(...d);
+          if(d.length < 1000) break;
+        }
+        if(ok) return { data: todos, error:null };
       }
     }
   } catch(_){}
   // Fallback directo para clientes normales
-  let q = sb.from(tabla).select(columnas).eq('cliente_rfc', clienteRFC);
-  for(const [k,v] of Object.entries(filtrosExtra)){
-    if(k==='activo') q = (v===false||v==='false') ? q.or('activo.eq.false,fecha_baja.not.is.null') : q.eq(k,v).is('fecha_baja',null);
-    else if(k==='gte') for(const [c,val] of Object.entries(v)) q=q.gte(c,val);
-    else if(k==='lte') for(const [c,val] of Object.entries(v)) q=q.lte(c,val);
-    else q=q.eq(k,v);
+  const crear = () => {
+    let q = sb.from(tabla).select(columnas).eq('cliente_rfc', clienteRFC);
+    for(const [k,v] of Object.entries(filtrosExtra)){
+      if(k==='activo') q = (v===false||v==='false') ? q.or('activo.eq.false,fecha_baja.not.is.null') : q.eq(k,v).is('fecha_baja',null);
+      else if(k==='gte') for(const [c,val] of Object.entries(v)) q=q.gte(c,val);
+      else if(k==='lte') for(const [c,val] of Object.entries(v)) q=q.lte(c,val);
+      else q=q.eq(k,v);
+    }
+    if(opts.order) q=q.order(opts.order.campo,{ascending:opts.order.asc??true});
+    return q;
+  };
+  if(opts.single) return await crear().single();
+  if(opts.limit)  return await crear().limit(opts.limit);
+  const todos = [];
+  for(let desde = 0; desde < 200000; desde += 1000){
+    let q = crear();
+    if(tabla !== 'checadores' && opts.order?.campo !== 'id') q = q.order('id'); // desempate estable
+    const { data, error } = await q.range(desde, desde + 999);
+    if(error) return { data: todos.length ? todos : null, error };
+    todos.push(...(data || []));
+    if(!data || data.length < 1000) break;
   }
-  if(opts.order) q=q.order(opts.order.campo,{ascending:opts.order.asc??true});
-  if(opts.limit)  q=q.limit(opts.limit);
-  if(opts.single) return await q.single();
-  return await q;
+  return { data: todos, error:null };
 }
 
 async function cargarHorarioHabitualDB(trabId){
@@ -6182,6 +6229,38 @@ async function exportarAsistenciasDia() {
   descargarCSV(`asistencias_dia_${fecha}`, filas);
 }
 
+// Pide /api/reporte-asistencias completo. Para reportes de toda la plantilla lo
+// pide por bloques de 200 trabajadores y los junta: con plantillas grandes una
+// sola respuesta rebasaría el límite de tamaño de Netlify (~6 MB).
+async function pedirReporteAsistencias(payload, tok) {
+  const llamar = async (extra) => {
+    const res = await fetch('/api/reporte-asistencias', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+      body: JSON.stringify({ ...payload, ...extra }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || 'Error del servidor');
+    return json;
+  };
+  if (payload.trabajador_id) return llamar({});
+  const BLOQUE = 200;
+  const total = await llamar({ offset_trabajadores: 0, limite_trabajadores: BLOQUE });
+  let sig = total.siguiente_offset;
+  while (sig !== null && sig !== undefined) {
+    const parte = await llamar({ offset_trabajadores: sig, limite_trabajadores: BLOQUE });
+    total.trabajadores = (total.trabajadores || []).concat(parte.trabajadores || []);
+    total.resumen      = (total.resumen || []).concat(parte.resumen || []);
+    total.registros       = Object.assign(total.registros || {}, parte.registros || {});
+    total.marcaciones     = Object.assign(total.marcaciones || {}, parte.marcaciones || {});
+    total.consentimientos = Object.assign(total.consentimientos || {}, parte.consentimientos || {});
+    if (!total.dias?.length && parte.dias?.length) { total.dias = parte.dias; total.dias_laborales = parte.dias_laborales; }
+    sig = parte.siguiente_offset;
+  }
+  if (total.meta_nom) total.meta_nom.trabajadores_incluidos = (total.trabajadores || []).length;
+  return total;
+}
+
 async function exportarAsistenciasGrupal() {
   const hoy = new Date();
   const anio = hoy.getFullYear(), mes = hoy.getMonth()+1;
@@ -6192,13 +6271,7 @@ async function exportarAsistenciasGrupal() {
     const tok = sesData?.session?.access_token || '';
     const payload = { desde, hasta };
     if (clienteRFC) payload.cliente_rfc = clienteRFC;
-    const res  = await fetch('/api/reporte-asistencias', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Error del servidor');
+    const json = await pedirReporteAsistencias(payload, tok);
 
     const nomMeta  = json.meta_nom || {};
     const mesNombre = hoy.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
@@ -6251,11 +6324,20 @@ async function exportarAsistenciasGrupal() {
 async function exportarResumenVacaciones() {
   const hoy = new Date(); const anio = hoy.getFullYear();
   const { data: trabs } = await selectProxy('trabajadores','id,nombre,puesto,fecha_ingreso',{activo:true},{order:{campo:'nombre',asc:true}});
-  const { data: asist } = await sb.from('asistencias')
-    .select('trabajador_id,status')
-    .eq('cliente_rfc',clienteRFC)
-    .gte('fecha',`${anio}-01-01`).lte('fecha',`${anio}-12-31`)
-    .eq('status','vacaciones');
+  // Todas las páginas: con plantillas grandes los días de vacaciones del año
+  // rebasan 1,000 y el conteo por trabajador salía incompleto
+  const asist = [];
+  for(let off = 0; off < 400000; off += 1000){
+    const { data, error } = await sb.from('asistencias')
+      .select('trabajador_id,status')
+      .eq('cliente_rfc',clienteRFC)
+      .gte('fecha',`${anio}-01-01`).lte('fecha',`${anio}-12-31`)
+      .eq('status','vacaciones')
+      .order('trabajador_id').order('fecha').range(off, off + 999);
+    if(error) break;
+    asist.push(...(data || []));
+    if(!data || data.length < 1000) break;
+  }
   const vacCount = {};
   (asist||[]).forEach(a => { vacCount[a.trabajador_id]=(vacCount[a.trabajador_id]||0)+1; });
   const filas = [
@@ -6445,13 +6527,7 @@ async function exportarConstanciaArt804(trabajadorId) {
     const payload = { desde, hasta };
     if (clienteRFC) payload.cliente_rfc = clienteRFC;
     if (trabajadorId) payload.trabajador_id = trabajadorId;
-    const res  = await fetch('/api/reporte-asistencias', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-      body: JSON.stringify(payload),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Error del servidor');
+    const json = await pedirReporteAsistencias(payload, tok);
     abrirConstanciaHtml(json, desde, hasta);
   } catch(e) {
     alert('Error al generar constancia: ' + e.message);

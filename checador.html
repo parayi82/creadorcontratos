@@ -295,15 +295,29 @@ async function cerrarSesionKiosco(){
 }
 
 // ── Datos ─────────────────────────────────────────────────────────────────────
+// Lee todas las páginas (PostgREST regresa máximo 1,000 renglones). Con más de
+// 1,000 trabajadores el kiosco no veía la lista completa ni quién ya había
+// checado o estaba en pausa. crear() devuelve un query builder NUEVO con order estable.
+async function leerTodo(crear){
+  const filas = [];
+  for(let desde = 0; desde < 100000; desde += 1000){
+    const { data, error } = await crear().range(desde, desde + 999);
+    if(error) return { data: filas.length ? filas : null, error };
+    filas.push(...(data || []));
+    if(!data || data.length < 1000) break;
+  }
+  return { data: filas, error: null };
+}
+
 async function cargarDatos(){
   // Roster con fallback si nip/salario/dias_descanso aún no existen (migración pendiente)
-  let res = await sb.from('trabajadores')
+  let res = await leerTodo(() => sb.from('trabajadores')
     .select('id,nombre,puesto,nip,hora_entrada_habitual,dias_descanso')
-    .eq('cliente_rfc', clienteRFC).eq('activo', true).order('nombre');
+    .eq('cliente_rfc', clienteRFC).eq('activo', true).order('nombre').order('id'));
   if(res.error && /nip|dias_descanso|42703/i.test(res.error.message||'')){
-    res = await sb.from('trabajadores')
+    res = await leerTodo(() => sb.from('trabajadores')
       .select('id,nombre,puesto,hora_entrada_habitual')
-      .eq('cliente_rfc', clienteRFC).eq('activo', true).order('nombre');
+      .eq('cliente_rfc', clienteRFC).eq('activo', true).order('nombre').order('id'));
   }
   if(res.error){
     document.getElementById('main').innerHTML = `<div class="empty">No se pudo cargar el roster: ${res.error.message}</div>`;
@@ -311,27 +325,27 @@ async function cargarDatos(){
   }
   trabajadores = res.data || [];
 
-  const { data: asisHoy } = await sb.from('asistencias')
+  const { data: asisHoy } = await leerTodo(() => sb.from('asistencias')
     .select('id,trabajador_id,status,hora_entrada,hora_salida,fecha')
-    .eq('cliente_rfc', clienteRFC).eq('fecha', hoyISO());
+    .eq('cliente_rfc', clienteRFC).eq('fecha', hoyISO()).order('id'));
   registrosHoy = {};
   (asisHoy||[]).forEach(a => { registrosHoy[a.trabajador_id] = a; });
 
   // Turno nocturno: entradas de AYER que siguen abiertas (sin salida) se muestran
   // como "dentro" para poder registrar la salida después de medianoche.
-  const { data: asisAyer } = await sb.from('asistencias')
+  const { data: asisAyer } = await leerTodo(() => sb.from('asistencias')
     .select('id,trabajador_id,status,hora_entrada,hora_salida,fecha')
     .eq('cliente_rfc', clienteRFC).eq('fecha', ayerISO())
-    .not('hora_entrada','is',null).is('hora_salida', null);
+    .not('hora_entrada','is',null).is('hora_salida', null).order('id'));
   (asisAyer||[]).forEach(a => {
     if(!registrosHoy[a.trabajador_id]) registrosHoy[a.trabajador_id] = a; // no pisar registro de hoy
   });
 
   // Marcaciones de hoy y ayer (para saber quién está en pausa)
-  const { data: marcs, error: mErr } = await sb.from('marcaciones')
+  const { data: marcs, error: mErr } = await leerTodo(() => sb.from('marcaciones')
     .select('id,trabajador_id,fecha,tipo,anula_id,hora_dispositivo')
     .eq('cliente_rfc', clienteRFC).in('fecha', [hoyISO(), ayerISO()])
-    .order('id');
+    .order('id'));
   marcacionesOK = !mErr;
   marcacionesPorTrab = {};
   (marcs||[]).forEach(m => { (marcacionesPorTrab[m.trabajador_id] ||= []).push(m); });
@@ -345,9 +359,9 @@ async function cargarDatos(){
       fotoConfigOK = true;
       fotoModo = cfg?.foto_modo || 'apagada';
       if(fotoModo !== 'apagada'){
-        const { data: cons } = await sb.from('consentimientos_trabajador')
+        const { data: cons } = await leerTodo(() => sb.from('consentimientos_trabajador')
           .select('id,trabajador_id,acepta').eq('cliente_rfc', clienteRFC)
-          .eq('finalidad', 'foto_checador').order('id');
+          .eq('finalidad', 'foto_checador').order('id'));
         (cons||[]).forEach(c => { consentFoto[c.trabajador_id] = c.acepta; });
       }
     }

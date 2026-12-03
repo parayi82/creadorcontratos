@@ -7,6 +7,13 @@
 // POST { desde, hasta, trabajador_id? }         → cliente normal
 // POST { desde, hasta, cliente_rfc, trabajador_id? } → despacho
 //
+// Plantillas grandes: { offset_trabajadores, limite_trabajadores } procesa un
+// bloque de los trabajadores activos (ordenados por nombre). La respuesta trae
+// total_trabajadores y siguiente_offset (null en el último bloque). Sin estos
+// parámetros procesa a todos, como antes. Todas las lecturas se paginan: PostgREST
+// regresa máximo 1,000 renglones y antes el reporte se cortaba y rellenaba los
+// días no leídos como 'sin_registro' (faltas falsas).
+//
 // Respuesta:
 // {
 //   trabajadores: [{ id, nombre, puesto, hora_entrada_habitual, hora_salida_habitual }]
@@ -29,6 +36,7 @@
 const { handleCors, clientIp, reportError } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
+const { leerTodo, porLotes } = require('./_paginar');
 
 exports.handler = async (event) => {
   const corsResult = handleCors(event);
@@ -70,6 +78,8 @@ exports.handler = async (event) => {
   catch { return err(400, 'JSON inválido.'); }
 
   const { desde, hasta, trabajador_id, cliente_rfc: rfcBody } = body;
+  const offsetTrab = Math.max(0, parseInt(body.offset_trabajadores, 10) || 0);
+  const limiteTrab = parseInt(body.limite_trabajadores, 10) > 0 ? Math.min(parseInt(body.limite_trabajadores, 10), 500) : null;
 
   if (!desde || !hasta) return err(400, 'Faltan parámetros: desde, hasta.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(desde) || !/^\d{4}-\d{2}-\d{2}$/.test(hasta)) {
@@ -103,47 +113,61 @@ exports.handler = async (event) => {
   }
 
   try {
-    // ── 1. Trabajadores activos ────────────────────────────────────────────────
-    let trabQ = sb.from('trabajadores')
-      .select('id,nombre,puesto,fecha_ingreso,hora_entrada_habitual,hora_salida_habitual,nss,dias_descanso')
-      .eq('cliente_rfc', clienteRFC)
-      .eq('activo', true)
-      .order('nombre');
-    if (trabajador_id) trabQ = trabQ.eq('id', trabajador_id);
+    // ── 1. Trabajadores activos (paginado) ─────────────────────────────────────
+    const todosTrab = await leerTodo(() => {
+      let q = sb.from('trabajadores')
+        .select('id,nombre,puesto,fecha_ingreso,hora_entrada_habitual,hora_salida_habitual,nss,dias_descanso')
+        .eq('cliente_rfc', clienteRFC)
+        .eq('activo', true)
+        .order('nombre').order('id');
+      if (trabajador_id) q = q.eq('id', trabajador_id);
+      return q;
+    });
+    const totalTrabajadores = todosTrab.length;
+    const trabajadores = limiteTrab ? todosTrab.slice(offsetTrab, offsetTrab + limiteTrab) : todosTrab;
+    const siguienteOffset = limiteTrab && offsetTrab + limiteTrab < totalTrabajadores ? offsetTrab + limiteTrab : null;
 
-    const { data: trabajadores, error: tErr } = await trabQ;
-    if (tErr) throw tErr;
-
-    if (!trabajadores?.length) {
-      return ok({ trabajadores: [], dias: [], dias_laborales: [], registros: {}, marcaciones: {}, consentimientos: {}, resumen: [], meta_nom: {} });
+    if (!trabajadores.length) {
+      return ok({ trabajadores: [], dias: [], dias_laborales: [], registros: {}, marcaciones: {}, consentimientos: {}, resumen: [], meta_nom: {},
+        total_trabajadores: totalTrabajadores, siguiente_offset: null });
     }
 
-    // ── 2. Registros de asistencia en el rango ────────────────────────────────
+    // ── 2. Registros de asistencia en el rango (paginado, por lotes de ids) ────
     const trabIds = trabajadores.map(t => t.id);
     const COLS_BASE = 'trabajador_id,fecha,status,hora_entrada,hora_salida,notas,fuente,registrado_ts,geo_lat,geo_lng';
-    const qAsis = cols => sb.from('asistencias')
+    const qAsis = cols => porLotes(trabIds, lote => leerTodo(() => sb.from('asistencias')
       .select(cols)
       .eq('cliente_rfc', clienteRFC)
       .gte('fecha', desde).lte('fecha', hasta)
-      .in('trabajador_id', trabIds);
-    let { data: asistencias, error: aErr } = await qAsis(COLS_BASE + ',entrada_ts,salida_ts');
-    if (aErr && /entrada_ts|salida_ts|42703/i.test(aErr.message || aErr.code || '')) {
+      .in('trabajador_id', lote)
+      .order('trabajador_id').order('fecha')));
+    let asistencias;
+    try {
+      asistencias = await qAsis(COLS_BASE + ',entrada_ts,salida_ts');
+    } catch (aErr) {
       // Migración 20261101000000_sello_servidor_marcaciones.sql aún no aplicada
-      ({ data: asistencias, error: aErr } = await qAsis(COLS_BASE));
+      if (!/entrada_ts|salida_ts|42703/i.test(`${aErr?.message || ''} ${aErr?.code || ''}`)) throw aErr;
+      asistencias = await qAsis(COLS_BASE);
     }
-    if (aErr) throw aErr;
 
     // ── 2b. Marcaciones inmutables (entrada, pausas, salida, correcciones) ────
     // Tabla de la migración 20261102000000; si aún no existe se omite.
     const marcaciones = {};
     {
       const MARC_BASE = 'id,trabajador_id,fecha,tipo,hora_dispositivo,ts_servidor,fuente,anula_id,motivo';
-      const qMarc = cols => sb.from('marcaciones')
-        .select(cols)
-        .eq('cliente_rfc', clienteRFC)
-        .gte('fecha', desde).lte('fecha', hasta)
-        .in('trabajador_id', trabIds)
-        .order('ts_servidor');
+      const qMarc = async cols => {
+        try {
+          const data = await porLotes(trabIds, lote => leerTodo(() => sb.from('marcaciones')
+            .select(cols)
+            .eq('cliente_rfc', clienteRFC)
+            .gte('fecha', desde).lte('fecha', hasta)
+            .in('trabajador_id', lote)
+            .order('ts_servidor').order('id')));
+          // Orden cronológico global (los lotes llegan por separado)
+          data.sort((a, b) => String(a.ts_servidor).localeCompare(String(b.ts_servidor)) || (a.id - b.id));
+          return { data, error: null };
+        } catch (error) { return { data: null, error }; }
+      };
       // Columnas de foto: migración 20261103000000 (si no existe, sin ellas)
       let { data: marcs, error: mErr } = await qMarc(MARC_BASE + ',foto_path,foto_sha256,foto_estado');
       if (mErr && /foto_|42703/i.test(`${mErr.message} ${mErr.code}`)) {
@@ -162,11 +186,15 @@ exports.handler = async (event) => {
     // ── 2c. Consentimientos del trabajador (foto al checar) ──────────────────
     const consentimientos = {};
     {
-      const { data: cons, error: cErr } = await sb.from('consentimientos_trabajador')
-        .select('id,trabajador_id,finalidad,acepta,version,con_nip,ts_servidor')
-        .eq('cliente_rfc', clienteRFC)
-        .in('trabajador_id', trabIds)
-        .order('id');
+      let cons = null, cErr = null;
+      try {
+        cons = await porLotes(trabIds, lote => leerTodo(() => sb.from('consentimientos_trabajador')
+          .select('id,trabajador_id,finalidad,acepta,version,con_nip,ts_servidor')
+          .eq('cliente_rfc', clienteRFC)
+          .in('trabajador_id', lote)
+          .order('id')));
+        cons.sort((a, b) => a.id - b.id);
+      } catch (e) { cErr = e; }
       if (cErr) {
         if (!/consentimientos|42P01|PGRST205/i.test(`${cErr.message} ${cErr.code}`)) throw cErr;
       } else {
@@ -295,6 +323,7 @@ exports.handler = async (event) => {
       dias_calendario:       dias.length,
       dias_laborales:        diasLaborales.length,
       trabajadores_incluidos: trabajadores.length,
+      trabajadores_activos:   totalTrabajadores,
       articulo_804_lft:      'Art. 804 LFT — El patrón está obligado a conservar y exhibir en juicio las listas de asistencia, nóminas y recibos de salarios (fracción IV).',
       nom_035_stps:          'NOM-035-STPS-2018 — Factores de riesgo psicosocial en el trabajo — Identificación, análisis y prevención.',
       nom_019_stps:          'NOM-019-STPS-2023 — Comisiones de seguridad e higiene.',
@@ -318,9 +347,14 @@ exports.handler = async (event) => {
       consentimientos,
       resumen,
       meta_nom,
+      total_trabajadores: totalTrabajadores,
+      siguiente_offset:   siguienteOffset,
     });
 
   } catch (e) {
+    if (e?.code === 'DEMASIADOS') {
+      return err(413, 'El periodo tiene demasiados registros para un solo reporte. Reduzca el rango de fechas o genérelo por trabajador.');
+    }
     console.error('reporte-asistencias:', e?.message || e);
     reportError('reporte-asistencias', e).catch(() => {});
     return err(500, e?.message || 'Error interno.');

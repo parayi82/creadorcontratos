@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Thu, 03 Dec 2026 11:11:17 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 03 Dec 2026 16:11:04 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: qué preguntar y qué no en una entrevista de trabajo para no violar la LFPED</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-que-preguntar-y-que-no-en-una-entrevista-de-tr-2026-12-03.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-que-preguntar-y-que-no-en-una-entrevista-de-tr-2026-12-03.html</guid>
+      <pubDate>Thu, 03 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Antes de iniciar una entrevista de trabajo, defina con precisión qué información necesita realmente para evaluar al candidato: preguntar sobre temas ajenos al puesto puede constituir una violación a l…</description>
+    </item>
     <item>
       <title>Trabajador de confianza: diferencias laborales y cómo afecta el despido</title>
       <link>https://clicklaboral.mx/blog/trabajador-de-confianza-diferencias-laborales-y-como-afecta-el-despido-2026-12-03.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Sun, 15 Nov 2026 12:00:00 GMT</pubDate>
       <category>Alerta Legal</category>
       <description>Las vacaciones no disfrutadas por el trabajador no caducan al concluir el año laboral: conforme al artículo 516 de la Ley Federal del Trabajo, el trabajador tiene hasta un año adicional para reclamarl…</description>
-    </item>
-    <item>
-      <title>Tesis: la carta de renuncia firmada ante dos testigos es prueba suficiente de voluntariedad en juicio</title>
-      <link>https://clicklaboral.mx/blog/noticia-tesis-la-carta-de-renuncia-firmada-ante-dos-testig-2026-11-14.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tesis-la-carta-de-renuncia-firmada-ante-dos-testig-2026-11-14.html</guid>
-      <pubDate>Sat, 14 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Jurisprudencia</category>
-      <description>Una carta de renuncia firmada ante dos testigos constituye prueba suficiente para acreditar la voluntariedad de la separación laboral en juicio, según criterio jurisprudencial reciente de los Tribunal…</description>
     </item>
   </channel>
 </rss>

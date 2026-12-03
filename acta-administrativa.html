@@ -161,7 +161,7 @@ body.modo-demo .doc-sheet::after{content:'MUESTRA — CUENTA DEMO, NO VÁLIDO PA
 .guia-faltas .guia-btn:hover{background:#0b5f57;}
 .guia-faltas .guia-foot{font-size:10.5px;color:#7a8b91;margin-top:8px;}
 </style>
-<script src="membrete.js?v=3.7"></script>
+<script src="membrete.js?v=3.8"></script>
 </head>
 <body>
 <div id="auth-gate-loading">Verificando acceso…</div>
@@ -626,7 +626,7 @@ setTipo('aperc');
   sv('trabajador', p.get('trabajador'));
   sv('puesto',     p.get('puesto'));
   sv('empresa',    p.get('empresa'));
-  sv('mem-rfc-acta', p.get('rfc'));
+  sv('mem-rfc-acta', (p.get('rfc')||'').replace(/-S\d{2,3}$/,'')); // sin clave interna de sucursal
   const ingreso = p.get('ingreso');
   if (ingreso) {
     const d1 = new Date(ingreso), d2 = new Date();

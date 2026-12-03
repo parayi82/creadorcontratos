@@ -59,6 +59,30 @@ Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Ante
 - El panel de administración ("Firmas electrónicas", sidebar → Operación de `dashboard-compliance.html`) se agregó en el PR #114: totales agregados, tabla por cliente con saldo/conteo de firmas por estado, y modal de detalle + ajuste de créditos por cliente. Se alimenta de `netlify/functions/firmas-admin-resumen.js` (solo lectura, admin-only, agrega `firmas_creditos` + `firmas_electronicas` por RFC).
 - **Pendiente, no bloqueante**: `firmas_creditos`/`firmas_creditos_log` siguen sin tener su `CREATE TABLE` en `supabase/migrations/` — solo su fix de RLS. Si se vuelve a tocar el esquema de estas tablas, considera traer también la definición base a una migración versionada, para dejar de depender de `EJECUTAR-CREDITOS-FIRMAS.sql` como fuente de verdad.
 
+## Panel de matriz y sucursales (`panel-despacho.html`, noviembre 2026)
+
+Pensado para **una empresa grande con varias sucursales** (p. ej. 17 sucursales × 1,000 trabajadores); también lo usan despachos con cartera. Lo decide `despachos.tipo`: `contador`/`abogado`/`rrhh` → vocabulario de despacho ("clientes"); cualquier otro (`empresa`, `otro`) → "Matriz y sucursales". El admin lo elige al crear la cuenta (default: matriz) o lo cambia en dashboard-compliance → Despachos (`gestionar-despachos` acción `actualizar_tipo`).
+
+- **Cobro manual, sin Stripe.** La matriz da de alta sus sucursales desde su panel (`despacho-cartera` `agregar`/`actualizar`/`quitar`) sin tope por plan; solo limita `despachos.max_clientes` si el admin lo fija. El `rango` (3-9, 10-24…) solo limita a despachos. Se verificó que en modo despacho nada del portal ni de las herramientas revisa suscripción ni plan. Lo único que se cobra por sucursal son los **créditos de firma AllSign** (empiezan en 0; el admin los carga con `ajuste_admin`).
+- **Una sucursal = una clave de datos (`cliente_rfc`).** Si varias sucursales comparten RFC, `despacho-cartera` genera `RFC-S02`, `RFC-S03`… (siguiente número libre en toda la plataforma). El RFC real va en `despacho_clientes.rfc_fiscal`. Todas las páginas filtran por la clave, así que cada sucursal ve solo lo suyo y su dashboard es el de siempre. Lo que se **imprime** es el RFC fiscal: `membrete.js` usa `cl_gestion.rfc_fiscal`; `acta-administrativa`, `cartas-laborales`, `ley-silla`, `asistencias-vacaciones` (`rfcImpreso()`), `reportes-gerenciales` y el portal quitan el sufijo `-Snn`. Si agregas una página que imprime el RFC del patrón, quita el sufijo; nunca lo quites de una consulta. El separador es `-` a propósito: es válido en rutas de Storage, URLs, PostgREST y correos, y un RFC real no lo contiene. No uses `#`, `/`, `.`, `,`, `&` ni `+`.
+- **`cl_gestion`** (sessionStorage al entrar a una sucursal): `{rfc (clave), rfc_fiscal, empresa (razón social), sucursal, despacho, color, numTrab, tipo}`.
+- **Panorama, comparativo y Reportes** salen de `/api/despacho-resumen` (`{desde, hasta, rfcs}`, máximo 24 meses), que siempre filtra por la cartera de quien llama. La ruta principal es `fn_resumen_matriz` (migración `20261129000000_matriz_sucursales.sql`, `SECURITY DEFINER`, solo `service_role`): agrupa en la base de datos. Probada en PostgreSQL 16 con 17 × 1,000 trabajadores y 2.6 millones de asistencias: ~1 s, cifras iguales a consultas directas. Sin esa migración, el endpoint cae al cálculo JS paginado: avisa, solo da el detalle de asistencias por sucursal del último mes y no escala a ese tamaño. **Aplicada en producción el 29 de noviembre de 2026** (verificado: `fn_resumen_matriz` devuelve sus 10 llaves; el script corrió completo en el SQL Editor, así que las columnas e índices también existen). Cálculos puros en `_resumen-cartera.js`. Pruebas: `node tests/resumen-cartera.test.js` y `node tests/despacho-cartera.test.js`.
+- **Reportes**: comunes (ejecutivo, asistencia, rotación con motivos, cumplimiento, nómina estimada, antigüedad, vacaciones, puestos, motivos de baja) y personalizados (catálogo `MET` en el panel). Se agrupan por sucursal, estado, mes o sucursal × mes, y se exportan a CSV o a PDF imprimiendo. Los personalizados se guardan en `localStorage` del navegador (`cl_matriz_reportes_v1`), no en la base. Las métricas "foto de hoy" (contratos, nómina, antigüedad, alertas) no se desglosan por mes.
+- **Definición de asistencia del panel**: (presente + retraso) ÷ (presente + retraso + falta_injustificada + falta_justificada + sin_registro). No cuenta descansos, festivos, vacaciones, permisos ni incapacidades. `reportes-gerenciales.html` usa otra base, así que los porcentajes pueden diferir entre las dos páginas.
+- **Escala, corregido en noviembre 2026**:
+  - `deteccion-faltas.js` leía los trabajadores activos de toda la plataforma sin paginar y cerraba el día solo de los primeros 1,000. Ahora pagina, parte los `.in()` en lotes de 150 ids y guarda las alertas de retardo en lotes. Prueba: `node tests/deteccion-faltas.test.js` (con `FALTAS_PATH=` corre contra otra versión).
+  - La lista de trabajadores de `asistencias-vacaciones` en modo despacho repetía siempre los primeros 100. Ahora `mutar-datos-cliente` select acepta `offset` y `count`.
+  - `storage_remove` comparaba solo el prefijo del RFC, así que `ABC010101AB1` podía borrar `ABC010101AB1-S02/…`. Ahora exige `RFC + '/'`.
+- **Pendiente de escala** (no bloquea, pero con más de 1,000 trabajadores por sucursal se corta en silencio a 1,000 renglones):
+  - `reportes-gerenciales.html` (asistencias del periodo)
+  - `reporte-asistencias.js` (y los huecos los rellena como `sin_registro`)
+  - `portal-app.js` (conteos del inicio, documentos `.limit(100/200)`)
+  - `checador.html` (lista)
+  - `expediente-helper.js` (selector de trabajador)
+  - varios `selectProxy` del control diario
+  - `notificaciones-laborales.js`
+- Las gráficas son SVG propio, sin librería, igual que el resto del repo.
+
 ## GEO / posicionamiento en motores de IA (noviembre 2026)
 
 Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral como **software de Recursos Humanos en México** (junto a Worky, Runa, Factorial y Sora) y no como "servicio jurídico".
@@ -70,6 +94,16 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - Artículo guía `blog/expediente-digital-del-trabajador-segun-la-lft-guia-practica-2026-11-06.html`, registrado en `blog/posts.json` para que la automatización del blog lo conserve en el índice y el sitemap.
 - **Dominio canónico: `https://clicklaboral.mx` (sin www).** Confirmado en Netlify (Domain management, 6 nov 2026): `clicklaboral.mx` es el *Primary domain* y `www.clicklaboral.mx` redirige a él. Todas las URLs públicas (canonical, og:url, JSON-LD, sitemap, robots, llms.txt, `/alternativas/`, blog y `generate-blog-post.js`) usan la versión sin www. Las únicas menciones a `www` que deben quedarse son las **listas de orígenes permitidos** en `netlify/functions/_security.js`, `netlify/functions/_admin-auth.js` y `supabase/config.toml`: un visitante puede llegar por www antes del redirect, y quitarlas rompería CORS o el login.
 - Lo que no vive en el repo (Capterra/G2/ComparaSoftware, LinkedIn, Wikidata, co-menciones en medios): textos listos en `docs/geo/kit-perfiles.md`. Las reseñas deben ser de clientes reales; nunca redactarlas ni incentivarlas sin declararlo.
+
+## CI de seguridad (`.github/workflows/security-audit.yml`, noviembre 2026)
+
+- Hasta el 29 de noviembre de 2026 **fallaba siempre en el primer paso** (`npm ci`): `package-lock.json` no incluía eslint ni sus dependencias, así que nunca auditaba nada. Se regeneró el lockfile, solo agregando el árbol de eslint, y se declaró `eslint-plugin-no-secrets`, que `.eslintrc.js` usaba sin estar en `package.json`. Si agregas una dependencia, actualiza también el lockfile (`npm install`), o CI vuelve a caer.
+- **Lint con `--max-warnings 60`**, la línea base revisada aviso por aviso:
+  - 23 son la regla que marca *todos* los `console.log` para revisión.
+  - El resto son textos de mensajes y correos con variables como `nombre`/`rfc`; ninguno es SQL ni URL.
+  - Ese tope bloquea cualquier aviso nuevo. Si limpias avisos, baja el número.
+- **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
+- **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
 
 ## Herramientas de este repo
 

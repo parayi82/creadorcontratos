@@ -16,7 +16,7 @@
 // Variables de entorno requeridas:
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');

@@ -1,6 +1,6 @@
 // stripe-webhook.js — Recibe eventos de Stripe y actualiza user_metadata en Supabase Auth
 const { createClient } = require('@supabase/supabase-js');
-const { reportError } = require('./_security');
+const { reportError, maskRfc } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 const { provisionarClientePortal } = require('./_provisionar-cliente');
 
@@ -96,7 +96,7 @@ exports.handler = async (event) => {
                 subscriptionId: inv.subscription,
               });
               user = await getUserByCustomerId(inv.customer);
-              console.log(`✅ Alta por transferencia SPEI confirmada — ${meta.rfc}`);
+              console.log(`✅ Alta por transferencia SPEI confirmada — ${maskRfc(meta.rfc)}`);
             } else {
               console.error('invoice.payment_succeeded sin usuario y sin metadata de alta SPEI en el customer:', inv.customer);
             }
@@ -115,7 +115,7 @@ exports.handler = async (event) => {
             ultimo_pago_fallido:   null,
           }
         });
-        console.log(`✅ Pago exitoso para ${user.user_metadata?.rfc} — $${inv.amount_paid/100}`);
+        console.log(`✅ Pago exitoso para ${maskRfc(user.user_metadata?.rfc)} — $${inv.amount_paid/100}`);
         break;
       }
 
@@ -140,7 +140,7 @@ exports.handler = async (event) => {
         if (intentos >= 3) {
           metaUpdate.suscripcion_activa  = false;
           metaUpdate.suspendida_por_pago = true;
-          console.warn(`🔴 Cuenta ${rfc} suspendida tras ${intentos} pagos fallidos`);
+          console.warn(`🔴 Cuenta ${maskRfc(rfc)} suspendida tras ${intentos} pagos fallidos`);
         }
 
         await supabase.auth.admin.updateUserById(user.id, { user_metadata: metaUpdate });
@@ -185,7 +185,7 @@ exports.handler = async (event) => {
             p_ref:      session.payment_intent || session.id,
           });
           if (rpcErr) console.error('[stripe-webhook] agregar_firma_creditos error:', rpcErr.message);
-          else console.log(`[stripe-webhook] +${cantidad} crédito(s) → ${meta.cliente_rfc}`);
+          else console.log(`[stripe-webhook] +${cantidad} crédito(s) → ${maskRfc(meta.cliente_rfc)}`);
         }
         break;
       }

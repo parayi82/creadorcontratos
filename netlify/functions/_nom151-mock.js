@@ -15,7 +15,7 @@
  * @param {object} meta  { tablaOrigen, filaId } — solo trazabilidad local
  * @returns {{ idConstancia: string, selloTiempo: string, proveedor: string }}
  */
-async function conservar(hash, meta) {
+async function conservar(hash, _meta) {
   if (!hash || hash.length !== 64) {
     throw new Error('hash debe ser SHA-256 en HEX (64 caracteres).');
   }

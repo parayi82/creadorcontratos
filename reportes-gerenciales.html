@@ -147,6 +147,8 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1g8US8iFJ8CxnSaF_4MHgA_gqyyAr3W';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let clienteRFC = null, clienteEmpresa = null, seccionActual = 'resumen';
+// RFC impreso (sin la clave interna 'RFC-S02' de sucursales que comparten RFC)
+const rfcImpreso = () => String(clienteRFC||'').replace(/-S\d{2,3}$/,'');
 let datos = { trabajadores: [], asistencias: [], documentos: [] };
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -173,7 +175,8 @@ async function init() {
         const b = document.createElement('div');
         b.id = 'barra-desp';
         b.style.cssText = 'background:#1e3a5c;color:#fff;padding:8px 20px;font-size:12px;display:flex;justify-content:space-between;';
-        b.innerHTML = '<span>🗂️ Despacho — gestionando: <strong>'+(_g.empresa||_g.rfc)+'</strong></span>'
+        const _e = s => String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+        b.innerHTML = '<span>🗂️ '+((t => !!t && !['contador','abogado','rrhh'].includes(t))(_g.tipo)?'Matriz':'Despacho')+' — gestionando: <strong>'+_e(_g.empresa||_g.rfc)+(_g.sucursal?' · '+_e(_g.sucursal):'')+'</strong></span>'
           +'<a href="panel-despacho.html" style="color:#fff;font-weight:700;">↩ Cambiar</a>';
         document.body.prepend(b);
       }
@@ -183,7 +186,7 @@ async function init() {
     }
 
     document.getElementById('sb-empresa').textContent = clienteEmpresa;
-    document.getElementById('sb-rfc').textContent = clienteRFC;
+    document.getElementById('sb-rfc').textContent = rfcImpreso();
     document.getElementById('auth-gate').style.setProperty('display','none','important');
     document.getElementById('app').style.setProperty('display','block','important');
     await cargarTodo();
@@ -320,7 +323,7 @@ function renderResumen() {
   return `
     <div class="sec-header">
       <div class="sec-title">📊 Resumen ejecutivo</div>
-      <div style="font-size:12px;color:var(--ink3);">${clienteEmpresa} · ${clienteRFC}</div>
+      <div style="font-size:12px;color:var(--ink3);">${clienteEmpresa} · ${rfcImpreso()}</div>
     </div>
 
     <div class="kpi-grid">
@@ -597,7 +600,7 @@ async function exportarConstanciaAsistencias() {
     </style>
     <div class="encabezado">
       <div class="empresa">${clienteEmpresa||'[Empresa]'}</div>
-      <div class="sub">RFC: ${clienteRFC||'—'} &nbsp;|&nbsp; Fecha de emisión: ${hoy}</div>
+      <div class="sub">RFC: ${rfcImpreso()||'—'} &nbsp;|&nbsp; Fecha de emisión: ${hoy}</div>
     </div>
     <h2>Control de Asistencia del Personal</h2>
     <div class="legal">Artículo 804 LFT — El patrón está obligado a conservar y exhibir en juicio los documentos que a continuación se precisan.<br>

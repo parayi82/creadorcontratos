@@ -216,6 +216,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/despacho-resumen"
+  to = "/.netlify/functions/despacho-resumen"
+  status = 200
+
+[[redirects]]
   from = "/api/mis-alertas"
   to = "/.netlify/functions/mis-alertas"
   status = 200

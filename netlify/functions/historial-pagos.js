@@ -13,7 +13,7 @@
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarSesion, puedeAccederRFC, cabecerasCORS } = require('./_admin-auth');
-const { clientIp } = require('./_security');
+const { clientIp, maskRfc } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -67,8 +67,11 @@ exports.handler = async (event) => {
       try {
         let candidato = null;
         // 1º por RFC en la metadata del customer (crear-suscripcion.js siempre lo guarda)
-        try {
-          const bus = await stripe.customers.search({ query: `metadata['rfc']:'${rfc.toUpperCase()}'`, limit: 5 });
+        // Solo con un RFC de formato válido: el valor va dentro de la consulta de
+        // búsqueda de Stripe y una comilla podría alterarla.
+        const rfcBusqueda = String(rfc).toUpperCase();
+        if (/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}(-S\d{2,3})?$/.test(rfcBusqueda)) try {
+          const bus = await stripe.customers.search({ query: "metadata['rfc']:'" + rfcBusqueda + "'", limit: 5 });
           candidato = (bus.data || [])[0] || null;
         } catch (_) { /* la API de búsqueda puede no estar disponible en algunas cuentas */ }
         // 2º por email de contacto
@@ -90,7 +93,7 @@ exports.handler = async (event) => {
               stripe_customer_id: candidato.id, updated_at: new Date().toISOString(),
             }, { onConflict: 'rfc' }),
           ]);
-          console.log(`🔗 Auto-vinculado ${rfc} con Stripe customer ${candidato.id}`);
+          console.log(`🔗 Auto-vinculado ${maskRfc(rfc)} con Stripe customer ${candidato.id}`);
         }
       } catch (e) {
         console.error('Auto-vinculación con Stripe falló:', e.message || e);

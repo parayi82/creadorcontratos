@@ -134,7 +134,7 @@ body.modo-demo .doc-sheet::after{content:'MUESTRA — CUENTA DEMO, NO VÁLIDO PA
   .cl-nav-logo{display:flex;align-items:center;font-size:15px;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1;text-decoration:none;}
   .cl-nav-logo .cl-laboral{color:#5eead4;font-weight:400;}
 </style>
-<script src="membrete.js?v=3.7"></script>
+<script src="membrete.js?v=3.8"></script>
 </head>
 <body>
 <div id="auth-gate-loading">Verificando acceso…</div>
@@ -815,7 +815,7 @@ renderPanelMembrete('mem-logo-container');
 
   // Datos del membrete
   setV('mem-empresa', p.get('empresa'));
-  setV('mem-rfc', p.get('rfc'));
+  setV('mem-rfc', (p.get('rfc')||'').replace(/-S\d{2,3}$/,'')); // sin clave interna de sucursal
 
   // Datos del trabajador (campos comunes a todos los tipos)
   setV('trabajador', p.get('trabajador'));

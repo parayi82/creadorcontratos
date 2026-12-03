@@ -942,14 +942,15 @@ select.form-input { cursor: pointer; }
     <!-- ══ SOLICITUDES ══ -->
     <div class="panel" id="panel-despachos">
       <div class="card" style="margin-bottom:16px;">
-        <div class="card-title">➕ Dar de alta un despacho (marca blanca)</div>
-        <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">Contadores, abogados o consultores de RRHH que gestionan su cartera de clientes desde <strong>/panel-despacho.html</strong> con su propia marca.</div>
+        <div class="card-title">➕ Dar de alta una matriz con sucursales o un despacho (marca blanca)</div>
+        <div style="font-size:12px;color:var(--ink3);margin-bottom:14px;">Contadores, abogados o consultores de RRHH que gestionan su cartera de clientes, o empresas con varias sucursales (tipo "Matriz con sucursales", una sucursal por RFC), desde <strong>/panel-despacho.html</strong> con su propia marca.</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-          <input id="dsp-nombre" placeholder="Nombre del despacho *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+          <input id="dsp-nombre" placeholder="Nombre de la empresa o despacho *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
           <input id="dsp-email" type="email" placeholder="Correo de acceso *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
           <input id="dsp-pass" placeholder="Contraseña (mín. 8) *" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
           <input id="dsp-color" type="color" value="#1e3a5f" title="Color de su marca" style="padding:3px;border:1px solid var(--border);border-radius:8px;height:38px;">
           <select id="dsp-tipo" style="padding:9px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+            <option value="empresa" selected>Empresa con sucursales (matriz) — cobro manual, sin tope</option>
             <option value="contador">Contador / Despacho contable</option>
             <option value="abogado">Abogado / Despacho jurídico</option>
             <option value="rrhh">Consultor RRHH</option>
@@ -961,6 +962,7 @@ select.form-input { cursor: pointer; }
             <option value="25-49">Plan Pro — 25 a 49 clientes ($249/cliente)</option>
             <option value="50+">Plan Enterprise — 50+ clientes (precio especial)</option>
           </select>
+          <div style="grid-column:1/-1;font-size:11px;color:var(--ink3);">El plan por número de clientes solo limita a los despachos. Una matriz no tiene tope de sucursales (se cobra manualmente) y las da de alta ella misma desde su panel, sin pasar por Stripe.</div>
         </div>
         <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
           <button class="btn btn-primary btn-sm" onclick="crearDespacho()">Crear despacho</button>
@@ -1636,12 +1638,15 @@ async function cargarDespachos(){
             <span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${d.color};vertical-align:middle;margin-right:6px;"></span>
             <strong>${escHtml(d.nombre)}</strong>
             <span style="font-size:11px;color:var(--ink3);">
-              ${d.tipo ? ' · '+escHtml({contador:'Contador',abogado:'Abogado',rrhh:'RRHH',otro:'Otro'}[d.tipo]||d.tipo) : ''}
+              ${d.tipo ? ' · '+escHtml({contador:'Contador',abogado:'Abogado',rrhh:'RRHH',empresa:'Matriz con sucursales',otro:'Otro'}[d.tipo]||d.tipo) : ''}
               ${d.rango ? ' · '+escHtml(d.rango)+' clientes' : ''}
               · ${escHtml(d.email)} · ${d.clientes.length} activo(s)
             </span>
           </div>
-          <div style="display:flex;gap:6px;align-items:center;">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <select title="Tipo de cuenta" onchange="cambiarTipoDespacho('${d.id}', this.value)" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:11px;">
+              ${[['contador','Contador'],['abogado','Abogado'],['rrhh','RRHH'],['empresa','Matriz con sucursales'],['otro','Otro']].map(([v,t])=>`<option value="${v}"${d.tipo===v?' selected':''}>${t}</option>`).join('')}
+            </select>
             <input id="addc-rfc-${d.id}" placeholder="RFC" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:11px;width:130px;text-transform:uppercase;">
             <input id="addc-emp-${d.id}" placeholder="Empresa" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:11px;width:150px;">
             <button class="btn btn-outline btn-sm" style="padding:5px 10px;font-size:11px;" onclick="agregarClienteDespacho('${d.id}')">＋ Agregar</button>
@@ -1690,6 +1695,13 @@ async function agregarClienteDespacho(id){
     await apiDespachos({ accion:'agregar_cliente', despacho_id:id, rfc, empresa:emp });
     cargarDespachos();
   } catch(e){ alert(e.message); }
+}
+
+async function cambiarTipoDespacho(id, tipo){
+  try {
+    await apiDespachos({ accion:'actualizar_tipo', despacho_id:id, tipo });
+    cargarDespachos();
+  } catch(e){ alert(e.message); cargarDespachos(); }
 }
 
 async function quitarClienteDespacho(id, rfc){

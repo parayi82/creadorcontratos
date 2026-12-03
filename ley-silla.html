@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ley Silla · Análisis de bipedestación · ClickLaboral.mx</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="membrete.js?v=3.7"></script>
+<script src="membrete.js?v=3.8"></script>
 <script src="expediente-helper.js?v=3.7"></script>
 <script src="assets/js/form-persist.js?v=1.0"></script>
 <style>
@@ -115,7 +115,7 @@
 // Datos desde el portal
 const params = new URLSearchParams(location.search);
 const empresaURL = params.get('empresa') || '';
-const rfcURL = params.get('rfc') || '';
+const rfcURL = (params.get('rfc') || '').replace(/-S\d{2,3}$/,''); // sin clave interna de sucursal
 
 // Datos de empresa para el membrete (membrete.js expone generarMembrete).
 document.getElementById('membrete-panel').innerHTML =

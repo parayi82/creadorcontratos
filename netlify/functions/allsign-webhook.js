@@ -24,7 +24,7 @@
 
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
-const { clientIp, reportError, logSecurityEvent } = require('./_security');
+const { clientIp, reportError, logSecurityEvent, maskEmail } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 
 // AllSign tiene un único endpoint de API independiente del entorno;
@@ -207,7 +207,7 @@ exports.handler = async (event) => {
           );
           await sb.from('firmas_electronicas').update({ firmantes: updated }).eq('allsign_id', allsignId);
         }
-        console.log(`✍️ AllSign firmante ${data.signer?.email} completó documento ${allsignId}`);
+        console.log(`✍️ AllSign firmante ${maskEmail(data.signer?.email)} completó documento ${allsignId}`);
         break;
       }
 

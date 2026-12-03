@@ -123,4 +123,19 @@ function logSecurityEvent(type, details) {
   }));
 }
 
-module.exports = { corsHeaders, handleCors, clientIp, safeJson, reportError, logSecurityEvent };
+// Enmascarado para logs (LFPDPPP): deja ver lo suficiente para diagnosticar
+// sin registrar el dato completo.  maskEmail('ana.ruiz@x.mx') → 'an***@x.mx'
+// maskRfc('GNO150301AB1-S02') → 'GNO***AB1-S02'
+function maskEmail(e) {
+  const s = String(e || '');
+  const at = s.indexOf('@');
+  if (at < 1) return s ? '***' : '';
+  return s.slice(0, Math.min(2, at)) + '***' + s.slice(at);
+}
+function maskRfc(r) {
+  const s = String(r || '');
+  const m = s.match(/^([A-ZÑ&]{3,4})\d{6}([A-Z0-9]{3})(-S\d{2,3})?$/i);
+  return m ? m[1] + '***' + m[2] + (m[3] || '') : (s ? '***' : '');
+}
+
+module.exports = { corsHeaders, handleCors, clientIp, safeJson, reportError, logSecurityEvent, maskEmail, maskRfc };

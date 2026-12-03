@@ -522,6 +522,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
       <div class="nav-item" onclick="goPanel('alertas')"><span class="nav-icon">🔔</span> Alertas <span class="nav-badge" id="sb-alert-badge">0</span></div>
       <div class="nav-item" onclick="goPanel('comisiones')"><span class="nav-icon">🏛</span> Comisiones mixtas</div>
       <div class="nav-item" onclick="goPanel('nom035')"><span class="nav-icon">🛡</span> NOM-035</div>
+      <div class="nav-item" onclick="goPanel('nomtransporte')"><span class="nav-icon">🚛</span> NOM transporte</div>
       <div class="nav-item" onclick="goPanel('historial')"><span class="nav-icon">📋</span> Historial de plantilla</div>
 
       <div class="sb-sec">Documentos</div>
@@ -1085,6 +1086,11 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
         <div id="nom035-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
       </div>
 
+      <!-- ── NOM — SECTOR TRANSPORTE ── -->
+      <div class="panel" id="panel-nomtransporte">
+        <div id="nomtransporte-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
+      </div>
+
       <!-- ── HISTORIAL DE PLANTILLA ── -->
       <div class="panel" id="panel-historial">
         <div id="hist-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
@@ -1262,7 +1268,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal-app.js?v=20260826k"></script>
+<script src="assets/js/portal-app.js?v=20261203a"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

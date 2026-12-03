@@ -6,14 +6,14 @@
 //   fetch('/api/crear-suscripcion', { method:'POST', body: JSON.stringify({...}) })
 //
 // Variables de entorno requeridas (Netlify → Site configuration → Environment variables):
-//   STRIPE_SECRET_KEY      (obligatoria — empieza con sk_live_ o sk_test_)
+//   STRIPE_SECRET_KEY      (obligatoria — clave secreta de Stripe, modo live o test)
 //   SUPABASE_URL           (opcional — si falta, se omite el guardado en Supabase)
 //   SUPABASE_SERVICE_KEY   (opcional — la "service_role" key, NUNCA la "anon" key)
 //   RESEND_API_KEY         (opcional — si falta, el email de bienvenida no se envía)
 
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
-const { handleCors, clientIp, safeJson, reportError, logSecurityEvent } = require('./_security');
+const { handleCors, clientIp, reportError, logSecurityEvent } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { PRICE_IDS, NOMBRES_PLAN, CUOTAS_PLAN, ES_PAGO_UNICO } = require('./_planes');
 const { provisionarClientePortal } = require('./_provisionar-cliente');

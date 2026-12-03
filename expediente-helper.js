@@ -40,13 +40,23 @@
       if (_meta.tipo === 'despacho') {
         try {
           const _tok = data?.session?.access_token || '';
-          const _resp = await fetch('/api/mutar-datos-cliente', {
-            method:'POST',
-            headers:{'Content-Type':'application/json','Authorization':'Bearer '+_tok},
-            body: JSON.stringify({ tabla:'trabajadores', accion:'select', cliente_rfc: rfcCliente,
-              columnas:'id,nombre,puesto', filtros:{ activo:true }, order:{ campo:'nombre', asc:true } }),
-          });
-          if(_resp.ok){ const _r=await _resp.json(); if(_r.ok){ roster=_r.data||[]; return roster; } }
+          // Por páginas de 1,000 (el proxy acepta offset): antes el selector solo
+          // mostraba los primeros 1,000 trabajadores de la empresa
+          const _todos = [];
+          for (let _off = 0; _off < 100000; _off += 1000) {
+            const _resp = await fetch('/api/mutar-datos-cliente', {
+              method:'POST',
+              headers:{'Content-Type':'application/json','Authorization':'Bearer '+_tok},
+              body: JSON.stringify({ tabla:'trabajadores', accion:'select', cliente_rfc: rfcCliente,
+                columnas:'id,nombre,puesto', filtros:{ activo:true }, order:{ campo:'nombre', asc:true }, limit: 1000, offset: _off }),
+            });
+            if (!_resp.ok) throw new Error('HTTP ' + _resp.status);
+            const _r = await _resp.json();
+            if (!_r.ok) throw new Error(_r.error || 'proxy');
+            _todos.push(...(_r.data || []));
+            if ((_r.data || []).length < 1000) break;
+          }
+          roster = _todos; return roster;
         } catch(_e){ console.warn('proxy roster falló, usando directo:', _e.message); }
       }
       // Para despachos el SELECT directo también falla por RLS — reintentar proxy
@@ -55,11 +65,17 @@
         roster = [];
         return roster;
       }
-      const { data: trabajadores, error } = await getClient()
-        .from('trabajadores').select('id,nombre,puesto')
-        .eq('cliente_rfc', rfcCliente).eq('activo', true).order('nombre');
-      if (error) throw error;
-      roster = trabajadores || [];
+      const trabajadores = [];
+      for (let desde = 0; desde < 100000; desde += 1000) {
+        const { data, error } = await getClient()
+          .from('trabajadores').select('id,nombre,puesto')
+          .eq('cliente_rfc', rfcCliente).eq('activo', true).order('nombre').order('id')
+          .range(desde, desde + 999);
+        if (error) throw error;
+        trabajadores.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      roster = trabajadores;
       return roster;
     } catch (e) {
       console.error('ExpedienteHelper: no se pudo cargar roster:', e.message || e);

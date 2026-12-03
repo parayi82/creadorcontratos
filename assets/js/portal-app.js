@@ -8,6 +8,34 @@ const sbAuth = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let clienteActual = null;
 // Variables globales de datos — accesibles por renderReportes y otras funciones
 let _gTrabajadores = [], _gTrabajadoresBaja = [], _gDocumentos = [], _gSolicitudes = [];
+
+// ── Lecturas completas ───────────────────────────────────────────────────────
+// PostgREST regresa máximo 1,000 renglones por respuesta. Con plantillas de
+// más de 1,000 trabajadores (o un periodo largo de asistencias) las lecturas
+// sin paginar se cortaban en silencio y los porcentajes salían mal.
+// sbTodo(crear): crear() devuelve un query builder NUEVO con order estable.
+async function sbTodo(crear, maxFilas = 200000) {
+  const filas = [];
+  for (let desde = 0; desde < maxFilas; desde += 1000) {
+    const { data, error } = await crear().range(desde, desde + 999);
+    if (error) return { data: filas.length ? filas : null, error };
+    filas.push(...(data || []));
+    if (!data || data.length < 1000) return { data: filas, error: null, completo: true };
+  }
+  return { data: filas, error: null, completo: false };
+}
+// restTodo(url, headers): misma idea con fetch directo a /rest/v1 (limit/offset).
+async function restTodo(url, headers, maxFilas = 200000) {
+  let filas = [];
+  for (let off = 0; off < maxFilas; off += 1000) {
+    const r = await fetch(url + '&limit=1000&offset=' + off, { headers });
+    if (!r.ok) return { filas, ok: off > 0, completo: false, status: r.status };
+    const d = await r.json();
+    filas = filas.concat(d);
+    if (d.length < 1000) return { filas, ok: true, completo: true };
+  }
+  return { filas, ok: true, completo: false };
+}
 let _sbAuth  = null;   // cliente Supabase autenticado (global para reportes)
 
 // esc() — escapa HTML antes de insertar datos de usuario vía innerHTML
@@ -44,20 +72,22 @@ async function cargarDatosCliente(rfc){
     .limit(10);
 
   const [trabRes, solRes, docsRes, asistRes, identRes, alertasRes] = await Promise.all([
-    sbAuth.from('trabajadores')
-      .select('id,nombre,puesto,activo,fecha_ingreso,nss')
-      .eq('cliente_rfc', rfcReal).order('nombre'),
+    sbTodo(() => sbAuth.from('trabajadores')
+      .select('id,nombre,puesto,activo,fecha_ingreso,fecha_baja,nss')
+      .eq('cliente_rfc', rfcReal).order('nombre').order('id')),
     sbAuth.from('solicitudes')
       .select('*').eq('cliente_rfc', rfcReal)
       .order('created_at', { ascending: false }).limit(20),
-    sbAuth.from('documentos_expediente')
+    // Completo: la cobertura de contratos y el resto del compliance se calculan
+    // sobre todo el expediente (antes solo los 100 más recientes)
+    sbTodo(() => sbAuth.from('documentos_expediente')
       .select('id,nombre,tipo,fecha,generado_en,trabajador_id')
       .eq('cliente_rfc', rfcReal)
-      .order('fecha', { ascending: false }).limit(100),
+      .order('fecha', { ascending: false }).order('id')),
     Promise.resolve({ data: [] }), // asistencias retiradas del compliance
-    sbAuth.from('documentos_identidad')
-      .select('trabajador_id,tipo,nombre_archivo')
-      .eq('cliente_rfc', rfcReal).limit(200),
+    sbTodo(() => sbAuth.from('documentos_identidad')
+      .select('id,trabajador_id,tipo,nombre_archivo')
+      .eq('cliente_rfc', rfcReal).order('id')),
     qAlertas().or('resuelta.is.null,resuelta.eq.false')
       .then(r => (r.error && /resuelta/i.test(r.error.message || '')) ? qAlertas() : r),
   ]);
@@ -330,15 +360,28 @@ async function renderReportes() {
     const base = SUPABASE_URL + '/rest/v1/';
     const rfc = encodeURIComponent(rfcUsar);
 
-    const [j1, j2, j3] = await Promise.all([
-      fetch(base + 'trabajadores?select=id,nombre,puesto,activo,fecha_ingreso,fecha_baja,motivo_baja,nss,salario_diario&cliente_rfc=eq.' + rfc + '&order=nombre.asc', {headers: hdrs}).then(r=>{ console.log('[Rep] trabajadores status:', r.status); return r.ok?r.json():[]; }),
-      fetch(base + 'documentos_expediente?select=id,tipo,nombre,fecha,trabajador_id&cliente_rfc=eq.' + rfc + '&order=fecha.desc&limit=200', {headers: hdrs}).then(r=>{ console.log('[Rep] docs status:', r.status); return r.ok?r.json():[]; }),
-      fetch(base + 'asistencias?select=trabajador_id,fecha,status,hora_entrada,hora_salida&cliente_rfc=eq.' + rfc + '&order=fecha.desc&limit=2000', {headers: hdrs}).then(r=>{ console.log('[Rep] asistencias status:', r.status); return r.ok?r.json():[]; }),
-    ]);
+    // El periodo se fija ANTES de leer: las asistencias se piden solo desde esa
+    // fecha y completas (antes: las 2,000 más recientes, sin importar el periodo,
+    // que en una plantilla grande eran apenas un par de días).
+    const periodoSel = document.getElementById('rep-periodo')?.value || 'todo';
+    const _hoyP = new Date();
+    let desdeLectura = '2020-01-01';
+    if (periodoSel === 'mes') desdeLectura = new Date(_hoyP.getFullYear(), _hoyP.getMonth(), 1).toISOString().split('T')[0];
+    else if (periodoSel === 'trimestre') desdeLectura = new Date(_hoyP.getFullYear(), Math.floor(_hoyP.getMonth()/3)*3, 1).toISOString().split('T')[0];
+    else if (periodoSel === 'anio') desdeLectura = new Date(_hoyP.getFullYear(), 0, 1).toISOString().split('T')[0];
 
-    const trabs = Array.isArray(j1) ? j1 : [];
-    const docs  = Array.isArray(j2) ? j2 : [];
-    const asisAll = Array.isArray(j3) ? j3 : [];
+    const [r1, r2, r3] = await Promise.all([
+      restTodo(base + 'trabajadores?select=id,nombre,puesto,activo,fecha_ingreso,fecha_baja,motivo_baja,nss,salario_diario&cliente_rfc=eq.' + rfc + '&order=nombre.asc,id.asc', hdrs),
+      restTodo(base + 'documentos_expediente?select=id,tipo,nombre,fecha,trabajador_id&cliente_rfc=eq.' + rfc + '&order=fecha.desc,id.asc', hdrs),
+      // Tope de seguridad para "Todo el historial" de plantillas grandes
+      restTodo(base + 'asistencias?select=trabajador_id,fecha,status,hora_entrada,hora_salida&cliente_rfc=eq.' + rfc + '&fecha=gte.' + desdeLectura + '&order=fecha.desc,trabajador_id.asc', hdrs, 120000),
+    ]);
+    console.log('[Rep] trabajadores:', r1.filas.length, '| docs:', r2.filas.length, '| asistencias:', r3.filas.length, r3.completo ? '' : '(parcial)');
+
+    const trabs = r1.filas;
+    const docs  = r2.filas;
+    const asisAll = r3.filas;
+    window._repAsisParcial = !r3.completo;
     const docsPorTrab = {};
     const docsPorTrabSet = {};
     docs.forEach(function(d){
@@ -744,6 +787,7 @@ async function renderReportes() {
     html += '<div>';
     html += '<div style="font-size:13px;font-weight:700;color:var(--navy);">📅 Asistencias por trabajador</div>';
     html += '<div style="font-size:11px;color:var(--ink3);margin-top:2px;">% calculado sobre días laborales (lun-vie) desde ingreso del trabajador</div>';
+    if (window._repAsisParcial) html += '<div style="font-size:11px;color:#92400e;background:#fef3c7;border-radius:6px;padding:4px 8px;margin-top:6px;">⚠️ El periodo tiene demasiados registros para calcularlo completo aquí; los porcentajes usan solo los más recientes. Elija «Año», «Trimestre» o «Mes».</div>';
     html += '</div>';
     html += '<div style="display:flex;gap:8px;align-items:center;">';
     html += '<div style="text-align:center;padding:6px 14px;border-radius:8px;background:var(--surface);"><div style="font-size:9px;font-weight:700;text-transform:uppercase;color:var(--ink3);">Asistencia global</div><div style="font-size:20px;font-weight:800;color:'+pctGlobalCol+';">'+pctGlobal+'%</div></div>';
@@ -1659,12 +1703,13 @@ async function cargarMisDocumentos() {
     const rfc = clienteActual?.rfc;
     if (!rfc) { lista.innerHTML = '<div style="text-align:center;padding:24px;color:var(--ink3);">Inicie sesión para ver sus documentos.</div>'; return; }
 
-    const { data, error } = await sbAuth
+    // Todos (antes solo los 200 más recientes: los filtros por tipo no
+    // encontraban los anteriores). Se pintan máximo 300; los filtros buscan en todos.
+    const { data, error } = await sbTodo(() => sbAuth
       .from('documentos_expediente')
       .select('id, nombre, tipo, fecha, generado_en, generador, trabajador_id, metadata')
       .eq('cliente_rfc', rfc)
-      .order('generado_en', { ascending: false })
-      .limit(200);
+      .order('generado_en', { ascending: false }).order('id'), 50000);
 
     if (error) throw error;
     _todosLosDocs = data || [];
@@ -1737,7 +1782,10 @@ function renderMisDocumentos() {
     'cartas-poder-varios.html':          'cartas-poder-varios.html',
   };
 
-  lista.innerHTML = docs.map(d => {
+  const totalDocs = docs.length;
+  const MAX_PINTAR = 300;
+  if (docs.length > MAX_PINTAR) docs = docs.slice(0, MAX_PINTAR);
+  lista.innerHTML = (totalDocs > MAX_PINTAR ? `<div style="font-size:12px;color:var(--ink3);padding:6px 2px 10px;">Mostrando los ${MAX_PINTAR} más recientes de ${totalDocs.toLocaleString('es-MX')}. Use los filtros por tipo para encontrar los demás.</div>` : '') + docs.map(d => {
     const icono    = getIcono(d.tipo);
     const fecha    = d.fecha || d.generado_en?.slice(0,10) || '—';
     const fechaFmt = fecha !== '—' ? new Date(fecha+'T12:00:00').toLocaleDateString('es-MX', {day:'2-digit',month:'short',year:'numeric'}) : '—';
@@ -2837,9 +2885,9 @@ async function calcCargarRoster() {
   try {
     const rfc = clienteActual?.rfc;
     if (!rfc) return;
-    const { data } = await sbAuth.from('trabajadores')
+    const { data } = await sbTodo(() => sbAuth.from('trabajadores')
       .select('id,nombre,puesto,fecha_ingreso,activo')
-      .eq('cliente_rfc', rfc).eq('activo', true).order('nombre');
+      .eq('cliente_rfc', rfc).eq('activo', true).order('nombre').order('id'));
     _calcRoster = data || [];
     const sel = document.getElementById('calc-select-trabajador');
     if (!sel) return;
@@ -3884,11 +3932,11 @@ async function cargarMisFirmas(force) {
   try {
     var rfc = clienteActual && clienteActual.rfc;
     if (!rfc) throw new Error('No se pudo identificar el RFC del cliente.');
-    var { data, error } = await sbAuth
+    var { data, error } = await sbTodo(function(){ return sbAuth
       .from('firmas_electronicas')
       .select('*')
       .eq('cliente_rfc', rfc)
-      .order('timestamp_servidor', { ascending: false });
+      .order('timestamp_servidor', { ascending: false }).order('id'); }, 50000);
     if (error) throw error;
     renderFirmas(data || []);
   } catch (err) {

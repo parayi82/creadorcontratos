@@ -233,26 +233,46 @@ async function cargarTodo() {
   console.log('[Reportes] clienteRFC:', clienteRFC);
 
   const _h = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + _tok, 'Content-Type': 'application/json', Accept: 'application/json', Prefer: 'return=representation' };
-  const _get = async (path) => {
-    const url = SUPABASE_URL + '/rest/v1/' + path;
+  // Lee TODAS las páginas: PostgREST regresa máximo 1,000 renglones por
+  // respuesta. Antes el reporte de una plantilla grande (p. ej. 1,000
+  // trabajadores × un mes = ~26 mil asistencias) se cortaba en silencio.
+  // Cada consulta lleva un order estable para que las páginas no se traslapen.
+  const _pagina = async (path, offset) => {
+    const url = SUPABASE_URL + '/rest/v1/' + path + '&limit=1000&offset=' + offset;
     const r = await fetch(url, { headers: _h });
     if (!r.ok) {
       const txt = await r.text();
       console.error('[Reportes] ERROR', r.status, path.split('?')[0], txt.substring(0,100));
-      return [];
+      return null;
     }
     return r.json();
   };
+  const _get = async (path) => {
+    const primera = await _pagina(path, 0);
+    if (!Array.isArray(primera)) return [];
+    let filas = primera;
+    if (primera.length < 1000) return filas;
+    for (let base = 1000; base < 400000; base += 4000) {
+      const ola = await Promise.all([0, 1, 2, 3].map(k => _pagina(path, base + k * 1000)));
+      for (const d of ola) {
+        if (!Array.isArray(d)) return filas;
+        filas = filas.concat(d);
+        if (d.length < 1000) return filas;
+      }
+    }
+    return filas;
+  };
+  const _rfc = encodeURIComponent(clienteRFC);
 
   const [_trabs, _asis, _docs, _docsTodos, _docsIdent, _vacs] = await Promise.all([
-    _get('trabajadores?select=*&cliente_rfc=eq.' + clienteRFC + '&order=fecha_ingreso.desc'),
-    _get('asistencias?select=trabajador_id,fecha,status,hora_entrada,hora_salida&cliente_rfc=eq.' + clienteRFC + '&fecha=gte.' + desde + '&fecha=lte.' + hasta),
-    _get('documentos_expediente?select=id,tipo,nombre,fecha,trabajador_id&cliente_rfc=eq.' + clienteRFC + '&fecha=gte.' + desde + '&fecha=lte.' + hasta),
+    _get('trabajadores?select=*&cliente_rfc=eq.' + _rfc + '&order=fecha_ingreso.desc,id.asc'),
+    _get('asistencias?select=trabajador_id,fecha,status,hora_entrada,hora_salida&cliente_rfc=eq.' + _rfc + '&fecha=gte.' + desde + '&fecha=lte.' + hasta + '&order=trabajador_id.asc,fecha.asc'),
+    _get('documentos_expediente?select=id,tipo,nombre,fecha,trabajador_id&cliente_rfc=eq.' + _rfc + '&fecha=gte.' + desde + '&fecha=lte.' + hasta + '&order=id.asc'),
     // Sin filtro de fecha: el semáforo y el riesgo evalúan el expediente COMPLETO, no el período
-    _get('documentos_expediente?select=id,tipo,trabajador_id&cliente_rfc=eq.' + clienteRFC),
-    _get('documentos_identidad?select=id,tipo,trabajador_id&cliente_rfc=eq.' + clienteRFC),
+    _get('documentos_expediente?select=id,tipo,trabajador_id&cliente_rfc=eq.' + _rfc + '&order=id.asc'),
+    _get('documentos_identidad?select=id,tipo,trabajador_id&cliente_rfc=eq.' + _rfc + '&order=id.asc'),
     // Vacaciones de los últimos 2 años (sin filtro de período): el saldo se calcula por año de servicio
-    _get('asistencias?select=trabajador_id,fecha&cliente_rfc=eq.' + clienteRFC + '&status=eq.vacaciones&fecha=gte.' + (()=>{const d=new Date();d.setFullYear(d.getFullYear()-2);return d.toISOString().split('T')[0];})()),
+    _get('asistencias?select=trabajador_id,fecha&cliente_rfc=eq.' + _rfc + '&status=eq.vacaciones&fecha=gte.' + (()=>{const d=new Date();d.setFullYear(d.getFullYear()-2);return d.toISOString().split('T')[0];})() + '&order=trabajador_id.asc,fecha.asc'),
   ]);
 
   const trabRes = { data: Array.isArray(_trabs) ? _trabs : [] };

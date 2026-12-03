@@ -3,6 +3,7 @@
 // Cron: https://clicklaboral.mx/api/notificaciones-laborales?secret=EL_VALOR_DE_SU_CRON_SECRET
 
 const { createClient } = require('@supabase/supabase-js');
+const { leerTodo } = require('./_paginar');
 
 const headers = { 'Access-Control-Allow-Origin': 'https://clicklaboral.mx', 'Content-Type': 'application/json' };
 
@@ -36,13 +37,19 @@ exports.handler = async function(event) {
     // ══════════════════════════════════════════════════════════════
     // BLOQUE 1 — Alertas por trabajador (basadas en fecha_ingreso)
     // ══════════════════════════════════════════════════════════════
-    const { data: trabajadores, error: err1 } = await sb
-      .from('trabajadores')
-      .select('id, nombre, puesto, fecha_ingreso, cliente_rfc')
-      .eq('activo', true)
-      .not('fecha_ingreso', 'is', null);
-
-    if (err1) return { statusCode: 200, headers, body: JSON.stringify({ ok: false, error: err1.message }) };
+    // Paginado: es la plantilla de TODA la plataforma y PostgREST regresa máximo
+    // 1,000 renglones; sin paginar, los trabajadores 1,001+ nunca recibían alertas.
+    let trabajadores;
+    try {
+      trabajadores = await leerTodo(() => sb
+        .from('trabajadores')
+        .select('id, nombre, puesto, fecha_ingreso, cliente_rfc')
+        .eq('activo', true)
+        .not('fecha_ingreso', 'is', null)
+        .order('id'), { maxFilas: 500000 });
+    } catch (err1) {
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: false, error: err1.message }) };
+    }
 
     for (const t of (trabajadores || [])) {
       const ingreso = new Date(t.fecha_ingreso + 'T12:00:00');
@@ -200,10 +207,14 @@ exports.handler = async function(event) {
     // ══════════════════════════════════════════════════════════════
     // BLOQUE 3 — Alertas de comisiones mixtas (desde tabla comisiones_mixtas)
     // ══════════════════════════════════════════════════════════════
-    const { data: comisiones, error: errCom } = await sb
-      .from('comisiones_mixtas')
-      .select('cliente_rfc, tipo, fecha_constitucion, nombre_empresa')
-      .eq('activa', true);
+    let comisiones = null, errCom = null;
+    try {
+      comisiones = await leerTodo(() => sb
+        .from('comisiones_mixtas')
+        .select('cliente_rfc, tipo, fecha_constitucion, nombre_empresa')
+        .eq('activa', true)
+        .order('cliente_rfc').order('tipo'));  // (cliente_rfc, tipo) es único
+    } catch (e) { errCom = e; }
 
     if (!errCom) {
       for (const c of (comisiones || [])) {
@@ -292,8 +303,10 @@ exports.handler = async function(event) {
     // ══════════════════════════════════════════════════════════════
     // GUARDAR y ENVIAR
     // ══════════════════════════════════════════════════════════════
-    if (alertas.length > 0) {
-      await sb.from('alertas_laborales').upsert(alertas, {
+    // En lotes de 500: con plantillas grandes un solo upsert de miles de
+    // alertas puede rebasar el tamaño de la petición.
+    for (let i = 0; i < alertas.length; i += 500) {
+      await sb.from('alertas_laborales').upsert(alertas.slice(i, i + 500), {
         onConflict: 'cliente_rfc,tipo,trabajador_nombre,fecha_alerta',
         ignoreDuplicates: true,
       });

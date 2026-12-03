@@ -98,6 +98,9 @@ exports.handler = async (event) => {
       } else q = q.eq(k, v);
     }
     if (body.order)  q = q.order(body.order.campo, { ascending: body.order.asc ?? true });
+    // Al paginar, desempate por id para que las páginas no se traslapen
+    // (p. ej. dos trabajadores con el mismo nombre). checadores no tiene id.
+    if (body.limit && tabla !== 'checadores' && body.order?.campo !== 'id') q = q.order('id');
     // offset + limit → página concreta (antes solo había limit, y toda lista
     // paginada repetía siempre la primera página)
     const offset = Math.max(0, parseInt(body.offset, 10) || 0);

@@ -73,14 +73,28 @@ Pensado para **una empresa grande con varias sucursales** (p. ej. 17 sucursales 
   - `deteccion-faltas.js` leía los trabajadores activos de toda la plataforma sin paginar y cerraba el día solo de los primeros 1,000. Ahora pagina, parte los `.in()` en lotes de 150 ids y guarda las alertas de retardo en lotes. Prueba: `node tests/deteccion-faltas.test.js` (con `FALTAS_PATH=` corre contra otra versión).
   - La lista de trabajadores de `asistencias-vacaciones` en modo despacho repetía siempre los primeros 100. Ahora `mutar-datos-cliente` select acepta `offset` y `count`.
   - `storage_remove` comparaba solo el prefijo del RFC, así que `ABC010101AB1` podía borrar `ABC010101AB1-S02/…`. Ahora exige `RFC + '/'`.
-- **Pendiente de escala** (no bloquea, pero con más de 1,000 trabajadores por sucursal se corta en silencio a 1,000 renglones):
-  - `reportes-gerenciales.html` (asistencias del periodo)
-  - `reporte-asistencias.js` (y los huecos los rellena como `sin_registro`)
-  - `portal-app.js` (conteos del inicio, documentos `.limit(100/200)`)
-  - `checador.html` (lista)
-  - `expediente-helper.js` (selector de trabajador)
-  - varios `selectProxy` del control diario
-  - `notificaciones-laborales.js`
+- **Topes de 1,000 restantes, corregidos el 3 dic 2026**. Lo común: todas las lecturas por cliente se paginan con un `order` único; si no, las páginas se traslapan.
+  - **Funciones**: `netlify/functions/_paginar.js` (`leerTodo`, `porLotes`).
+  - **`reporte-asistencias.js`**:
+    - Pagina y parte los `.in()` en lotes de 150 ids.
+    - Acepta `offset_trabajadores`/`limite_trabajadores` y devuelve `total_trabajadores` y `siguiente_offset`.
+    - Antes dejaba fuera a los trabajadores 1,001+ y marcaba los días no leídos como `sin_registro` (faltas falsas).
+    - `asistencias-vacaciones.html` (`pedirReporteAsistencias`) pide los reportes grupales en bloques de 200 trabajadores, para no rebasar los ~6 MB de respuesta de Netlify.
+  - **Frontend**:
+    - `reportes-gerenciales.html` (`_get` con `limit`/`offset`).
+    - `portal-app.js` (`sbTodo`/`restTodo`):
+      - Compliance sobre todo el expediente.
+      - Reportes con el periodo aplicado antes de leer. «Todo el historial» tiene tope de 120 mil asistencias con aviso.
+      - «Mis documentos» pinta 300 pero filtra sobre todos.
+    - `checador.html`: lista, asistencias de hoy/ayer, marcaciones y consentimientos.
+    - `expediente-helper.js`: el selector de trabajador.
+    - `asistencias-vacaciones.html`: `selectProxy`/`leerViaFuncion` sin `limit`; vacaciones; tablero anual ordenado por fecha + trabajador.
+    - Lo que no se paginó a propósito son listas que solo muestran lo más reciente (alertas `.limit(10)`, solicitudes `.limit(20)`).
+  - **`mutar-datos-cliente`** select con `limit` desempata por `id` (excepto `checadores`, que no tiene `id`).
+  - **`notificaciones-laborales.js`**: paginado y upsert en lotes de 500.
+  - **Pruebas**:
+    - `node tests/reporte-asistencias.test.js` (`REPORTE_PATH=` corre contra otra versión; la anterior falla) y `node tests/mutar-datos-select.test.js`.
+    - Prueba de navegador con 1,500 trabajadores: la versión anterior se cortaba en 1,000 en las cinco páginas y la nueva lee todo.
 - Las gráficas son SVG propio, sin librería, igual que el resto del repo.
 
 ## GEO / posicionamiento en motores de IA (noviembre 2026)

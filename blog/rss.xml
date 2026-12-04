@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Fri, 04 Dec 2026 17:51:17 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 04 Dec 2026 21:45:20 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Criterio: el correo corporativo enviado desde dispositivo de empresa es propiedad del patrón</title>
+      <link>https://clicklaboral.mx/blog/noticia-criterio-el-correo-corporativo-enviado-desde-dispo-2026-12-04.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-criterio-el-correo-corporativo-enviado-desde-dispo-2026-12-04.html</guid>
+      <pubDate>Fri, 04 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Jurisprudencia</category>
+      <description>Los correos corporativos enviados desde equipos propiedad de la empresa pueden ser revisados por el patrón sin que ello constituya una violación a la privacidad del trabajador, según criterio jurispru…</description>
+    </item>
     <item>
       <title>NOM-035 para empresas con menos de 15 trabajadores: obligaciones mínimas</title>
       <link>https://clicklaboral.mx/blog/nom-035-para-empresas-con-menos-de-15-trabajadores-obligaciones-minimas-2026-12-04.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Mon, 16 Nov 2026 12:00:00 GMT</pubDate>
       <category>Reforma Laboral</category>
       <description>A dos años de que entrara en vigor la reforma al artículo 76 de la Ley Federal del Trabajo, una parte significativa de los patrones de PyMEs todavía liquida las vacaciones con el esquema anterior —sei…</description>
-    </item>
-    <item>
-      <title>Prima de antigüedad: cuándo se paga, cómo se calcula y quiénes tienen derecho</title>
-      <link>https://clicklaboral.mx/blog/prima-de-antiguedad-cuando-se-paga-como-se-calcula-y-quienes-tienen-derecho-2026-11-16.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/prima-de-antiguedad-cuando-se-paga-como-se-calcula-y-quienes-tienen-derecho-2026-11-16.html</guid>
-      <pubDate>Mon, 16 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Prestaciones</category>
-      <description>La prima de antigüedad es una de las prestaciones laborales que más confusiones genera en las empresas mexicanas: algunos patrones creen que solo se paga al jubilarse, otros la omiten completamente en…</description>
     </item>
   </channel>
 </rss>

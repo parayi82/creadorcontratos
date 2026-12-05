@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Fri, 04 Dec 2026 21:45:20 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 05 Dec 2026 21:39:46 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Alerta: las vacaciones no gozadas no prescriben en el año — pueden reclamarse hasta 1 año después</title>
+      <link>https://clicklaboral.mx/blog/noticia-alerta-las-vacaciones-no-gozadas-no-prescriben-en--2026-12-05.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-las-vacaciones-no-gozadas-no-prescriben-en--2026-12-05.html</guid>
+      <pubDate>Sat, 05 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Alerta Legal</category>
+      <description>Las vacaciones no gozadas no desaparecen al cierre del año: el trabajador tiene hasta un año adicional para reclamarlas ante la autoridad laboral, conforme al artículo 516 de la Ley Federal del Trabaj…</description>
+    </item>
     <item>
       <title>Criterio: el correo corporativo enviado desde dispositivo de empresa es propiedad del patrón</title>
       <link>https://clicklaboral.mx/blog/noticia-criterio-el-correo-corporativo-enviado-desde-dispo-2026-12-04.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Tue, 17 Nov 2026 12:00:00 GMT</pubDate>
       <category>Alerta Legal</category>
       <description>Si su empresa presta servicios especializados o ejecuta obras especializadas para terceros, verifique hoy mismo la fecha de vigencia de su registro en el REPSE: el Registro de Prestadoras de Servicios…</description>
-    </item>
-    <item>
-      <title>Reforma de vacaciones 2023: dos años después, lo que aún confunde a los patrones</title>
-      <link>https://clicklaboral.mx/blog/noticia-reforma-de-vacaciones-2023-dos-anos-despues-lo-que-2026-11-16.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-reforma-de-vacaciones-2023-dos-anos-despues-lo-que-2026-11-16.html</guid>
-      <pubDate>Mon, 16 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Reforma Laboral</category>
-      <description>A dos años de que entrara en vigor la reforma al artículo 76 de la Ley Federal del Trabajo, una parte significativa de los patrones de PyMEs todavía liquida las vacaciones con el esquema anterior —sei…</description>
     </item>
   </channel>
 </rss>

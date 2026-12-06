@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Sat, 05 Dec 2026 21:39:46 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 06 Dec 2026 21:34:45 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Criterio: trabajador de confianza degradado a puesto de base puede rescindir sin responsabilidad</title>
+      <link>https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-06.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-06.html</guid>
+      <pubDate>Sun, 06 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Jurisprudencia</category>
+      <description>Un trabajador de confianza que es degradado a un puesto de base puede rescindir su contrato sin responsabilidad y exigir el pago de partes proporcionales e indemnización constitucional, según criterio…</description>
+    </item>
     <item>
       <title>Alerta: las vacaciones no gozadas no prescriben en el año — pueden reclamarse hasta 1 año después</title>
       <link>https://clicklaboral.mx/blog/noticia-alerta-las-vacaciones-no-gozadas-no-prescriben-en--2026-12-05.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Wed, 18 Nov 2026 12:00:00 GMT</pubDate>
       <category>Prestaciones</category>
       <description>En 2025, la licencia de maternidad y paternidad no es una cortesía del patrón: es un derecho laboral con consecuencias legales y económicas concretas si no se cumple. Conocer exactamente cuántos días…</description>
-    </item>
-    <item>
-      <title>Alerta: el REPSE vence cada 3 años — verifique si su empresa necesita renovarlo</title>
-      <link>https://clicklaboral.mx/blog/noticia-alerta-el-repse-vence-cada-3-anos-verifique-si-su--2026-11-17.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-el-repse-vence-cada-3-anos-verifique-si-su--2026-11-17.html</guid>
-      <pubDate>Tue, 17 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Alerta Legal</category>
-      <description>Si su empresa presta servicios especializados o ejecuta obras especializadas para terceros, verifique hoy mismo la fecha de vigencia de su registro en el REPSE: el Registro de Prestadoras de Servicios…</description>
     </item>
   </channel>
 </rss>

@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Tue, 08 Dec 2026 03:16:36 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 09 Dec 2026 00:27:39 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: qué debe decir un acta administrativa para que sea válida ante un juez laboral</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-que-debe-decir-un-acta-administrativa-para-que-2026-12-09.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-que-debe-decir-un-acta-administrativa-para-que-2026-12-09.html</guid>
+      <pubDate>Wed, 09 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Un acta administrativa mal redactada puede costarle el juicio a su empresa: si no contiene los elementos mínimos que exige la práctica laboral y la Ley Federal del Trabajo, el juez la descartará como…</description>
+    </item>
     <item>
       <title>Tip: cómo calcular correctamente la prima vacacional proporcional al momento de una renuncia</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-como-calcular-correctamente-la-prima-vacaciona-2026-12-08.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>
       <category>Prestaciones</category>
       <description>Los vales de despensa son una de las prestaciones más utilizadas en México, pero también una de las más mal aplicadas. Un error en su registro fiscal puede costarle a su empresa miles de pesos en impu…</description>
-    </item>
-    <item>
-      <title>NOM-037 dos años después: qué obligaciones del teletrabajo siguen sin cumplirse en las PyMEs</title>
-      <link>https://clicklaboral.mx/blog/noticia-nom-037-dos-anos-despues-que-obligaciones-del-tele-2026-11-19.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-nom-037-dos-anos-despues-que-obligaciones-del-tele-2026-11-19.html</guid>
-      <pubDate>Thu, 19 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Reforma Laboral</category>
-      <description>Dos años después de su entrada en vigor, la NOM-037-STPS-2023 sobre teletrabajo sigue siendo una de las normas con mayor incumplimiento en las pequeñas y medianas empresas mexicanas: según estimacione…</description>
     </item>
   </channel>
 </rss>

@@ -119,7 +119,7 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
 - **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
 
-## Módulos por cliente (diciembre 2026, migración `20261209000000_cliente_modulos.sql`; confirmar que se aplicó en producción)
+## Módulos por cliente (diciembre 2026, migración `20261209000000_cliente_modulos.sql`, aplicada en producción el 9 dic 2026: verificado `rls = true` y 0 políticas)
 
 El admin enciende o apaga módulos del portal por cliente o por sucursal (cada sucursal es su propia clave `cliente_rfc`).
 
@@ -143,9 +143,11 @@ Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, arc
 - **Errores al navegador: usa `errorInterno(contexto, err, textoPublico?, meta?)` de `_security.js`.** Registra el error completo con `reportError` (que ahora también entiende los objetos `{code, message}` de Supabase) y regresa un texto genérico con una referencia de 8 caracteres para buscar en los logs de Netlify. Nunca regreses `e.message`, `error.message` ni `stack` en el `body`: muestran nombres de tablas y columnas. Si un mensaje es para el usuario (validación, "ya existe"), escríbelo tú.
 - **Límite de peticiones** agregado a `mi-perfil` (120/min), `firmas-creditos` (60/min), `firmas-creditos-compra` (10 cada 10 min), `allsign-download` (30/min) y `allsign-resync` (10/min). Toda función nueva expuesta al navegador lleva `checkRateLimit` antes de verificar la sesión. Los webhooks y los procesos con `CRON_SECRET` no lo necesitan.
 - **WhatsApp**: `whatsapp-bot.js` verifica `X-Hub-Signature-256` con la variable `WHATSAPP_APP_SECRET` (App secret de Meta). Mientras esa variable no exista en Netlify, acepta los mensajes como antes y deja un aviso en los logs.
+- **CORS**: `mi-perfil` respondía `Access-Control-Allow-Origin: *`; ahora usa `corsHeaders` de `_security.js` como las demás. La prueba revisa que ninguna función de `netlify/functions/` vuelva a usar `'*'`.
 - Pruebas: `node tests/seguridad-funciones.test.js`.
 - Ya cumplían, sin cambios: Stripe (`constructEvent`), AllSign (HMAC en tiempo constante), Mifiel (token secreto), buckets privados, RLS en todas las tablas de `supabase/migrations/`. Las tablas creadas con scripts sueltos (`clientes`, `trabajadores`, `asistencias`…) hay que verificarlas en producción con `pg_class.relrowsecurity`.
 
 ## Herramientas de este repo
 
+- **Floorplan** (plugin externo `haydenschmitty/floorplan`, revisado el 9 dic 2026 en la versión 0.11.0, commit 94f81b4): es seguro (sin hooks, MCP ni dependencias; su `elk.bundled.js` es idéntico al de `elkjs@0.9.3` en npm; solo hace una petición externa, la lista de espera, y solo si escribes tu correo). Para este repo aporta poco: no reconoce las Netlify Functions como endpoints ni lee los `<script>` dentro de los HTML, así que no ve ninguna conexión entre páginas y funciones (0 rutas). Su revisión de salud solo encontró el CORS de `mi-perfil` (ya corregido); no encontró llaves en el código ni tablas sin RLS en los `.sql`. No se agregó al repo: si alguien lo instala en su Claude Code, el mapa sale en `floorplan/`, que está en `.gitignore`.
 - `graphify-out/` (si existe) es un artefacto local generado por la herramienta externa `graphify` para explorar el grafo de dependencias del código — está en `.gitignore`, no se commitea.

@@ -3,18 +3,16 @@
 // para que funcione aunque user_metadata.rfc esté vacío.
 
 const { createClient } = require('@supabase/supabase-js');
-const { clientIp } = require('./_security');
+const { clientIp, corsHeaders } = require('./_security');
 const { checkRateLimit } = require('./_rate-limiter');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
 
 exports.handler = async (event) => {
-  const headers = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-    'Content-Type': 'application/json',
-  };
+  // Solo clicklaboral.mx (antes '*'). La única llamada es desde el mismo sitio.
+  const origin = (event.headers || {}).origin || (event.headers || {}).Origin || '';
+  const headers = { ...corsHeaders(origin), 'Content-Type': 'application/json' };
 
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 204, headers, body: '' };

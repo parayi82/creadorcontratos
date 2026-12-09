@@ -119,7 +119,7 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
 - **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
 
-## Módulos por cliente (diciembre 2026, migración `20261209000000_cliente_modulos.sql`; confirmar que se aplicó en producción)
+## Módulos por cliente (diciembre 2026, migración `20261209000000_cliente_modulos.sql`, aplicada en producción el 9 dic 2026: verificado `rls = true` y 0 políticas)
 
 El admin enciende o apaga módulos del portal por cliente o por sucursal (cada sucursal es su propia clave `cliente_rfc`).
 

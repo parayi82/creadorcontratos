@@ -17,7 +17,7 @@
 
 'use strict';
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -97,6 +97,6 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers, body: JSON.stringify({ clientes: Object.values(porCliente) }) };
   } catch (err) {
     console.error('Error en firmas-admin-resumen:', err);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: err.message || 'Error al consultar firmas' }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('firmas-admin-resumen', err, 'Error al consultar firmas.').mensaje }) };
   }
 };

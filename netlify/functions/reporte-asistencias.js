@@ -33,7 +33,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { leerTodo, porLotes } = require('./_paginar');
@@ -109,7 +109,7 @@ exports.handler = async (event) => {
       if (!clienteRFC) return err(401, 'Sin RFC en sesión.');
     }
   } catch (e) {
-    return err(500, `Error verificando acceso: ${e?.message || e}`);
+    return err(500, errorInterno('reporte-asistencias', e, 'Error verificando acceso.').mensaje);
   }
 
   try {
@@ -356,8 +356,7 @@ exports.handler = async (event) => {
       return err(413, 'El periodo tiene demasiados registros para un solo reporte. Reduzca el rango de fechas o genérelo por trabajador.');
     }
     console.error('reporte-asistencias:', e?.message || e);
-    reportError('reporte-asistencias', e).catch(() => {});
-    return err(500, e?.message || 'Error interno.');
+    return err(500, errorInterno('reporte-asistencias', e).mensaje);
   }
 };
 

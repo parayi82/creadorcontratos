@@ -12,7 +12,7 @@
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarSesion, puedeAccederRFC, cabecerasCORS } = require('./_admin-auth');
-const { clientIp } = require('./_security');
+const { clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 
 exports.handler = async (event) => {
@@ -81,6 +81,6 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
   } catch (e) {
     console.error('Error al cancelar suscripción:', e.message || e);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: e.message || 'No se pudo cancelar la suscripción.' }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('cancelar-suscripcion', e, 'No se pudo cancelar la suscripción.').mensaje }) };
   }
 };

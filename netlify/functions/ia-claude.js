@@ -5,10 +5,23 @@
 //
 // Variables de entorno requeridas (Netlify → Site configuration → Environment variables):
 //   ANTHROPIC_API_KEY   — clave de API de Anthropic (empieza con sk-ant-)
-//   SUPABASE_URL, SUPABASE_SERVICE_KEY — opcionales, para rate limiting distribuido
+//   SUPABASE_URL, SUPABASE_SERVICE_KEY — verifican la sesión y el límite de consultas
+//
+// Requiere sesión (Authorization: Bearer <access_token de Supabase>). Sin ella,
+// cualquiera en internet podía gastar los créditos de la API de Anthropic: el
+// único freno era un límite por IP, que se brinca cambiando de IP.
 
-const { handleCors, clientIp, safeJson } = require('./_security');
+const { createClient } = require('@supabase/supabase-js');
+const { handleCors, clientIp, safeJson, logSecurityEvent } = require('./_security');
 const { checkRateLimit } = require('./_rate-limiter');
+const { verificarSesion } = require('./_admin-auth');
+
+// Límites por hora. El de usuario es el que frena el gasto; el de IP queda
+// como segunda barrera (una oficina comparte IP, por eso es más alto).
+const LIMITE_USUARIO_HORA = 20;
+const LIMITE_IP_HORA      = 60;
+// Tamaño máximo del cuerpo: los análisis mandan un resumen, no expedientes.
+const MAX_BODY_BYTES = 32 * 1024;
 
 // Modelo por modo: Sonnet para análisis complejos, Haiku para tareas rápidas
 const MODELOS = {
@@ -183,11 +196,31 @@ exports.handler = async (event) => {
     };
   }
 
-  // Rate limiting: 20 llamadas IA por IP por hora (throttle por costo)
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
+    return { statusCode: 503, headers, body: JSON.stringify({ error: 'Servicio no configurado.' }) };
+  }
+
   const ip = clientIp(event);
-  const rl = await checkRateLimit(ip, 'ia-claude', 20, 3600);
-  if (rl.limited) {
+  const rlIp = await checkRateLimit(ip, 'ia-claude', LIMITE_IP_HORA, 3600);
+  if (rlIp.limited) {
     return { statusCode: 429, headers, body: JSON.stringify({ error: 'Límite de consultas alcanzado. Intente en unos minutos.' }) };
+  }
+
+  // Sesión obligatoria: cliente, despacho o admin
+  const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
+  const user = await verificarSesion(event, sb);
+  if (!user) {
+    logSecurityEvent('ia_sin_sesion', { ip });
+    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Inicie sesión en su portal para usar el análisis con IA.' }) };
+  }
+
+  const rlUser = await checkRateLimit('u:' + user.id, 'ia-claude-usuario', LIMITE_USUARIO_HORA, 3600);
+  if (rlUser.limited) {
+    return { statusCode: 429, headers, body: JSON.stringify({ error: `Alcanzó el límite de ${LIMITE_USUARIO_HORA} consultas de IA por hora. Intente más tarde.` }) };
+  }
+
+  if (Buffer.byteLength(event.body || '', 'utf8') > MAX_BODY_BYTES) {
+    return { statusCode: 413, headers, body: JSON.stringify({ error: 'La consulta es demasiado grande.' }) };
   }
 
   const { data: body, error: parseError } = safeJson(event);

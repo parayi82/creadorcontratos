@@ -8,8 +8,9 @@
 
 'use strict';
 
-const { handleCors } = require('./_security');
+const { handleCors, errorInterno, clientIp } = require('./_security');
 const { createClient } = require('@supabase/supabase-js');
+const { checkRateLimit } = require('./_rate-limiter');
 const { puedeAccederRFC, verificarAdmin } = require('./_admin-auth');
 
 exports.handler = async (event) => {
@@ -20,6 +21,9 @@ exports.handler = async (event) => {
   const token = (event.headers?.authorization || event.headers?.Authorization || '')
     .replace(/^Bearer\s+/i, '').trim();
   if (!token) return { statusCode: 401, headers, body: JSON.stringify({ error: 'Token requerido.' }) };
+
+  const rl = await checkRateLimit(clientIp(event), 'firmas-creditos', 60, 60);
+  if (rl.limited) return { statusCode: 429, headers, body: JSON.stringify({ error: 'Demasiadas solicitudes. Intente en un minuto.' }) };
 
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
   const { data: uData, error: uErr } = await sb.auth.getUser(token);
@@ -70,7 +74,7 @@ exports.handler = async (event) => {
 
     if (rpcErr) {
       console.error('[firmas-creditos] rpc error:', rpcErr.message);
-      return { statusCode: 500, headers, body: JSON.stringify({ error: rpcErr.message }) };
+      return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('firmas-creditos', rpcErr).mensaje }) };
     }
 
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true, saldo: result.saldo }) };

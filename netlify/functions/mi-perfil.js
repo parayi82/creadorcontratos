@@ -3,6 +3,8 @@
 // para que funcione aunque user_metadata.rfc esté vacío.
 
 const { createClient } = require('@supabase/supabase-js');
+const { clientIp } = require('./_security');
+const { checkRateLimit } = require('./_rate-limiter');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -30,6 +32,9 @@ exports.handler = async (event) => {
   }
 
   // Usar service key para evitar restricciones RLS
+  const rl = await checkRateLimit(clientIp(event), 'mi-perfil', 120, 60);
+  if (rl.limited) return { statusCode: 429, headers, body: JSON.stringify({ error: 'Demasiadas solicitudes. Intente en un minuto.' }) };
+
   const sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
   // Verificar el token y obtener el usuario

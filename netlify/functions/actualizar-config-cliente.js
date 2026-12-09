@@ -10,7 +10,7 @@
 // Authorization: Bearer <access_token>
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -61,7 +61,7 @@ exports.handler = async (event) => {
   const { error: updErr } = await sb.auth.admin.updateUserById(uData.user.id, {
     user_metadata: { ...metaActual, ...cambios },
   });
-  if (updErr) return { statusCode: 500, headers, body: JSON.stringify({ error: updErr.message }) };
+  if (updErr) return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('actualizar-config-cliente', updErr).mensaje }) };
 
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true, cambios }) };
 };

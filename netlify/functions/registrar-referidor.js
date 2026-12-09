@@ -8,7 +8,7 @@
 //
 // Variables de entorno requeridas: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -69,8 +69,9 @@ exports.handler = async (event) => {
 
   } catch (err) {
     console.error('Error registrando referidor:', err);
-    let mensaje = err.message || 'Error al crear la cuenta';
-    if (/already.*registered|already exists/i.test(mensaje)) mensaje = 'Ya existe una cuenta con ese correo.';
+    const mensaje = /already.*registered|already exists/i.test(err?.message || '')
+      ? 'Ya existe una cuenta con ese correo.'
+      : errorInterno('registrar-referidor', err, 'Error al crear la cuenta.').mensaje;
     return { statusCode: 500, headers, body: JSON.stringify({ error: mensaje }) };
   }
 };

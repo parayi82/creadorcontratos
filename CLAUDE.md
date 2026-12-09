@@ -119,6 +119,33 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
 - **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
 
+## Módulos por cliente (diciembre 2026, migración `20261209000000_cliente_modulos.sql`; confirmar que se aplicó en producción)
+
+El admin enciende o apaga módulos del portal por cliente o por sucursal (cada sucursal es su propia clave `cliente_rfc`).
+
+- **Catálogo único**: `netlify/functions/_modulos.js` (`MODULOS`: clave, nombre, grupo, `default`). Los módulos de siempre vienen encendidos; **NOM transporte apagado por omisión**, y cualquier módulo nuevo que solo tendrán algunos clientes también debe ir con `default: false`.
+- **Tabla `cliente_modulos`** `(cliente_rfc, modulo, habilitado, actualizado_por, actualizado_en)`: solo guarda los cambios del admin; sin renglón = valor por omisión. RLS activo **sin políticas a propósito**: se lee y escribe solo vía `modulos-cliente.js` con `service_role`.
+- **`modulos-cliente.js`**:
+  - `GET ?rfc=` para cualquier sesión que pueda ver ese RFC (`puedeAccederRFC`). Si la tabla no existe regresa los valores por omisión, para no romper el portal.
+  - `POST {accion:'leer'|'guardar', rfcs, cambios}` solo admin, hasta 200 claves por operación. Con varias claves aplica los mismos cambios a todas; un módulo que no viene en `cambios` no se toca.
+- **Portal**: cada entrada del menú lleva `data-modulo="<clave>"`. Las que vienen apagadas por omisión traen `hidden` en el HTML, así que si la consulta falla el menú queda como siempre. `goPanel` muestra el aviso `panel-modulo-off` si el módulo está apagado. Para agregar un módulo: catálogo + `data-modulo` en el menú. La prueba compara ambos y falla si no coinciden.
+- **Admin** (`dashboard-compliance.html`, botones 🧩):
+  - En la tabla de clientes, en la búsqueda de acceso y en cada sucursal de una matriz o despacho.
+  - "🧩 Módulos (todas)" en la tarjeta de la matriz o despacho: un módulo mixto se ve con la casilla a medias y no se cambia si no se toca.
+- **Limitación**: apagar un módulo lo quita del menú y bloquea su panel dentro del portal. Las herramientas que abren página aparte (checador, expedientes, psicométricas, auditor, simulador, contratos por sector) todavía abren si alguien tiene la URL directa.
+- Pruebas: `node tests/modulos-cliente.test.js`.
+
+## Revisión de seguridad de funciones (diciembre 2026)
+
+Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, archivos, inputs, rutas, pagos, prompt injection, errores, logs). Lo que se corrigió y las reglas que quedan:
+
+- **`ia-claude` exige sesión.** Antes no pedía token: cualquiera podía gastar los créditos de Anthropic, y el único freno era un límite por IP. Ahora usa `verificarSesion`, con 20 consultas/hora por usuario (`u:<id>`), 60/hora por IP y un cuerpo máximo de 32 KB. `portal-cliente.html` manda el token de `sbAuth`. `motor-riesgo-ia.html` y `analisis-jornada-ia.html` no cargan supabase-js: leen la sesión que el portal guarda en `localStorage` (`tokenSesionIA()`), y si no hay sesión piden iniciar sesión en el portal.
+- **Errores al navegador: usa `errorInterno(contexto, err, textoPublico?, meta?)` de `_security.js`.** Registra el error completo con `reportError` (que ahora también entiende los objetos `{code, message}` de Supabase) y regresa un texto genérico con una referencia de 8 caracteres para buscar en los logs de Netlify. Nunca regreses `e.message`, `error.message` ni `stack` en el `body`: muestran nombres de tablas y columnas. Si un mensaje es para el usuario (validación, "ya existe"), escríbelo tú.
+- **Límite de peticiones** agregado a `mi-perfil` (120/min), `firmas-creditos` (60/min), `firmas-creditos-compra` (10 cada 10 min), `allsign-download` (30/min) y `allsign-resync` (10/min). Toda función nueva expuesta al navegador lleva `checkRateLimit` antes de verificar la sesión. Los webhooks y los procesos con `CRON_SECRET` no lo necesitan.
+- **WhatsApp**: `whatsapp-bot.js` verifica `X-Hub-Signature-256` con la variable `WHATSAPP_APP_SECRET` (App secret de Meta). Mientras esa variable no exista en Netlify, acepta los mensajes como antes y deja un aviso en los logs.
+- Pruebas: `node tests/seguridad-funciones.test.js`.
+- Ya cumplían, sin cambios: Stripe (`constructEvent`), AllSign (HMAC en tiempo constante), Mifiel (token secreto), buckets privados, RLS en todas las tablas de `supabase/migrations/`. Las tablas creadas con scripts sueltos (`clientes`, `trabajadores`, `asistencias`…) hay que verificarlas en producción con `pg_class.relrowsecurity`.
+
 ## Herramientas de este repo
 
 - `graphify-out/` (si existe) es un artefacto local generado por la herramienta externa `graphify` para explorar el grafo de dependencias del código — está en `.gitignore`, no se commitea.

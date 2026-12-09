@@ -7,7 +7,10 @@
  *   reportError(ctx, err)    → envía alerta al webhook de monitoreo
  *   safeJson(event)          → parsea body con try/catch
  *   clientIp(event)          → extrae IP real considerando proxies
+ *   errorInterno(ctx, err)   → registra el error y da un mensaje genérico con referencia
  */
+
+const crypto = require('crypto');
 
 const ALLOWED_ORIGINS = new Set([
   'https://clicklaboral.mx',
@@ -81,7 +84,9 @@ function safeJson(event) {
  */
 async function reportError(context, err, meta = {}) {
   const webhookUrl = process.env.MONITORING_WEBHOOK_URL;
-  const errorMsg = err instanceof Error ? err.message : String(err);
+  // Los errores de Supabase son objetos planos {message, code, details}, no Error
+  const errorMsg = err instanceof Error ? err.message
+    : (err && err.message) ? `${err.code ? err.code + ' ' : ''}${err.message}` : String(err);
   const stack = err instanceof Error ? (err.stack || '').slice(0, 500) : '';
 
   // Siempre loguear para los logs de Netlify (visibles en dashboard)
@@ -123,6 +128,20 @@ function logSecurityEvent(type, details) {
   }));
 }
 
+/**
+ * Error interno sin filtrar detalles al navegador. El mensaje de Supabase,
+ * Stripe o del código (nombres de tablas y columnas, stack) se registra
+ * completo con reportError; al cliente solo le llega un texto genérico con
+ * una referencia corta para encontrarlo en los logs de Netlify.
+ *   const { mensaje } = errorInterno('mi-funcion', e);
+ *   return { statusCode: 500, headers, body: JSON.stringify({ error: mensaje }) };
+ */
+function errorInterno(contexto, err, publico = 'Error interno. Intente de nuevo en unos minutos.', meta = {}) {
+  const ref = crypto.randomBytes(4).toString('hex');
+  reportError(contexto, err, { ...meta, ref }).catch(() => {});
+  return { mensaje: `${publico} (ref. ${ref})`, ref };
+}
+
 // Enmascarado para logs (LFPDPPP): deja ver lo suficiente para diagnosticar
 // sin registrar el dato completo.  maskEmail('ana.ruiz@x.mx') → 'an***@x.mx'
 // maskRfc('GNO150301AB1-S02') → 'GNO***AB1-S02'
@@ -138,4 +157,4 @@ function maskRfc(r) {
   return m ? m[1] + '***' + m[2] + (m[3] || '') : (s ? '***' : '');
 }
 
-module.exports = { corsHeaders, handleCors, clientIp, safeJson, reportError, logSecurityEvent, maskEmail, maskRfc };
+module.exports = { corsHeaders, handleCors, clientIp, safeJson, reportError, logSecurityEvent, maskEmail, maskRfc, errorInterno };

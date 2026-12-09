@@ -7,6 +7,7 @@
 // No expone datos sensibles — solo verifica conectividad.
 
 const { createClient } = require('@supabase/supabase-js');
+const { errorInterno } = require('./_security');
 
 exports.handler = async () => {
   const ts = new Date().toISOString();
@@ -27,6 +28,6 @@ exports.handler = async () => {
     if (error) throw error;
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true, supabase: true, ts }) };
   } catch (err) {
-    return { statusCode: 503, headers, body: JSON.stringify({ ok: false, supabase: false, ts, reason: err.message }) };
+    return { statusCode: 503, headers, body: JSON.stringify({ ok: false, supabase: false, ts, reason: errorInterno('health', err, 'sin conexión con la base de datos').mensaje }) };
   }
 };

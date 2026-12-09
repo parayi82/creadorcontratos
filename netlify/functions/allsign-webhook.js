@@ -24,7 +24,7 @@
 
 const crypto = require('crypto');
 const { createClient } = require('@supabase/supabase-js');
-const { clientIp, reportError, logSecurityEvent, maskEmail } = require('./_security');
+const { clientIp, logSecurityEvent, maskEmail, errorInterno } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 
 // AllSign tiene un único endpoint de API independiente del entorno;
@@ -228,7 +228,6 @@ exports.handler = async (event) => {
 
     return { statusCode: 200, body: JSON.stringify({ ok: true }) };
   } catch (err) {
-    reportError('allsign-webhook', err, { eventType, allsign_id: data?.id }).catch(() => {});
-    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+    return { statusCode: 500, body: JSON.stringify({ error: errorInterno('allsign-webhook', err, undefined, { eventType, allsign_id: data?.id }).mensaje }) };
   }
 };

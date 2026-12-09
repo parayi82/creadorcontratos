@@ -27,7 +27,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const R = require('./_resumen-cartera');
@@ -105,7 +105,7 @@ exports.handler = async (event) => {
     const { data: desp, error: dErr } = await sb
       .from('despachos').select('id, nombre, color, tipo')
       .eq('auth_user_id', uData.user.id).eq('activo', true).maybeSingle();
-    if (dErr) return err(500, 'Error al buscar el perfil: ' + dErr.message);
+    if (dErr) return err(500, errorInterno('despacho-resumen', dErr, 'Error al buscar el perfil.').mensaje);
     if (!desp) return err(404, 'No se encontró un perfil activo. Contacte a su asesor.');
 
     const leerCartera = cols => sb.from('despacho_clientes').select(cols)
@@ -155,7 +155,7 @@ exports.handler = async (event) => {
         if (r && r.completo === false) avisos.push([nombre, 'se leyó solo una parte de los registros.'].join(': '));
         return r;
       } catch (e) {
-        avisos.push([nombre, 'no disponible (' + String(e?.message || e) + ').'].join(': '));
+        avisos.push([nombre, 'no disponible (' + errorInterno('despacho-resumen:' + nombre, e, 'error al leer').mensaje + ').'].join(': '));
         return vacio;
       }
     };
@@ -218,7 +218,6 @@ exports.handler = async (event) => {
     return ok({ ...base, fuente: 'js', ...armado, avisos });
   } catch (e) {
     console.error('despacho-resumen:', e?.message || e);
-    reportError('despacho-resumen', e).catch(() => {});
-    return err(500, e?.message || 'Error interno.');
+    return err(500, errorInterno('despacho-resumen', e).mensaje);
   }
 };

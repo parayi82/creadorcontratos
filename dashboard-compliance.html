@@ -1364,6 +1364,24 @@ select.form-input { cursor: pointer; }
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-modulos" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="mmod-titulo">Módulos del portal</div>
+      <button class="modal-close" onclick="cerrarModal('modal-modulos')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="mmod-nota" style="font-size:12px;color:var(--ink3);margin-bottom:12px;line-height:1.5;"></div>
+      <div id="mmod-lista"><div style="text-align:center;color:var(--ink3);font-size:12px;padding:16px 0;">Cargando...</div></div>
+      <div id="mmod-msg" style="font-size:12px;margin-top:10px;"></div>
+    </div>
+    <div class="modal-footer" style="position:sticky;bottom:0;background:var(--white);">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-modulos')">Cerrar</button>
+      <button class="btn btn-primary" id="mmod-guardar" onclick="guardarModulos()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-firmas-detalle" style="display:none;">
   <div class="modal">
     <div class="modal-header">
@@ -1650,11 +1668,13 @@ async function cargarDespachos(){
             <input id="addc-rfc-${d.id}" placeholder="RFC" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:11px;width:130px;text-transform:uppercase;">
             <input id="addc-emp-${d.id}" placeholder="Empresa" style="padding:6px;border:1px solid var(--border);border-radius:6px;font-size:11px;width:150px;">
             <button class="btn btn-outline btn-sm" style="padding:5px 10px;font-size:11px;" onclick="agregarClienteDespacho('${d.id}')">＋ Agregar</button>
+            <button class="btn btn-outline btn-sm" style="padding:5px 10px;font-size:11px;" data-rfcs="${escHtml(JSON.stringify(d.clientes.map(c=>c.rfc)))}" data-titulo="${escHtml(d.nombre)}" onclick="abrirModulosDesde(this)" title="Módulos para todas sus sucursales o clientes"${d.clientes.length?'':' disabled'}>🧩 Módulos (todas)</button>
           </div>
         </div>
         ${d.clientes.length?`<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;">
           ${d.clientes.map(c=>`<span style="font-size:11px;background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:4px 10px;">
             ${escHtml(c.empresa||c.rfc)} <span style="color:var(--ink3);">(${escHtml(c.rfc)})</span>
+            <a href="#" data-rfcs="${escHtml(JSON.stringify([c.rfc]))}" data-titulo="${escHtml(c.empresa||c.rfc)}" onclick="abrirModulosDesde(this);return false;" style="text-decoration:none;margin-left:4px;" title="Módulos de esta sucursal">🧩</a>
             <a href="#" onclick="quitarClienteDespacho('${d.id}','${escHtml(c.rfc)}');return false;" style="color:var(--red,#dc2626);text-decoration:none;margin-left:4px;" title="Quitar de la cartera">✕</a>
           </span>`).join('')}
         </div>`:''}
@@ -1710,6 +1730,85 @@ async function quitarClienteDespacho(id, rfc){
     await apiDespachos({ accion:'quitar_cliente', despacho_id:id, rfc });
     cargarDespachos();
   } catch(e){ alert(e.message); }
+}
+
+// ═══════ MÓDULOS POR CLIENTE / SUCURSAL ═══════
+// Enciende o apaga módulos del portal (netlify/functions/modulos-cliente.js;
+// catálogo en _modulos.js). Con varias claves (todas las sucursales de una
+// matriz) un módulo mixto se muestra indeterminado y no se toca si no se cambia.
+let MODULOS_EDIT = null;   // { rfcs, inicial: { clave: true|false|null } }
+
+function abrirModulosDesde(btn){
+  let rfcs = [];
+  try { rfcs = JSON.parse(btn.dataset.rfcs || '[]'); } catch(_) {}
+  abrirModulos(rfcs, btn.dataset.titulo || '');
+}
+
+async function abrirModulos(rfcs, titulo){
+  rfcs = (rfcs || []).filter(Boolean);
+  if(!rfcs.length){ alert('Esta cuenta aún no tiene sucursales o clientes.'); return; }
+  MODULOS_EDIT = null;
+  document.getElementById('modal-modulos').style.display = 'flex';
+  document.getElementById('mmod-titulo').textContent = 'Módulos — ' + (titulo || rfcs[0]);
+  document.getElementById('mmod-nota').textContent = rfcs.length > 1
+    ? `Los cambios se aplican a las ${rfcs.length} sucursales o clientes de esta cuenta. Los módulos con la casilla a medias están encendidos en unas y apagados en otras: si no los toca, se quedan como están.`
+    : 'Los módulos apagados desaparecen del menú del portal de este cliente.';
+  const lista = document.getElementById('mmod-lista');
+  const msg = document.getElementById('mmod-msg'); msg.textContent = '';
+  lista.innerHTML = '<div style="text-align:center;color:var(--ink3);font-size:12px;padding:16px 0;">Cargando...</div>';
+  try {
+    const r = await fetch('/.netlify/functions/modulos-cliente', {
+      method:'POST', headers: await authHeaders({'Content-Type':'application/json'}),
+      body: JSON.stringify({ accion:'leer', rfcs }),
+    });
+    const data = await r.json();
+    if(!r.ok) throw new Error(data.error || ('Error '+r.status));
+    const inicial = {};
+    for(const m of data.catalogo){
+      const vals = rfcs.map(x => data.porRfc[x][m.clave]);
+      inicial[m.clave] = vals.every(v => v) ? true : vals.every(v => !v) ? false : null;
+    }
+    MODULOS_EDIT = { rfcs, inicial };
+    const grupos = [...new Set(data.catalogo.map(m => m.grupo))];
+    lista.innerHTML = (data.falta_migracion ? '<div style="background:#fef3c7;color:#92400e;padding:10px 12px;border-radius:8px;font-size:12px;margin-bottom:12px;">⚠️ Falta aplicar la migración <code>20261209000000_cliente_modulos.sql</code> en Supabase. Se muestran los valores por omisión y no se podrá guardar.</div>' : '')
+      + grupos.map(g => `
+      <div style="font-size:11px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px;">${escHtml(g)}</div>
+      ${data.catalogo.filter(m => m.grupo === g).map(m => `
+        <label style="display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;">
+          <input type="checkbox" id="mmod-${m.clave}" data-clave="${m.clave}" ${inicial[m.clave] ? 'checked' : ''} style="width:16px;height:16px;">
+          <span style="flex:1;">${escHtml(m.nombre)}</span>
+          <span style="font-size:10px;color:var(--ink3);">por omisión: ${m.default ? 'encendido' : 'apagado'}</span>
+        </label>`).join('')}`).join('');
+    for(const [k, v] of Object.entries(inicial)) if(v === null) document.getElementById('mmod-'+k).indeterminate = true;
+  } catch(e){
+    lista.innerHTML = '<div style="color:var(--red,#dc2626);font-size:12px;">No se pudieron cargar los módulos: '+escHtml(e.message)+'</div>';
+  }
+}
+
+async function guardarModulos(){
+  const msg = document.getElementById('mmod-msg');
+  if(!MODULOS_EDIT){ return; }
+  const cambios = {};
+  document.querySelectorAll('#mmod-lista input[data-clave]').forEach(el => {
+    if(el.indeterminate) return;
+    if(MODULOS_EDIT.inicial[el.dataset.clave] !== el.checked) cambios[el.dataset.clave] = el.checked;
+  });
+  if(!Object.keys(cambios).length){ msg.style.color = 'var(--ink3)'; msg.textContent = 'No hay cambios que guardar.'; return; }
+  const btn = document.getElementById('mmod-guardar');
+  btn.disabled = true; msg.style.color = 'var(--ink3)'; msg.textContent = 'Guardando…';
+  try {
+    const r = await fetch('/.netlify/functions/modulos-cliente', {
+      method:'POST', headers: await authHeaders({'Content-Type':'application/json'}),
+      body: JSON.stringify({ accion:'guardar', rfcs: MODULOS_EDIT.rfcs, cambios }),
+    });
+    const data = await r.json();
+    if(!r.ok) throw new Error(data.error || ('Error '+r.status));
+    for(const [k, v] of Object.entries(cambios)) MODULOS_EDIT.inicial[k] = v;
+    msg.style.color = 'var(--green,#16a34a)';
+    msg.textContent = `✅ Guardado (${Object.keys(cambios).length} módulo(s)${MODULOS_EDIT.rfcs.length > 1 ? ' en ' + MODULOS_EDIT.rfcs.length + ' sucursales' : ''}). El cliente lo verá al recargar su portal.`;
+  } catch(e){
+    msg.style.color = 'var(--red,#dc2626)'; msg.textContent = e.message;
+  } finally { btn.disabled = false; }
 }
 
 function escHtml(s){ return String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
@@ -1829,6 +1928,7 @@ function renderTablaClientes() {
       <td>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${c.rfc}','${c.empresa.replace(/'/g,"\\'")}','${c.plan}')">👁 Portal</button>
+          <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([c.rfc]))}" data-titulo="${escHtml(c.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩 Módulos</button>
           <button class="btn btn-ghost btn-sm" onclick="goPanel('clientes');cambiarTabClientes('pass');document.getElementById('gp-rfc').value='${c.rfc}';buscarClienteAcceso()">🔑 Acceso</button>
           <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${c.id}','${c.empresa.replace(/'/g,"\\'")}')">✕</button>
         </div>
@@ -1906,6 +2006,7 @@ function renderSuscripcion() {
             <td style="padding:10px 6px;text-align:center;">
               <div style="display:flex;gap:4px;justify-content:center;">
                 <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${cl.rfc}','${cl.empresa.replace(/'/g,"\\'")}','${cl.plan}')" title="Ver portal">👁</button>
+                <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([cl.rfc]))}" data-titulo="${escHtml(cl.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩</button>
                 <button class="btn btn-ghost btn-sm" onclick="goPanel('clientes');cambiarTabClientes('pass');document.getElementById('gp-rfc').value='${cl.rfc}';buscarClienteAcceso()" title="Gestionar acceso">🔑</button>
                 <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${cl.id}','${cl.empresa.replace(/'/g,"\\'")}')">\u2715</button>
               </div>
@@ -2227,6 +2328,9 @@ async function buscarClienteAcceso(){
           </button>
           <button class="btn btn-outline btn-sm" onclick="abrirPortal('${rfc}','${meta.empresa||rfc}','${meta.plan||''}')">
             👁 Ver su portal
+          </button>
+          <button class="btn btn-outline btn-sm" data-rfcs="${escHtml(JSON.stringify([rfc]))}" data-titulo="${escHtml(meta.empresa||rfc)}" onclick="abrirModulosDesde(this)">
+            🧩 Módulos
           </button>
         </div>
       </div>`;

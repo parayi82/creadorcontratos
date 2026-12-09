@@ -8,8 +8,9 @@
 
 'use strict';
 
-const { handleCors } = require('./_security');
+const { handleCors, errorInterno, clientIp } = require('./_security');
 const { createClient } = require('@supabase/supabase-js');
+const { checkRateLimit } = require('./_rate-limiter');
 const { puedeAccederRFC } = require('./_admin-auth');
 
 const ALLSIGN_BASE = 'https://api.allsign.io/v2';
@@ -56,6 +57,9 @@ exports.handler = async (event) => {
   const token = (event.headers?.authorization || event.headers?.Authorization || '')
     .replace(/^Bearer\s+/i, '').trim();
   if (!token) return { statusCode: 401, body: JSON.stringify({ error: 'Token requerido.' }) };
+
+  const rl = await checkRateLimit(clientIp(event), 'allsign-download', 30, 60);
+  if (rl.limited) return { statusCode: 429, body: JSON.stringify({ error: 'Demasiadas solicitudes. Intente en un minuto.' }) };
 
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
   const { data: uData, error: uErr } = await sb.auth.getUser(token);
@@ -239,7 +243,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 500,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ error: err.message, stack: err.stack?.slice(0, 500) }),
+      body: JSON.stringify({ error: errorInterno('allsign-download', err).mensaje }),
     };
   }
 };

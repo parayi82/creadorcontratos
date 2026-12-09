@@ -16,7 +16,7 @@
 // Variables de entorno requeridas:
 //   SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -69,6 +69,6 @@ exports.handler = async (event) => {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'Método no permitido' }) };
   } catch (err) {
     console.error('Error en solicitudes-admin:', err);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: err.message || 'Error al consultar solicitudes' }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('solicitudes-admin', err, 'Error al consultar solicitudes.').mensaje }) };
   }
 };

@@ -33,6 +33,11 @@ const REF = process.env.PORTAL_ORIGINAL_REF || '2b5a1a7';
 const ORIGEN = 'http://portal.test';
 const git = (p) => execFileSync('git', ['show', `${REF}:${p}`], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 << 20 });
 
+// Agregados a propósito después de la división: no existen en el original y se
+// excluyen de la comparación (tienen su propia prueba: tests/corporativo-navegador.test.js).
+const NUEVOS_PANELES = ['corporativo'];
+const NUEVOS_MENU = ['Compliance corporativo'];
+
 let fallos = 0, pasaron = 0;
 async function test(nombre, fn) {
   try { await fn(); pasaron++; console.log('  ✓', nombre); }
@@ -183,7 +188,7 @@ async function abrir(navegador, variante, { sinSesion = false } = {}) {
 }
 
 async function fotoPanel(page) {
-  return page.evaluate(() => {
+  const foto = await page.evaluate(() => {
     const app = document.getElementById('portal-app');
     const visible = (el) => el && getComputedStyle(el).display !== 'none';
     const canvases = [...document.querySelectorAll('.panel.active canvas')].map((c) => { try { return c.toDataURL().length + ':' + c.toDataURL().slice(-40); } catch (_) { return 'x'; } });
@@ -194,12 +199,15 @@ async function fotoPanel(page) {
       menu: [...document.querySelectorAll('.nav-item')].map((n) => (n.hidden ? '-' : '+') + n.textContent.trim().replace(/\s+/g, ' ')),
     };
   });
+  foto.menu = foto.menu.filter((m) => !NUEVOS_MENU.some((n) => m.endsWith(n)));
+  return foto;
 }
 
 async function recorrido(navegador, variante, nombresGlobales) {
   const { contexto, page, errores, quieto } = await abrir(navegador, variante);
   const tipos = await page.evaluate((ns) => Object.fromEntries(ns.map((n) => { try { return [n, (0, eval)('typeof ' + n)]; } catch (e) { return [n, 'ERROR ' + e.message]; } })), nombresGlobales);
-  const paneles = await page.evaluate(() => [...document.querySelectorAll('.panel[id^="panel-"]')].map((p) => p.id.slice(6)));
+  const paneles = (await page.evaluate(() => [...document.querySelectorAll('.panel[id^="panel-"]')].map((p) => p.id.slice(6))))
+    .filter((id) => !NUEVOS_PANELES.includes(id));
   const fotos = { _inicio: await fotoPanel(page) };
   for (const id of paneles) {
     await page.evaluate((x) => goPanel(x), id).catch((e) => errores.push(`goPanel('${id}'): ${e.message.split('\n')[0]}`));

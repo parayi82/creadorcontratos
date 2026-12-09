@@ -23,6 +23,7 @@ const MODULOS = [
   { clave: 'comisiones',       nombre: 'Comisiones mixtas',           grupo: 'Mi empresa', default: true },
   { clave: 'nom035',           nombre: 'NOM-035',                     grupo: 'Mi empresa', default: true },
   { clave: 'nomtransporte',    nombre: 'NOM transporte',              grupo: 'Mi empresa', default: false },
+  { clave: 'corporativo',      nombre: 'Compliance corporativo',      grupo: 'Mi empresa', default: false },
   { clave: 'historial',        nombre: 'Historial de plantilla',      grupo: 'Mi empresa', default: true },
   { clave: 'generadores',      nombre: 'Generar documentos',          grupo: 'Documentos', default: true },
   { clave: 'solicitudes',      nombre: 'Solicitar asesoría',          grupo: 'Documentos', default: true },

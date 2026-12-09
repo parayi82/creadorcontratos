@@ -79,6 +79,7 @@ const panelTitles = {
   asistente:'Asistente Legal IA',
   nom035:'NOM-035 — Dashboard de cumplimiento',
   nomtransporte:'NOM — Sector transporte (autotransporte de carga)',
+  corporativo:'Compliance corporativo — sociedad, asambleas y escrituras',
   historial:'Historial de movimientos de plantilla',
   firmas:'Mis firmas electrónicas',
   suscripcion:'Mi suscripción', configuracion:'Configuración'
@@ -108,6 +109,7 @@ function goPanel(id){
   if(id==='asistente' && !window._asistInited) asistInit();
   if(id==='nom035') renderNom035();
   if(id==='nomtransporte') renderNomTransporte();
+  if(id==='corporativo') renderCorporativo();
   if(id==='historial') renderHistorial();
   if(id==='firmas') { cargarMisFirmas(); cargarCreditosFirma(); }
   cerrarSidebarMobile();

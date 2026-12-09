@@ -49,6 +49,21 @@ const MANIFIESTO = [
   [APP, [[50, 301], [1226, 1291], [2789, 2792], [3383, 3414]]],
 ];
 
+// Archivos agregados DESPUÉS de la división (no vienen del original): se cargan
+// antes de portal-app.js, en este orden. Solo se revisan su sintaxis, sus nombres y
+// el orden de carga.
+const NUEVOS = [
+  'assets/js/portal/corporativo-reglas.js',   // módulo Compliance corporativo (dic 2026)
+  'assets/js/portal/corporativo.js',
+];
+// Líneas agregadas a propósito a archivos de la división; se quitan antes de comparar.
+const AGREGADAS = {
+  'assets/js/portal/navegacion.js': [
+    "  corporativo:'Compliance corporativo — sociedad, asambleas y escrituras',",
+    "  if(id==='corporativo') renderCorporativo();",
+  ],
+};
+
 let fallos = 0, pasaron = 0;
 function test(nombre, fn) {
   try { fn(); pasaron++; console.log('  ✓', nombre); }
@@ -107,8 +122,13 @@ function esperado(f, rangos) {
 for (const [f, rangos] of existentes) {
   test(`${f}: mismas líneas que el original (${rangos.map(r => r.join('-')).join(', ')})`, () => {
     const txt = fs.readFileSync(path.join(RAIZ, f), 'utf8');
-    const real = sinEncabezado(txt);
+    let real = sinEncabezado(txt);
     if (real[real.length - 1] === '') real.pop();
+    for (const l of AGREGADAS[f] || []) {
+      const n = real.filter(x => x === l).length;
+      assert.strictEqual(n, 1, `la línea agregada a propósito debe aparecer una vez: ${l}`);
+      real = real.filter(x => x !== l);
+    }
     const esp = esperado(f, rangos);
     const n = Math.max(real.length, esp.length);
     for (let i = 0; i < n; i++) {
@@ -121,7 +141,7 @@ for (const [f, rangos] of existentes) {
 }
 
 // ── Análisis: nombres declarados y lo que corre al cargar ─────────────────────
-const ORDEN = existentes.map(([f]) => f);
+const ORDEN = existentes.map(([f]) => f).filter(f => f !== APP).concat(NUEVOS, [APP]);
 const declarados = new Map(); // nombre → índice del archivo
 const repetidos = [];
 const asts = [];

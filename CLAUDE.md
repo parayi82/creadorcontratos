@@ -82,7 +82,7 @@ Pensado para **una empresa grande con varias sucursales** (p. ej. 17 sucursales 
     - `asistencias-vacaciones.html` (`pedirReporteAsistencias`) pide los reportes grupales en bloques de 200 trabajadores, para no rebasar los ~6 MB de respuesta de Netlify.
   - **Frontend**:
     - `reportes-gerenciales.html` (`_get` con `limit`/`offset`).
-    - `portal-app.js` (`sbTodo`/`restTodo`):
+    - Portal (`sbTodo`/`restTodo` de `assets/js/portal/base.js`; antes todo estaba en `portal-app.js`):
       - Compliance sobre todo el expediente.
       - Reportes con el periodo aplicado antes de leer. «Todo el historial» tiene tope de 120 mil asistencias con aviso.
       - «Mis documentos» pinta 300 pero filtra sobre todos.
@@ -146,6 +146,25 @@ Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, arc
 - **CORS**: `mi-perfil` respondía `Access-Control-Allow-Origin: *`; ahora usa `corsHeaders` de `_security.js` como las demás. La prueba revisa que ninguna función de `netlify/functions/` vuelva a usar `'*'`.
 - Pruebas: `node tests/seguridad-funciones.test.js`.
 - Ya cumplían, sin cambios: Stripe (`constructEvent`), AllSign (HMAC en tiempo constante), Mifiel (token secreto), buckets privados, RLS en todas las tablas de `supabase/migrations/`. Las tablas creadas con scripts sueltos (`clientes`, `trabajadores`, `asistencias`…) hay que verificarlas en producción con `pg_class.relrowsecurity`.
+
+## Portal del cliente: JavaScript por archivos (diciembre 2026)
+
+`assets/js/portal-app.js` tenía 4,194 líneas. Se dividió **sin cambiar ni una línea de código** en 12 archivos de `assets/js/portal/` más `portal-app.js`:
+
+- **Qué hay en cada uno**:
+  - `base.js`: cliente de Supabase, estado compartido, `sbTodo`/`restTodo`/`esc`.
+  - `navegacion.js`: módulos por cliente, `goPanel`, menú móvil.
+  - `inicio-cumplimiento.js`: inicio, compliance, alertas, NOM-035, NOM transporte, comisiones mixtas.
+  - `graficas.js`: gráficas en `<canvas>`.
+  - `reportes.js`: reportes gerenciales, historial, `DOCS_REQUERIDOS`, exportaciones.
+  - `calculadoras.js`, `documentos.js`, `trabajadores.js` (tabla y baja guiada), `asistente.js`, `suscripcion.js`, `solicitudes.js` y `firmas.js`.
+  - `portal-app.js`: sesión (`cargarDatosCliente`, login, `initPortal`, `logout`, `restaurarSesion`).
+- **Son scripts clásicos, no módulos**: todo sigue siendo global, porque los `onclick` del HTML y los demás archivos los llaman por nombre. No uses `import`/`export` ni declares el mismo nombre en dos archivos.
+- **El orden de carga importa**. `portal-cliente.html` los carga en el orden de la lista, y `portal-app.js` **al final**: `restaurarSesion()` corre al cargar y usa funciones de casi todos. Código que corra al cargar (fuera de funciones) solo puede usar nombres de su archivo o de uno anterior.
+- **Todos los `<script>` del portal llevan la misma `?v=`**: si cambias cualquiera, sube la versión en todos.
+- **Pruebas**:
+  - `node tests/portal-split.test.js` revisa que cada archivo tenga exactamente sus líneas del original (`MANIFIESTO`, contra el commit `2b5a1a7`), el orden de carga y el HTML. Para agregar un archivo nuevo, ponlo en el `MANIFIESTO` o la prueba dejará de cuadrar; cuando el código cambie a propósito, esa prueba ya cumplió su función y se puede retirar.
+  - `node tests/portal-navegador.test.js` abre el portal con el original y con lo actual (Supabase simulado) y compara errores, los 178 nombres globales, los manejadores del HTML, los 16 paneles y el login. Necesita Playwright; si el proyecto fija otra versión, usa `/opt/pw-browsers/chromium`.
 
 ## Herramientas de este repo
 

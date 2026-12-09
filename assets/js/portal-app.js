@@ -1,3 +1,8 @@
+//! Portal del cliente · sesión: carga de datos del cliente (cargarDatosCliente), login con
+//! límite de intentos, initPortal, logout y restaurarSesion().
+//! Se carga AL FINAL, después de assets/js/portal/*.js: restaurarSesion() corre al cargar la
+//! página y llama a funciones de casi todos los demás archivos. Si agregas un archivo nuevo,
+//! ponlo en portal-cliente.html antes de este y en el MANIFIESTO de tests/portal-split.test.js.
 async function cargarDatosCliente(rfc){
   // Fuente de verdad: auth.users (user_metadata) + tablas reales de Supabase
   const { data: sessionData } = await sbAuth.auth.getSession();

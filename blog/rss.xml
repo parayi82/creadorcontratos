@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Wed, 09 Dec 2026 00:27:39 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 09 Dec 2026 23:59:20 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Programa anual de capacitación: cómo elaborarlo y registrarlo ante la STPS</title>
+      <link>https://clicklaboral.mx/blog/programa-anual-de-capacitacion-como-elaborarlo-y-registrarlo-ante-la-stps-2026-12-09.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/programa-anual-de-capacitacion-como-elaborarlo-y-registrarlo-ante-la-stps-2026-12-09.html</guid>
+      <pubDate>Wed, 09 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Cumplimiento</category>
+      <description>Tener un programa anual de capacitación no es opcional: es una obligación legal que el patrón debe cumplir cada año ante la Secretaría del Trabajo y Previsión Social (STPS). No contar con él expone a…</description>
+    </item>
     <item>
       <title>Tip: qué debe decir un acta administrativa para que sea válida ante un juez laboral</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-que-debe-decir-un-acta-administrativa-para-que-2026-12-09.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>
       <category>Tip RH</category>
       <description>Documente toda amonestación verbal con una constancia escrita firmada por el trabajador y un testigo el mismo día en que ocurra: sin ese respaldo, la sanción no existe ante una Junta de Conciliación o…</description>
-    </item>
-    <item>
-      <title>Vales de despensa: tratamiento fiscal y laboral para la empresa</title>
-      <link>https://clicklaboral.mx/blog/vales-de-despensa-tratamiento-fiscal-y-laboral-para-la-empresa-2026-11-20.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/vales-de-despensa-tratamiento-fiscal-y-laboral-para-la-empresa-2026-11-20.html</guid>
-      <pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Prestaciones</category>
-      <description>Los vales de despensa son una de las prestaciones más utilizadas en México, pero también una de las más mal aplicadas. Un error en su registro fiscal puede costarle a su empresa miles de pesos en impu…</description>
     </item>
   </channel>
 </rss>

@@ -19,6 +19,8 @@ dist/
 
 # ── Graphify (grafo de conocimiento generado localmente) ───────────
 graphify-out/
+# Mapa local del plugin Floorplan (se genera en tu máquina, no se versiona)
+floorplan/
 
 # ── Backups y dumps de base de datos ─────────────────────────────
 # CRÍTICO: nunca subir backups de Supabase/Postgres — contienen datos reales de clientes

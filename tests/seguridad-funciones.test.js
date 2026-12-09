@@ -160,6 +160,21 @@ const reiniciar = () => { estado.usuario = null; estado.limitar = new Set(); est
     assert.strictEqual(r.statusCode, 200);
   });
 
+  await test('CORS: ninguna función abre Access-Control-Allow-Origin a cualquier origen', async () => {
+    const fs = require('fs'), path = require('path');
+    const dir = path.join(__dirname, '..', 'netlify', 'functions');
+    const abiertas = fs.readdirSync(dir).filter((f) => f.endsWith('.js'))
+      .filter((f) => /['"]Access-Control-Allow-Origin['"]\s*:\s*['"]\*['"]/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
+    assert.deepStrictEqual(abiertas, [], 'usa corsHeaders/handleCors de _security.js');
+  });
+  await test('CORS: mi-perfil responde solo a clicklaboral.mx', async () => {
+    const mp = fn('mi-perfil').handler;
+    const r = await mp({ httpMethod: 'OPTIONS', headers: { origin: 'https://sitio-ajeno.example' } });
+    assert.strictEqual(r.headers['Access-Control-Allow-Origin'], 'https://clicklaboral.mx');
+    const r2 = await mp({ httpMethod: 'OPTIONS', headers: { origin: 'https://www.clicklaboral.mx' } });
+    assert.strictEqual(r2.headers['Access-Control-Allow-Origin'], 'https://www.clicklaboral.mx');
+  });
+
   Module._load = origLoad;
   console.log(`\n${pasaron} pasaron, ${fallos} fallaron`);
   process.exit(fallos ? 1 : 0);

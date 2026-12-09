@@ -3,6 +3,7 @@
 // Cron: https://clicklaboral.mx/api/notificaciones-laborales?secret=EL_VALOR_DE_SU_CRON_SECRET
 
 const { createClient } = require('@supabase/supabase-js');
+const { errorInterno } = require('./_security');
 const { leerTodo } = require('./_paginar');
 
 const headers = { 'Access-Control-Allow-Origin': 'https://clicklaboral.mx', 'Content-Type': 'application/json' };
@@ -48,7 +49,7 @@ exports.handler = async function(event) {
         .not('fecha_ingreso', 'is', null)
         .order('id'), { maxFilas: 500000 });
     } catch (err1) {
-      return { statusCode: 200, headers, body: JSON.stringify({ ok: false, error: err1.message }) };
+      return { statusCode: 200, headers, body: JSON.stringify({ ok: false, error: errorInterno('notificaciones-laborales', err1).mensaje }) };
     }
 
     for (const t of (trabajadores || [])) {
@@ -412,7 +413,7 @@ exports.handler = async function(event) {
 
   } catch(e) {
     console.error('Error:', e.message);
-    return { statusCode: 200, headers, body: JSON.stringify({ ok: false, error: e.message }) };
+    return { statusCode: 200, headers, body: JSON.stringify({ ok: false, error: errorInterno('notificaciones-laborales', e).mensaje }) };
   }
 };
 

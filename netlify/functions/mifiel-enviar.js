@@ -15,7 +15,7 @@
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY,
 //                       MIFIEL_APP_ID, MIFIEL_APP_SECRET, MIFIEL_ENV (sandbox|production)
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, errorInterno, maskRfc } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -161,7 +161,6 @@ exports.handler = async (event) => {
       }),
     };
   } catch (err) {
-    reportError('mifiel-enviar', err, { cliente_rfc, tipo }).catch(() => {});
-    return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('mifiel-enviar', err, undefined, { cliente_rfc: maskRfc(cliente_rfc), tipo }).mensaje }) };
   }
 };

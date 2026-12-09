@@ -28,7 +28,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse }  = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -150,6 +150,6 @@ exports.handler = async (event) => {
 
   } catch (e) {
     console.error('nom151-conservar error:', e.message || e);
-    return responder(500, { error: e.message || 'Error interno.' });
+    return responder(500, { error: errorInterno('nom151-conservar', e).mensaje });
   }
 };

@@ -18,7 +18,7 @@
 //
 // Variables de entorno requeridas: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -222,8 +222,7 @@ exports.handler = async (event) => {
     }
   } catch (e) {
     console.error('gestionar-despachos:', e.message || e);
-    reportError('gestionar-despachos', e).catch(() => {});
-    return err(500, e.message || 'Error interno.');
+    return err(500, errorInterno('gestionar-despachos', e).mensaje);
   }
 };
 

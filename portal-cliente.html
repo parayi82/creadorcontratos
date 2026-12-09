@@ -1314,9 +1314,12 @@ async function cargarRecomendacionesIA(forzar = false) {
   ctx.fecha_hoy = new Date().toISOString().split('T')[0];
 
   try {
+    const { data: _ses } = await sbAuth.auth.getSession();
+    const _tok = _ses?.session?.access_token;
+    if (!_tok) throw new Error('Sesión no válida. Inicie sesión nuevamente.');
     const res = await fetch('/api/ia-claude', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + _tok },
       body: JSON.stringify({ modo: 'proactivo', contexto: ctx }),
     });
     const text = await res.text();

@@ -16,7 +16,7 @@
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarSesion, puedeAccederRFC, cabecerasCORS } = require('./_admin-auth');
-const { clientIp } = require('./_security');
+const { clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 
 exports.handler = async (event) => {
@@ -78,7 +78,7 @@ exports.handler = async (event) => {
     console.error('Error al generar el portal de facturación:', e.message || e);
     const mensaje = e.message && e.message.includes('configuration')
       ? 'El Customer Portal de Stripe no está activado todavía. Actívalo en Stripe Dashboard → Settings → Billing → Customer portal.'
-      : (e.message || 'No se pudo generar el enlace de facturación.');
+      : errorInterno('portal-facturacion', e, 'No se pudo generar el enlace de facturación.').mensaje;
     return { statusCode: 500, headers, body: JSON.stringify({ error: mensaje }) };
   }
 };

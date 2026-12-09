@@ -13,7 +13,7 @@
 const Stripe = require('stripe');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarSesion, puedeAccederRFC, cabecerasCORS } = require('./_admin-auth');
-const { clientIp, maskRfc } = require('./_security');
+const { clientIp, maskRfc, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 
 const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -149,6 +149,6 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers, body: JSON.stringify({ pagos, suscripcion }) };
   } catch (e) {
     console.error('Error consultando historial de pagos:', e.message || e);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: e.message || 'No se pudo consultar el historial de pagos.' }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('historial-pagos', e, 'No se pudo consultar el historial de pagos.').mensaje }) };
   }
 };

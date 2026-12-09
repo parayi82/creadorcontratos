@@ -119,6 +119,17 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
 - **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
 
+## Revisión de seguridad de funciones (diciembre 2026)
+
+Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, archivos, inputs, rutas, pagos, prompt injection, errores, logs). Lo que se corrigió y las reglas que quedan:
+
+- **`ia-claude` exige sesión.** Antes no pedía token: cualquiera podía gastar los créditos de Anthropic, y el único freno era un límite por IP. Ahora usa `verificarSesion`, con 20 consultas/hora por usuario (`u:<id>`), 60/hora por IP y un cuerpo máximo de 32 KB. `portal-cliente.html` manda el token de `sbAuth`. `motor-riesgo-ia.html` y `analisis-jornada-ia.html` no cargan supabase-js: leen la sesión que el portal guarda en `localStorage` (`tokenSesionIA()`), y si no hay sesión piden iniciar sesión en el portal.
+- **Errores al navegador: usa `errorInterno(contexto, err, textoPublico?, meta?)` de `_security.js`.** Registra el error completo con `reportError` (que ahora también entiende los objetos `{code, message}` de Supabase) y regresa un texto genérico con una referencia de 8 caracteres para buscar en los logs de Netlify. Nunca regreses `e.message`, `error.message` ni `stack` en el `body`: muestran nombres de tablas y columnas. Si un mensaje es para el usuario (validación, "ya existe"), escríbelo tú.
+- **Límite de peticiones** agregado a `mi-perfil` (120/min), `firmas-creditos` (60/min), `firmas-creditos-compra` (10 cada 10 min), `allsign-download` (30/min) y `allsign-resync` (10/min). Toda función nueva expuesta al navegador lleva `checkRateLimit` antes de verificar la sesión. Los webhooks y los procesos con `CRON_SECRET` no lo necesitan.
+- **WhatsApp**: `whatsapp-bot.js` verifica `X-Hub-Signature-256` con la variable `WHATSAPP_APP_SECRET` (App secret de Meta). Mientras esa variable no exista en Netlify, acepta los mensajes como antes y deja un aviso en los logs.
+- Pruebas: `node tests/seguridad-funciones.test.js`.
+- Ya cumplían, sin cambios: Stripe (`constructEvent`), AllSign (HMAC en tiempo constante), Mifiel (token secreto), buckets privados, RLS en todas las tablas de `supabase/migrations/`. Las tablas creadas con scripts sueltos (`clientes`, `trabajadores`, `asistencias`…) hay que verificarlas en producción con `pg_class.relrowsecurity`.
+
 ## Herramientas de este repo
 
 - `graphify-out/` (si existe) es un artefacto local generado por la herramienta externa `graphify` para explorar el grafo de dependencias del código — está en `.gitignore`, no se commitea.

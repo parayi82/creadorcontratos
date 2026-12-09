@@ -13,7 +13,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -77,7 +77,7 @@ exports.handler = async (event) => {
         .eq('auth_user_id', user.id)
         .eq('activo', true)
         .maybeSingle();
-      if (despErr) return err(500, `Error al verificar despacho: ${despErr.message}`);
+      if (despErr) return err(500, errorInterno('mis-alertas', despErr, 'Error al verificar el despacho.').mensaje);
       if (!desp) return err(403, 'No se encontró perfil de despacho activo.');
 
       const { count: enCartera } = await sb
@@ -112,7 +112,7 @@ exports.handler = async (event) => {
         if (aErr && /resuelta/i.test(aErr.message || '')) {
           ({ data: alertas, error: aErr } = await base());
         }
-        if (aErr) return err(500, aErr.message);
+        if (aErr) return err(500, errorInterno('mis-alertas', aErr).mensaje);
         return ok({ alertas: alertas || [] });
       }
 
@@ -126,7 +126,7 @@ exports.handler = async (event) => {
         if (cErr && /resuelta/i.test(cErr.message || '')) {
           ({ count, error: cErr } = await base());
         }
-        if (cErr) return err(500, cErr.message);
+        if (cErr) return err(500, errorInterno('mis-alertas', cErr).mensaje);
         return ok({ sin_leer: count || 0 });
       }
 
@@ -137,7 +137,7 @@ exports.handler = async (event) => {
           .update({ leida: true })
           .eq('id', id)
           .eq('cliente_rfc', clienteRFC);
-        if (mErr) return err(500, mErr.message);
+        if (mErr) return err(500, errorInterno('mis-alertas', mErr).mensaje);
         return ok({ ok: true });
       }
 
@@ -147,7 +147,7 @@ exports.handler = async (event) => {
           .update({ leida: true })
           .eq('cliente_rfc', clienteRFC)
           .eq('leida', false);
-        if (mtErr) return err(500, mtErr.message);
+        if (mtErr) return err(500, errorInterno('mis-alertas', mtErr).mensaje);
         return ok({ ok: true });
       }
 
@@ -157,7 +157,6 @@ exports.handler = async (event) => {
 
   } catch (e) {
     console.error('mis-alertas:', e?.message || e);
-    reportError('mis-alertas', e).catch(() => {});
-    return err(500, e?.message || 'Error interno.');
+    return err(500, errorInterno('mis-alertas', e).mensaje);
   }
 };

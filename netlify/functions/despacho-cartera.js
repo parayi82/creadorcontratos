@@ -22,7 +22,7 @@
 //
 // Variables de entorno requeridas: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, reportError } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -108,7 +108,7 @@ exports.handler = async (event) => {
       ({ data: desp, error: despErr } = await sb.from('despachos').select('id, rango, tipo')
         .eq('auth_user_id', user.id).eq('activo', true).maybeSingle());
     }
-    if (despErr) return err(500, `Error al buscar perfil de despacho: ${despErr.message}`);
+    if (despErr) return err(500, errorInterno('despacho-cartera', despErr, 'Error al buscar el perfil de despacho.').mensaje);
     if (!desp) return err(404, 'No se encontró perfil de despacho activo. Contacte a su asesor para verificar su cuenta.');
 
     // ─────────────────────────────────────────────────────────────────
@@ -258,7 +258,6 @@ exports.handler = async (event) => {
   } catch (e) {
     console.error('despacho-cartera:', e?.message || e);
     // Fire-and-forget: no await para no acercarnos al límite de 10 s de Netlify
-    reportError('despacho-cartera', e).catch(() => {});
-    return { statusCode: 500, headers, body: JSON.stringify({ error: e?.message || 'Error interno.' }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('despacho-cartera', e).mensaje }) };
   }
 };

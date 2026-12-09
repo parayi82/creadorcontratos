@@ -12,7 +12,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -82,7 +82,7 @@ exports.handler = async (event) => {
   const { error: insErr } = await sb.from(tabla).insert(registro);
   if (insErr) {
     console.error('guardar-documento-expediente:', insErr.message);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: insErr.message }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('guardar-documento-expediente', insErr, 'No se pudo guardar el documento.').mensaje }) };
   }
 
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };

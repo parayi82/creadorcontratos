@@ -25,7 +25,7 @@
 //   document_deleted — Documento eliminado
 
 const { createClient } = require('@supabase/supabase-js');
-const { clientIp, reportError, logSecurityEvent, maskEmail } = require('./_security');
+const { clientIp, logSecurityEvent, maskEmail, errorInterno } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 
 const MIFIEL_BASE = () =>
@@ -254,7 +254,6 @@ exports.handler = async (event) => {
 
     return { statusCode: 200, body: JSON.stringify({ ok: true }) };
   } catch (err) {
-    reportError('mifiel-webhook', err, { eventType, mifiel_id: data?.id }).catch(() => {});
-    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+    return { statusCode: 500, body: JSON.stringify({ error: errorInterno('mifiel-webhook', err, undefined, { eventType, mifiel_id: data?.id }).mensaje }) };
   }
 };

@@ -26,7 +26,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_KEY, CRON_SECRET
 
-const { reportError } = require('./_security');
+const { reportError, errorInterno } = require('./_security');
 const { createClient } = require('@supabase/supabase-js');
 
 const headers = {
@@ -188,8 +188,7 @@ exports.handler = async (event) => {
 
   } catch (e) {
     console.error('deteccion-faltas:', e?.message || e);
-    reportError('deteccion-faltas', e).catch(() => {});
-    return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: e?.message || 'Error interno', ...resumen }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: errorInterno('deteccion-faltas', e).mensaje, ...resumen }) };
   }
 };
 
@@ -280,7 +279,7 @@ async function runBackfill(sb, hoy, ayer) {
 
   } catch (e) {
     console.error('deteccion-faltas backfill:', e?.message || e);
-    return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: e?.message || 'Error', ...resumen }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ ok: false, error: errorInterno('deteccion-faltas:backfill', e).mensaje, ...resumen }) };
   }
 }
 

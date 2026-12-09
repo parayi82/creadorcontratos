@@ -14,7 +14,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -67,7 +67,7 @@ exports.handler = async (event) => {
 
   if (upErr) {
     console.error('subir-archivo-expediente:', upErr.message);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: upErr.message }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('subir-archivo-expediente', upErr, 'No se pudo subir el archivo.').mensaje }) };
   }
 
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true, path }) };

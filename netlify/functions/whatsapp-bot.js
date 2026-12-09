@@ -6,6 +6,10 @@
 //   WHATSAPP_TOKEN        — Bearer token de la WhatsApp Business API (permanente)
 //   WHATSAPP_PHONE_ID     — ID del número de teléfono de la app de Meta
 //   WHATSAPP_VERIFY_TOKEN — Token aleatorio para verificar el webhook en Meta
+//   WHATSAPP_APP_SECRET   — App secret de la app de Meta (Configuración → Básica).
+//                           Con él se verifica la firma X-Hub-Signature-256 de cada
+//                           mensaje entrante; sin él, cualquiera que conozca la URL
+//                           podría hacer que el bot conteste o avise de leads falsos.
 //   WHATSAPP_ASESOR_TEL   — Número del asesor (ej: 5213339263817) — recibe aviso de leads
 //   SUPABASE_URL          — URL del proyecto Supabase
 //   SUPABASE_SERVICE_KEY  — Clave service_role (nunca exponer al cliente)
@@ -18,6 +22,19 @@
 'use strict';
 
 const https = require('https');
+const crypto = require('crypto');
+const { logSecurityEvent } = require('./_security');
+
+// Firma de Meta: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(app secret, cuerpo crudo)
+function firmaMetaValida(event, secreto) {
+  const h = event.headers || {};
+  const recibida = String(h['x-hub-signature-256'] || h['X-Hub-Signature-256'] || '');
+  if (!recibida.startsWith('sha256=')) return false;
+  const crudo = Buffer.from(event.body || '', event.isBase64Encoded ? 'base64' : 'utf8');
+  const esperada = 'sha256=' + crypto.createHmac('sha256', secreto).update(crudo).digest('hex');
+  return recibida.length === esperada.length &&
+    crypto.timingSafeEqual(Buffer.from(recibida), Buffer.from(esperada));
+}
 
 // ─── Catálogo de planes ──────────────────────────────────────────────────────
 const PLANES = {
@@ -456,9 +473,21 @@ exports.handler = async function (event) {
     return { statusCode: 405, body: 'Method Not Allowed' };
   }
 
+  const secreto = process.env.WHATSAPP_APP_SECRET;
+  if (secreto) {
+    if (!firmaMetaValida(event, secreto)) {
+      logSecurityEvent('whatsapp_firma_invalida', {});
+      return { statusCode: 401, body: 'Firma inválida' };
+    }
+  } else {
+    // Mientras no se configure la variable, se acepta como antes pero queda aviso en logs
+    console.warn('whatsapp-bot: WHATSAPP_APP_SECRET no configurado; no se verifica la firma de Meta.');
+  }
+
   let body;
   try {
-    body = JSON.parse(event.body || '{}');
+    const crudo = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : (event.body || '{}');
+    body = JSON.parse(crudo || '{}');
   } catch {
     return { statusCode: 400, body: 'Bad JSON' };
   }

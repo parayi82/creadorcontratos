@@ -24,7 +24,7 @@
 
 'use strict';
 
-const { handleCors, clientIp, reportError, maskEmail } = require('./_security');
+const { handleCors, clientIp, maskEmail, errorInterno, maskRfc } = require('./_security');
 const { checkRateLimit, rateLimitResponse }  = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -262,7 +262,6 @@ exports.handler = async (event) => {
     };
 
   } catch (err) {
-    reportError('allsign-enviar', err, { cliente_rfc: rfcTarget, tipo }).catch(() => {});
-    return { statusCode: 500, headers, body: JSON.stringify({ error: err.message }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('allsign-enviar', err, undefined, { cliente_rfc: maskRfc(rfcTarget), tipo }).mensaje }) };
   }
 };

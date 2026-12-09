@@ -422,6 +422,17 @@ Semana del 10 al 16 de agosto 2026
 </div>
 
 <script>
+// La IA requiere sesión: se usa la que el portal guarda en este navegador.
+function tokenSesionIA() {
+  try {
+    const s = JSON.parse(localStorage.getItem('sb-hpzgqaplrywwjuvrzhcp-auth-token') || 'null');
+    const tok = s && (s.access_token || (s.currentSession && s.currentSession.access_token));
+    const exp = s && (s.expires_at || (s.currentSession && s.currentSession.expires_at));
+    if (!tok || (exp && exp * 1000 < Date.now())) return null;
+    return tok;
+  } catch (_) { return null; }
+}
+const MSG_SIN_SESION_IA = 'Para usar el análisis con IA, inicie sesión en su portal (clicklaboral.mx/portal-cliente) y vuelva a abrir esta página.';
 let tabActiva = 'rapido';
 let filaCount = 0;
 
@@ -523,9 +534,11 @@ async function analizarJornada() {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
   try {
+    const tokIA = tokenSesionIA();
+    if (!tokIA) throw new Error(MSG_SIN_SESION_IA);
     const res = await fetch('/api/ia-claude', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tokIA },
       body: JSON.stringify({ modo: 'anomalias', datos }),
     });
 

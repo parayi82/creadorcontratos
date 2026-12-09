@@ -12,8 +12,9 @@
 
 'use strict';
 
-const { handleCors } = require('./_security');
+const { handleCors, clientIp } = require('./_security');
 const { createClient } = require('@supabase/supabase-js');
+const { checkRateLimit } = require('./_rate-limiter');
 const { puedeAccederRFC } = require('./_admin-auth');
 
 const PAQUETES = {
@@ -37,6 +38,9 @@ exports.handler = async (event) => {
   const token = (event.headers?.authorization || event.headers?.Authorization || '')
     .replace(/^Bearer\s+/i, '').trim();
   if (!token) return { statusCode: 401, headers, body: JSON.stringify({ error: 'Token requerido.' }) };
+
+  const rl = await checkRateLimit(clientIp(event), 'firmas-creditos-compra', 10, 600);
+  if (rl.limited) return { statusCode: 429, headers, body: JSON.stringify({ error: 'Demasiadas solicitudes. Intente en unos minutos.' }) };
 
   const sb = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
   const { data: uData, error: uErr } = await sb.auth.getUser(token);

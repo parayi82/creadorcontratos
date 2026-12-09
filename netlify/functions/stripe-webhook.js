@@ -1,6 +1,6 @@
 // stripe-webhook.js — Recibe eventos de Stripe y actualiza user_metadata en Supabase Auth
 const { createClient } = require('@supabase/supabase-js');
-const { reportError, maskRfc } = require('./_security');
+const { reportError, maskRfc, errorInterno } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 const { provisionarClientePortal } = require('./_provisionar-cliente');
 
@@ -14,7 +14,7 @@ exports.handler = async (event) => {
     stripeEvent = stripe.webhooks.constructEvent(event.body, sig, secret);
   } catch (err) {
     console.error('Stripe signature error:', err.message);
-    return { statusCode: 400, body: `Webhook Error: ${err.message}` };
+    return { statusCode: 400, body: 'Webhook Error: firma inválida' };
   }
 
   const supabase = createClient(
@@ -196,7 +196,6 @@ exports.handler = async (event) => {
 
     return { statusCode: 200, body: JSON.stringify({ received: true }) };
   } catch (err) {
-    reportError('stripe-webhook', err, { type: stripeEvent?.type }).catch(() => {});
-    return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
+    return { statusCode: 500, body: JSON.stringify({ error: errorInterno('stripe-webhook', err, undefined, { type: stripeEvent?.type }).mensaje }) };
   }
 };

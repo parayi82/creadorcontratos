@@ -11,7 +11,7 @@
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp } = require('./_security');
+const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -108,6 +108,6 @@ exports.handler = async (event) => {
     return responder(200, { ok: true, id: data.user.id, emailEnviado });
   } catch (e) {
     console.error('crear-cliente-admin:', e.message || e);
-    return responder(500, { error: e.message || 'Error interno.' });
+    return responder(500, { error: errorInterno('crear-cliente-admin', e).mensaje });
   }
 };

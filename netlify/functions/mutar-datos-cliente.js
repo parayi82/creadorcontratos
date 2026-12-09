@@ -19,7 +19,7 @@
 // Authorization: Bearer <access_token>
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
-const { handleCors, clientIp, maskRfc } = require('./_security');
+const { handleCors, clientIp, maskRfc, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { puedeAccederRFC } = require('./_admin-auth');
@@ -70,7 +70,7 @@ exports.handler = async (event) => {
       return { statusCode: 403, headers, body: JSON.stringify({ error: 'Paths no pertenecen al cliente.' }) };
     }
     const { error } = await sb.storage.from('expedientes').remove(paths);
-    if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
+    if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('mutar-datos-cliente', error).mensaje }) };
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
   }
 
@@ -108,7 +108,7 @@ exports.handler = async (event) => {
     else if (body.limit)      q = q.limit(body.limit);
     if (body.single) q = q.maybeSingle();
     const { data, error, count } = await q;
-    if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
+    if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('mutar-datos-cliente', error).mensaje }) };
     return { statusCode: 200, headers, body: JSON.stringify(body.count ? { ok: true, data, count } : { ok: true, data }) };
   }
 
@@ -183,7 +183,7 @@ exports.handler = async (event) => {
       ({ error } = await delQ);
     }
 
-    if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
+    if (error) return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('mutar-datos-cliente', error).mensaje }) };
     // El insert devuelve la(s) fila(s) creada(s): gestor-repse las necesita para
     // pintar el registro nuevo sin recargar la página.
     return {
@@ -192,7 +192,7 @@ exports.handler = async (event) => {
     };
   } catch (e) {
     console.error('mutar-datos-cliente:', e.message || e);
-    return { statusCode: 500, headers, body: JSON.stringify({ error: e.message || 'Error interno.' }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('mutar-datos-cliente', e).mensaje }) };
   }
 };
 

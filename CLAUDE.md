@@ -82,7 +82,7 @@ Pensado para **una empresa grande con varias sucursales** (p. ej. 17 sucursales 
     - `asistencias-vacaciones.html` (`pedirReporteAsistencias`) pide los reportes grupales en bloques de 200 trabajadores, para no rebasar los ~6 MB de respuesta de Netlify.
   - **Frontend**:
     - `reportes-gerenciales.html` (`_get` con `limit`/`offset`).
-    - `portal-app.js` (`sbTodo`/`restTodo`):
+    - Portal (`sbTodo`/`restTodo` de `assets/js/portal/base.js`; antes todo estaba en `portal-app.js`):
       - Compliance sobre todo el expediente.
       - Reportes con el periodo aplicado antes de leer. «Todo el historial» tiene tope de 120 mil asistencias con aviso.
       - «Mis documentos» pinta 300 pero filtra sobre todos.
@@ -146,6 +146,56 @@ Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, arc
 - **CORS**: `mi-perfil` respondía `Access-Control-Allow-Origin: *`; ahora usa `corsHeaders` de `_security.js` como las demás. La prueba revisa que ninguna función de `netlify/functions/` vuelva a usar `'*'`.
 - Pruebas: `node tests/seguridad-funciones.test.js`.
 - Ya cumplían, sin cambios: Stripe (`constructEvent`), AllSign (HMAC en tiempo constante), Mifiel (token secreto), buckets privados, RLS en todas las tablas de `supabase/migrations/`. Las tablas creadas con scripts sueltos (`clientes`, `trabajadores`, `asistencias`…) hay que verificarlas en producción con `pg_class.relrowsecurity`.
+
+## Portal del cliente: JavaScript por archivos (diciembre 2026)
+
+`assets/js/portal-app.js` tenía 4,194 líneas. Se dividió **sin cambiar ni una línea de código** en 12 archivos de `assets/js/portal/` más `portal-app.js`:
+
+- **Qué hay en cada uno**:
+  - `base.js`: cliente de Supabase, estado compartido, `sbTodo`/`restTodo`/`esc`.
+  - `navegacion.js`: módulos por cliente, `goPanel`, menú móvil.
+  - `inicio-cumplimiento.js`: inicio, compliance, alertas, NOM-035, NOM transporte, comisiones mixtas.
+  - `graficas.js`: gráficas en `<canvas>`.
+  - `reportes.js`: reportes gerenciales, historial, `DOCS_REQUERIDOS`, exportaciones.
+  - `calculadoras.js`, `documentos.js`, `trabajadores.js` (tabla y baja guiada), `asistente.js`, `suscripcion.js`, `solicitudes.js` y `firmas.js`.
+  - `portal-app.js`: sesión (`cargarDatosCliente`, login, `initPortal`, `logout`, `restaurarSesion`).
+- **Son scripts clásicos, no módulos**: todo sigue siendo global, porque los `onclick` del HTML y los demás archivos los llaman por nombre. No uses `import`/`export` ni declares el mismo nombre en dos archivos.
+- **El orden de carga importa**. `portal-cliente.html` los carga en el orden de la lista, y `portal-app.js` **al final**: `restaurarSesion()` corre al cargar y usa funciones de casi todos. Código que corra al cargar (fuera de funciones) solo puede usar nombres de su archivo o de uno anterior.
+- **Todos los `<script>` del portal llevan la misma `?v=`**: si cambias cualquiera, sube la versión en todos.
+- **Pruebas**:
+  - `node tests/portal-split.test.js` revisa que cada archivo tenga exactamente sus líneas del original (`MANIFIESTO`, contra el commit `2b5a1a7`), el orden de carga y el HTML. Un archivo nuevo (que no viene del original) va en `NUEVOS`, y una línea agregada a propósito a un archivo de la división va en `AGREGADAS`; cuando el código cambie a propósito, esa prueba ya cumplió su función y se puede retirar.
+  - `node tests/portal-navegador.test.js` abre el portal con el original y con lo actual (Supabase simulado) y compara errores, los 178 nombres globales, los manejadores del HTML, los 16 paneles y el login. Necesita Playwright; si el proyecto fija otra versión, usa `/opt/pw-browsers/chromium`.
+
+## Compliance corporativo (diciembre 2026, migración `20261210000000_compliance_corporativo.sql`; confirmar que se aplicó en producción)
+
+Módulo del portal `corporativo` (catálogo `_modulos.js`, **apagado por omisión**: el admin lo enciende por cliente en 🧩 Módulos). Cubre sociedad, socios y beneficiario controlador, órganos y poderes, asambleas (convocatoria, lista de asistencia, acta, resoluciones unánimes), escrituras con archivo, libro de registro de acciones/variaciones de capital y un calendario de obligaciones.
+
+- **Archivos**:
+  - `assets/js/portal/corporativo-reglas.js`: reglas puras y formatos imprimibles.
+  - `assets/js/portal/corporativo.js`: interfaz.
+  - Se cargan antes de `portal-app.js` y están en `NUEVOS` de `tests/portal-split.test.js`. Las dos líneas agregadas a `navegacion.js` están en `AGREGADAS`.
+  - Todo lleva prefijo `corp`/`CORP` para no chocar con otros globales.
+- **Base**:
+  - Tablas `corp_sociedad` (un renglón por clave), `corp_socios`, `corp_cargos`, `corp_poderes`, `corp_asambleas`, `corp_documentos` y `corp_cumplimiento` (obligaciones marcadas a mano). El portal las lee y escribe directo con la sesión.
+  - RLS con `fn_puede_operar_cliente(cliente_rfc)`: el cliente, su despacho/matriz o un admin. Cada UPDATE/DELETE deja la fila anterior en `corp_bitacora` (solo la escribe el trigger) y el trigger impide cambiar `cliente_rfc`.
+  - **`corp_movimientos` es solo-agregar**, igual que `marcaciones`: sin políticas UPDATE/DELETE y con trigger que bloquea incluso al dueño de la base y TRUNCATE. Corregir = renglón `anulacion` con `anula_id` y motivo (≥ 5 caracteres). Un asiento solo se anula una vez y solo dentro de la misma empresa.
+  - Bucket privado `corporativo` (PDF/JPEG/PNG, 20 MB), ruta `<cliente_rfc>/<uuid>-<nombre>`, solo INSERT/SELECT. `corp_documentos.archivo_path` debe empezar con `cliente_rfc || '/'` (CHECK) y guarda el SHA-256.
+  - Probado en PostgreSQL 16 con stubs de `auth`/`storage`: aplica dos veces seguidas, 23 casos de RLS e inmutabilidad (otro cliente, despacho, admin, sin sesión, rutas con prefijo `-S02`).
+- **Reglas legales** (supletorias; los estatutos mandan y el texto lo dice en cada formato):
+  - Quórum S.A.: ordinaria 50% (Art. 189), extraordinaria 75% y mitad del capital (Art. 190), segunda convocatoria (Art. 191), totalitaria (Art. 188), unánime fuera de asamblea (Art. 178).
+  - Quórum de otras figuras: S. de R.L. Arts. 77 y 83, consejo Art. 143. Para SAS y civiles el sistema no decide (`instalada = null`).
+  - Convocatoria: S.A. 15 días (Art. 186). S. de R.L. 8 días y SAS 5 días hábiles son **de referencia** (`certeza: 'referencia'`): no se pudo leer el texto vigente después de la reforma de 2023 porque la red de este entorno bloquea diputados.gob.mx y justia. `corp_sociedad.dias_convocatoria` guarda el plazo de los estatutos y sustituye a la referencia.
+  - Asamblea anual: 4 meses tras el cierre (Arts. 172 y 181). La S. de R.L. al menos una vez al año (Art. 80). Informe anual SAS en marzo (Art. 272 y Reglas SAS).
+  - Actas: libro (Art. 194, CCom 36), protocolización e inscripción. Poderes generales y su revocación al RPC (CCom 21 fr. VII). Escrituras inscribibles (CCom 21). Libros: Arts. 73, 128 y 219. Comisario: Art. 164.
+  - Cada asiento del libro genera el aviso de socios al SAT (CFF 27-B-VI, 30 días contados como naturales porque las fuentes discrepan) y la actualización del beneficiario controlador (CFF 32-B Quinquies, 15 días).
+  - Beneficiario controlador: "posible" con ≥ 15% (`CORP_UMBRAL_BC`, RMF 2.8.1.20; confirmar contra la RMF vigente) o marcado a mano. Una persona moral con ≥ 15% pide revisar la cadena de titularidad.
+  - Si cambia una regla, edítala en `corporativo-reglas.js` y en `tests/corporativo.test.js`.
+- **Sucursales**: los datos van por clave, como todo. Si la clave tiene `-Snn` el panel avisa que los datos corporativos son de la sociedad y no hace falta repetirlos. Lo impreso usa el RFC fiscal.
+- **Limitación**: al apagar el módulo se oculta el menú y se bloquea el panel, pero las tablas siguen accesibles por API para quien tiene acceso al RFC (igual que los demás módulos).
+- **Pruebas**:
+  - `node tests/corporativo.test.js`: reglas, formatos y la migración.
+  - `node tests/corporativo-navegador.test.js`: flujo completo con Supabase simulado en memoria, módulo apagado, sin migración y celular. Con `CORP_CAPTURAS=<carpeta>` guarda capturas.
+  - `tests/portal-navegador.test.js` excluye el panel y el menú nuevos de la comparación contra el original.
 
 ## Herramientas de este repo
 

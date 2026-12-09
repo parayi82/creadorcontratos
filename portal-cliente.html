@@ -524,6 +524,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
       <div class="nav-item" data-modulo="comisiones" onclick="goPanel('comisiones')"><span class="nav-icon">🏛</span> Comisiones mixtas</div>
       <div class="nav-item" data-modulo="nom035" onclick="goPanel('nom035')"><span class="nav-icon">🛡</span> NOM-035</div>
       <div class="nav-item" data-modulo="nomtransporte" hidden onclick="goPanel('nomtransporte')"><span class="nav-icon">🚛</span> NOM transporte</div>
+      <div class="nav-item" data-modulo="corporativo" hidden onclick="goPanel('corporativo')"><span class="nav-icon">🏢</span> Compliance corporativo</div>
       <div class="nav-item" data-modulo="historial" onclick="goPanel('historial')"><span class="nav-icon">📋</span> Historial de plantilla</div>
 
       <div class="sb-sec">Documentos</div>
@@ -1102,6 +1103,11 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
         <div id="nomtransporte-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
       </div>
 
+      <!-- ── COMPLIANCE CORPORATIVO (assets/js/portal/corporativo.js) ── -->
+      <div class="panel" id="panel-corporativo">
+        <div id="corp-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
+      </div>
+
       <!-- ── HISTORIAL DE PLANTILLA ── -->
       <div class="panel" id="panel-historial">
         <div id="hist-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
@@ -1279,7 +1285,21 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal-app.js?v=20261209a"></script>
+<script src="assets/js/portal/base.js?v=20261210b"></script>
+<script src="assets/js/portal/navegacion.js?v=20261210b"></script>
+<script src="assets/js/portal/inicio-cumplimiento.js?v=20261210b"></script>
+<script src="assets/js/portal/graficas.js?v=20261210b"></script>
+<script src="assets/js/portal/reportes.js?v=20261210b"></script>
+<script src="assets/js/portal/calculadoras.js?v=20261210b"></script>
+<script src="assets/js/portal/documentos.js?v=20261210b"></script>
+<script src="assets/js/portal/trabajadores.js?v=20261210b"></script>
+<script src="assets/js/portal/asistente.js?v=20261210b"></script>
+<script src="assets/js/portal/suscripcion.js?v=20261210b"></script>
+<script src="assets/js/portal/solicitudes.js?v=20261210b"></script>
+<script src="assets/js/portal/firmas.js?v=20261210b"></script>
+<script src="assets/js/portal/corporativo-reglas.js?v=20261210b"></script>
+<script src="assets/js/portal/corporativo.js?v=20261210b"></script>
+<script src="assets/js/portal-app.js?v=20261210b"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

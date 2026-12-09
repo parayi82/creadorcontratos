@@ -166,7 +166,7 @@ Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, arc
   - `node tests/portal-split.test.js` revisa que cada archivo tenga exactamente sus líneas del original (`MANIFIESTO`, contra el commit `2b5a1a7`), el orden de carga y el HTML. Un archivo nuevo (que no viene del original) va en `NUEVOS`, y una línea agregada a propósito a un archivo de la división va en `AGREGADAS`; cuando el código cambie a propósito, esa prueba ya cumplió su función y se puede retirar.
   - `node tests/portal-navegador.test.js` abre el portal con el original y con lo actual (Supabase simulado) y compara errores, los 178 nombres globales, los manejadores del HTML, los 16 paneles y el login. Necesita Playwright; si el proyecto fija otra versión, usa `/opt/pw-browsers/chromium`.
 
-## Compliance corporativo (diciembre 2026, migración `20261210000000_compliance_corporativo.sql`; confirmar que se aplicó en producción)
+## Compliance corporativo (diciembre 2026, migración `20261210000000_compliance_corporativo.sql`, aplicada en producción el 9 dic 2026; falta revisar aquí el resultado de la consulta de verificación)
 
 Módulo del portal `corporativo` (catálogo `_modulos.js`, **apagado por omisión**: el admin lo enciende por cliente en 🧩 Módulos). Cubre sociedad, socios y beneficiario controlador, órganos y poderes, asambleas (convocatoria, lista de asistencia, acta, resoluciones unánimes), escrituras con archivo, libro de registro de acciones/variaciones de capital y un calendario de obligaciones.
 

@@ -85,6 +85,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
 }
 .sb-scroll-hint.hidden{opacity:0;}
 .sb-sec{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.25);padding:14px 8px 6px;}
+.nav-item[hidden]{display:none !important;}
 .nav-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:13px;color:rgba(255,255,255,.65);margin-bottom:2px;transition:all .15s;user-select:none;}
 .nav-item:hover{background:rgba(255,255,255,.08);color:#fff;}
 .nav-item.active{background:rgba(255,255,255,.12);color:#fff;font-weight:500;}
@@ -514,31 +515,31 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
     <div class="sb-nav">
       <div class="sb-sec">Mi empresa</div>
       <div class="nav-item active" onclick="goPanel('inicio')"><span class="nav-icon">⊞</span> Inicio</div>
-      <div class="nav-item" onclick="window.open('simulador-riesgo.html')"><span class="nav-icon">⚠️</span> Simulador de riesgo</div>
-      <div class="nav-item" onclick="window.open('contratos-por-sector.html')"><span class="nav-icon">🏭</span> Contratos por sector</div>
-      <div class="nav-item" onclick="goPanel('reportes')"><span class="nav-icon">📊</span> Reportes gerenciales</div>
-      <div class="nav-item" onclick="goPanel('firmas')"><span class="nav-icon">✍️</span> Mis firmas <span class="nav-badge" id="sb-firmas-creditos-badge" style="display:none;background:#6366f1;">0</span></div>
-      <div class="nav-item" onclick="goPanel('compliance')"><span class="nav-icon">📊</span> Mi compliance</div>
-      <div class="nav-item" onclick="goPanel('alertas')"><span class="nav-icon">🔔</span> Alertas <span class="nav-badge" id="sb-alert-badge">0</span></div>
-      <div class="nav-item" onclick="goPanel('comisiones')"><span class="nav-icon">🏛</span> Comisiones mixtas</div>
-      <div class="nav-item" onclick="goPanel('nom035')"><span class="nav-icon">🛡</span> NOM-035</div>
-      <div class="nav-item" onclick="goPanel('nomtransporte')"><span class="nav-icon">🚛</span> NOM transporte</div>
-      <div class="nav-item" onclick="goPanel('historial')"><span class="nav-icon">📋</span> Historial de plantilla</div>
+      <div class="nav-item" data-modulo="simulador" onclick="window.open('simulador-riesgo.html')"><span class="nav-icon">⚠️</span> Simulador de riesgo</div>
+      <div class="nav-item" data-modulo="contratos_sector" onclick="window.open('contratos-por-sector.html')"><span class="nav-icon">🏭</span> Contratos por sector</div>
+      <div class="nav-item" data-modulo="reportes" onclick="goPanel('reportes')"><span class="nav-icon">📊</span> Reportes gerenciales</div>
+      <div class="nav-item" data-modulo="firmas" onclick="goPanel('firmas')"><span class="nav-icon">✍️</span> Mis firmas <span class="nav-badge" id="sb-firmas-creditos-badge" style="display:none;background:#6366f1;">0</span></div>
+      <div class="nav-item" data-modulo="compliance" onclick="goPanel('compliance')"><span class="nav-icon">📊</span> Mi compliance</div>
+      <div class="nav-item" data-modulo="alertas" onclick="goPanel('alertas')"><span class="nav-icon">🔔</span> Alertas <span class="nav-badge" id="sb-alert-badge">0</span></div>
+      <div class="nav-item" data-modulo="comisiones" onclick="goPanel('comisiones')"><span class="nav-icon">🏛</span> Comisiones mixtas</div>
+      <div class="nav-item" data-modulo="nom035" onclick="goPanel('nom035')"><span class="nav-icon">🛡</span> NOM-035</div>
+      <div class="nav-item" data-modulo="nomtransporte" hidden onclick="goPanel('nomtransporte')"><span class="nav-icon">🚛</span> NOM transporte</div>
+      <div class="nav-item" data-modulo="historial" onclick="goPanel('historial')"><span class="nav-icon">📋</span> Historial de plantilla</div>
 
       <div class="sb-sec">Documentos</div>
 
-      <div class="nav-item" onclick="goPanel('generadores')"><span class="nav-icon">✏️</span> Generar nuevo</div>
-      <div class="nav-item" onclick="goPanel('solicitudes')"><span class="nav-icon">📨</span> Solicitar asesoría</div>
+      <div class="nav-item" data-modulo="generadores" onclick="goPanel('generadores')"><span class="nav-icon">✏️</span> Generar nuevo</div>
+      <div class="nav-item" data-modulo="solicitudes" onclick="goPanel('solicitudes')"><span class="nav-icon">📨</span> Solicitar asesoría</div>
 
       <div class="sb-sec">Personal</div>
-      <div class="nav-item" onclick="window.open('asistencias-vacaciones.html');cerrarSidebarMobile()"><span class="nav-icon">🗂</span> Expedientes de trabajadores</div>
-      <div class="nav-item" onclick="window.open('checador.html');cerrarSidebarMobile()"><span class="nav-icon">⏱</span> Checador digital</div>
-      <div class="nav-item" onclick="window.open('pruebas-psicometricas.html');cerrarSidebarMobile()"><span class="nav-icon">🧠</span> Pruebas psicométricas</div>
-      <div class="nav-item" onclick="window.open('auditor-virtual.html?empresa='+encodeURIComponent((clienteActual&&clienteActual.empresa)||'')+'&rfc='+encodeURIComponent((clienteActual&&clienteActual.rfc)||''));cerrarSidebarMobile()"><span class="nav-icon">🛡️</span> Auditor Virtual</div>
+      <div class="nav-item" data-modulo="expedientes" onclick="window.open('asistencias-vacaciones.html');cerrarSidebarMobile()"><span class="nav-icon">🗂</span> Expedientes de trabajadores</div>
+      <div class="nav-item" data-modulo="checador" onclick="window.open('checador.html');cerrarSidebarMobile()"><span class="nav-icon">⏱</span> Checador digital</div>
+      <div class="nav-item" data-modulo="psicometricas" onclick="window.open('pruebas-psicometricas.html');cerrarSidebarMobile()"><span class="nav-icon">🧠</span> Pruebas psicométricas</div>
+      <div class="nav-item" data-modulo="auditor" onclick="window.open('auditor-virtual.html?empresa='+encodeURIComponent((clienteActual&&clienteActual.empresa)||'')+'&rfc='+encodeURIComponent((clienteActual&&clienteActual.rfc)||''));cerrarSidebarMobile()"><span class="nav-icon">🛡️</span> Auditor Virtual</div>
 
       <div class="sb-sec">Asistente IA</div>
-      <div class="nav-item" onclick="goPanel('calculadora')"><span class="nav-icon">🧮</span> Calculadora laboral</div>
-      <div class="nav-item" onclick="goPanel('asistente')"><span class="nav-icon">⚖️</span> Consultas legales</div>
+      <div class="nav-item" data-modulo="calculadora" onclick="goPanel('calculadora')"><span class="nav-icon">🧮</span> Calculadora laboral</div>
+      <div class="nav-item" data-modulo="asistente" onclick="goPanel('asistente')"><span class="nav-icon">⚖️</span> Consultas legales</div>
 
       <div id="sb-mi-cuenta-sec">
         <div class="sb-sec">Mi cuenta</div>
@@ -1087,6 +1088,16 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
       </div>
 
       <!-- ── NOM — SECTOR TRANSPORTE ── -->
+      <!-- Módulo apagado para este cliente (lo decide el admin: modulos-cliente) -->
+      <div class="panel" id="panel-modulo-off">
+        <div style="max-width:520px;margin:48px auto;text-align:center;background:#fff;border:1px solid var(--border,#e5e7eb);border-radius:14px;padding:36px 28px;">
+          <div style="font-size:40px;margin-bottom:10px;">🧩</div>
+          <div style="font-size:18px;font-weight:700;margin-bottom:8px;">Este módulo no está incluido en su cuenta</div>
+          <div style="font-size:13px;color:#666;line-height:1.6;margin-bottom:18px;"><span id="modulo-off-nombre"></span>Si le interesa activarlo, contacte a su asesor de ClickLaboral.</div>
+          <button class="btn btn-primary btn-sm" onclick="goPanel('inicio')">Volver al inicio</button>
+        </div>
+      </div>
+
       <div class="panel" id="panel-nomtransporte">
         <div id="nomtransporte-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
       </div>
@@ -1268,7 +1279,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal-app.js?v=20261203b"></script>
+<script src="assets/js/portal-app.js?v=20261209a"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

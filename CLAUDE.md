@@ -119,6 +119,22 @@ Objetivo: que ChatGPT, Gemini, Claude y Perplexity clasifiquen a ClickLaboral co
 - **Datos personales en logs**: usa `maskEmail`/`maskRfc` de `_security.js`. Nunca registres correos, RFC, teléfonos ni payloads completos de webhooks.
 - **Escaneo de secretos**: busca prefijos de claves (`sk_` live/test de Stripe, de AllSign, Resend) en todo `.js`/`.json`, incluidos los comentarios. Para documentar el formato de una clave, descríbela con palabras y no escribas el prefijo.
 
+## Módulos por cliente (diciembre 2026, migración `20261209000000_cliente_modulos.sql`; confirmar que se aplicó en producción)
+
+El admin enciende o apaga módulos del portal por cliente o por sucursal (cada sucursal es su propia clave `cliente_rfc`).
+
+- **Catálogo único**: `netlify/functions/_modulos.js` (`MODULOS`: clave, nombre, grupo, `default`). Los módulos de siempre vienen encendidos; **NOM transporte apagado por omisión**, y cualquier módulo nuevo que solo tendrán algunos clientes también debe ir con `default: false`.
+- **Tabla `cliente_modulos`** `(cliente_rfc, modulo, habilitado, actualizado_por, actualizado_en)`: solo guarda los cambios del admin; sin renglón = valor por omisión. RLS activo **sin políticas a propósito**: se lee y escribe solo vía `modulos-cliente.js` con `service_role`.
+- **`modulos-cliente.js`**:
+  - `GET ?rfc=` para cualquier sesión que pueda ver ese RFC (`puedeAccederRFC`). Si la tabla no existe regresa los valores por omisión, para no romper el portal.
+  - `POST {accion:'leer'|'guardar', rfcs, cambios}` solo admin, hasta 200 claves por operación. Con varias claves aplica los mismos cambios a todas; un módulo que no viene en `cambios` no se toca.
+- **Portal**: cada entrada del menú lleva `data-modulo="<clave>"`. Las que vienen apagadas por omisión traen `hidden` en el HTML, así que si la consulta falla el menú queda como siempre. `goPanel` muestra el aviso `panel-modulo-off` si el módulo está apagado. Para agregar un módulo: catálogo + `data-modulo` en el menú. La prueba compara ambos y falla si no coinciden.
+- **Admin** (`dashboard-compliance.html`, botones 🧩):
+  - En la tabla de clientes, en la búsqueda de acceso y en cada sucursal de una matriz o despacho.
+  - "🧩 Módulos (todas)" en la tarjeta de la matriz o despacho: un módulo mixto se ve con la casilla a medias y no se cambia si no se toca.
+- **Limitación**: apagar un módulo lo quita del menú y bloquea su panel dentro del portal. Las herramientas que abren página aparte (checador, expedientes, psicométricas, auditor, simulador, contratos por sector) todavía abren si alguien tiene la URL directa.
+- Pruebas: `node tests/modulos-cliente.test.js`.
+
 ## Revisión de seguridad de funciones (diciembre 2026)
 
 Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, archivos, inputs, rutas, pagos, prompt injection, errores, logs). Lo que se corrigió y las reglas que quedan:

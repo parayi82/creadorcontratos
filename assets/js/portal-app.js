@@ -1285,7 +1285,50 @@ function initPortal(){
   renderSuscripcion();
   renderNotifPrefs();
   initScrollHintSidebar();
+  cargarModulos();
   window.dispatchEvent(new Event('portalListo'));
+}
+
+// ════════════════════════════════════════════
+// MÓDULOS POR CLIENTE
+// El admin enciende o apaga módulos por cliente o sucursal
+// (dashboard-compliance → 🧩 Módulos). Cada entrada del menú lleva
+// data-modulo="<clave>"; el HTML trae ya ocultos los que vienen apagados
+// por omisión (NOM transporte), así que si la consulta falla el menú queda
+// como siempre. El catálogo vive en netlify/functions/_modulos.js.
+// ════════════════════════════════════════════
+function navModulo(clave){
+  return document.querySelector('.nav-item[data-modulo="'+clave+'"]');
+}
+function moduloActivo(clave){
+  const el = navModulo(clave);
+  return el ? !el.hidden : true;   // lo que no es un módulo siempre está disponible
+}
+async function cargarModulos(){
+  try {
+    if (!clienteActual?.rfc) return;
+    const { data: _ses } = await sbAuth.auth.getSession();
+    const tok = _ses?.session?.access_token;
+    if (!tok) return;
+    const res = await fetch('/.netlify/functions/modulos-cliente?rfc=' + encodeURIComponent(clienteActual.rfc), {
+      headers: { Authorization: 'Bearer ' + tok },
+    });
+    if (!res.ok) return;
+    const { modulos } = await res.json();
+    if (!modulos) return;
+    document.querySelectorAll('.nav-item[data-modulo]').forEach(el => {
+      const v = modulos[el.dataset.modulo];
+      if (typeof v === 'boolean') el.hidden = !v;
+    });
+    window._modulosCliente = modulos;
+    // Si estaba en un panel que quedó apagado, mostrar el aviso
+    const activo = document.querySelector('.panel.active');
+    const id = activo?.id?.replace(/^panel-/, '');
+    if (id && !moduloActivo(id)) goPanel(id);
+    if (typeof initScrollHintSidebar === 'function') initScrollHintSidebar();
+  } catch (e) {
+    console.warn('No se pudieron cargar los módulos del cliente:', e?.message || e);
+  }
 }
 
 // ════════════════════════════════════════════
@@ -2195,6 +2238,15 @@ const panelTitles = {
 function goPanel(id){
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if (!moduloActivo(id)) {
+    const el = navModulo(id); let nombre = '';
+    if (el) { const c = el.cloneNode(true); c.querySelectorAll('.nav-icon,.nav-badge').forEach(x => x.remove()); nombre = c.textContent.replace(/\s+/g,' ').trim(); }
+    document.getElementById('modulo-off-nombre').textContent = nombre ? '«' + nombre + '» no está activo para esta empresa. ' : '';
+    document.getElementById('panel-modulo-off')?.classList.add('active');
+    document.getElementById('topbar-title').textContent = 'Módulo no incluido';
+    cerrarSidebarMobile();
+    return;
+  }
   const el = document.getElementById('panel-'+id);
   if(el) el.classList.add('active');
   const nav = document.querySelector(`.nav-item[onclick="goPanel('${id}')"]`);

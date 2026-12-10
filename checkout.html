@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>ClickLaboral · Contratar plan — Abogado laboral por suscripción</title>
 <script src="https://js.stripe.com/v3/"></script>
 <style>
@@ -106,6 +109,9 @@ nav{background:var(--navy);padding:0 32px;height:56px;display:flex;align-items:c
 .sim-notice{background:#fef3c7;border:1px solid rgba(217,119,6,.3);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;color:#92400e;margin-bottom:16px;line-height:1.5;}
 
 ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+/* Celular: el resumen del pedido baja debajo del formulario (antes se salía de la pantalla). */
+@media (max-width:860px){.checkout-shell{grid-template-columns:1fr;margin:20px auto;padding:0 16px 40px;}.order-summary{position:static;}nav{padding:0 16px;}}
+@media (max-width:480px){.field-row{grid-template-columns:1fr;}}
 </style>
 
 <!-- Meta Pixel Code -->
@@ -135,6 +141,11 @@ src="https://www.facebook.com/tr?id=772478098942349&ev=PageView&noscript=1"
 <meta property="og:description" content="Contrate su plan de cumplimiento laboral desde $899/mes. Contratos, actas, reglamento interior y NOM-035 para su empresa en México.">
 <meta property="og:site_name" content="ClickLaboral.mx">
 <meta property="og:locale" content="es_MX">
+<meta property="og:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClickLaboral · Software de Recursos Humanos en México">
+<meta name="twitter:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
 </head>
 <body>
 

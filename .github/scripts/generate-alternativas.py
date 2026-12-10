@@ -121,6 +121,9 @@ def head(titulo, descripcion, ruta, jsonld):
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>{e(titulo)}</title>
 <meta name="description" content="{e(descripcion)}">
 <link rel="canonical" href="{url}">
@@ -132,6 +135,11 @@ def head(titulo, descripcion, ruta, jsonld):
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="article">
 <meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClickLaboral · Software de Recursos Humanos en México">
+<meta name="twitter:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
 <style>
 .alt-tabla{{overflow-x:auto;margin:24px 0;}}
 .alt-tabla table{{display:table;min-width:640px;margin:0;}}

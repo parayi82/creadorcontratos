@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Wed, 09 Dec 2026 23:59:20 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 10 Dec 2026 04:49:34 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tesis: las cámaras de seguridad en el trabajo son prueba válida solo si el trabajador fue notificado</title>
+      <link>https://clicklaboral.mx/blog/noticia-tesis-las-camaras-de-seguridad-en-el-trabajo-son-p-2026-12-10.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tesis-las-camaras-de-seguridad-en-el-trabajo-son-p-2026-12-10.html</guid>
+      <pubDate>Thu, 10 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Jurisprudencia</category>
+      <description>Las cámaras de seguridad instaladas en el centro de trabajo solo son válidas como prueba en juicio laboral si el trabajador fue notificado previamente de su existencia, según criterio reciente de los…</description>
+    </item>
     <item>
       <title>Programa anual de capacitación: cómo elaborarlo y registrarlo ante la STPS</title>
       <link>https://clicklaboral.mx/blog/programa-anual-de-capacitacion-como-elaborarlo-y-registrarlo-ante-la-stps-2026-12-09.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Sat, 21 Nov 2026 12:00:00 GMT</pubDate>
       <category>Jurisprudencia</category>
       <description>Las cámaras de seguridad instaladas en el centro de trabajo solo son admisibles como prueba en un juicio laboral si el trabajador fue notificado previamente de su existencia y finalidad, según el crit…</description>
-    </item>
-    <item>
-      <title>Tip: cómo registrar correctamente una amonestación verbal sin que se vuelva contra usted</title>
-      <link>https://clicklaboral.mx/blog/noticia-tip-como-registrar-correctamente-una-amonestacion--2026-11-20.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-como-registrar-correctamente-una-amonestacion--2026-11-20.html</guid>
-      <pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Tip RH</category>
-      <description>Documente toda amonestación verbal con una constancia escrita firmada por el trabajador y un testigo el mismo día en que ocurra: sin ese respaldo, la sanción no existe ante una Junta de Conciliación o…</description>
     </item>
   </channel>
 </rss>

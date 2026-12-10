@@ -349,6 +349,9 @@ function buildArticleHtml({ slug, title, categoria, fecha, minLectura, contentHt
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>${title} | ClickLaboral.mx</title>
 <meta name="description" content="${exc}">
 <link rel="canonical" href="https://clicklaboral.mx/blog/${slug}.html">
@@ -361,6 +364,11 @@ function buildArticleHtml({ slug, title, categoria, fecha, minLectura, contentHt
 <meta property="og:url" content="https://clicklaboral.mx/blog/${slug}.html">
 <meta property="og:type" content="article">
 <meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClickLaboral · Software de Recursos Humanos en México">
+<meta name="twitter:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -491,6 +499,9 @@ function buildNewsHtml({ slug, title, categoria, fecha, contentHtml, relatedPost
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>${title} | ClickLaboral.mx</title>
 <meta name="description" content="${exc}">
 <link rel="canonical" href="https://clicklaboral.mx/blog/${slug}.html">
@@ -503,6 +514,11 @@ function buildNewsHtml({ slug, title, categoria, fecha, contentHtml, relatedPost
 <meta property="og:url" content="https://clicklaboral.mx/blog/${slug}.html">
 <meta property="og:type" content="article">
 <meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClickLaboral · Software de Recursos Humanos en México">
+<meta name="twitter:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",

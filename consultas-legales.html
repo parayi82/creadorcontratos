@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Consultas Legales Laborales · ClickLaboral.mx</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -122,6 +125,8 @@ header { background:var(--navy); color:#fff; padding:0 28px; height:56px; displa
 .upgrade-close { display:block; text-align:center; font-size:12px; color:var(--ink3); margin-top:12px; cursor:pointer; }
 
 ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+/* Celular: los botones del encabezado no caben en una línea. */
+@media (max-width:560px){header{padding:0 16px;gap:8px;}.header-nav{flex-wrap:wrap;justify-content:flex-end;gap:6px;}.header-nav .btn{padding:6px 10px;}}
 </style>
 <meta name="description" content="Respuestas a las preguntas más frecuentes sobre derecho laboral en México: contratos, liquidaciones, IMSS, jornada, vacaciones y más.">
 <meta name="robots" content="index, follow">
@@ -132,6 +137,11 @@ header { background:var(--navy); color:#fff; padding:0 28px; height:56px; displa
 <meta property="og:description" content="Respuestas a las preguntas más frecuentes sobre derecho laboral en México: contratos, liquidaciones, IMSS, jornada, vacaciones y más.">
 <meta property="og:site_name" content="ClickLaboral.mx">
 <meta property="og:locale" content="es_MX">
+<meta property="og:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ClickLaboral · Software de Recursos Humanos en México">
+<meta name="twitter:image" content="https://clicklaboral.mx/og-clicklaboral.jpg">
 </head>
 <body>
 

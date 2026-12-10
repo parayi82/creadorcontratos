@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Página no encontrada | ClickLaboral.mx</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<!-- Netlify sirve esta página en cualquier ruta que no exista (status 404).
+     Por eso todas las rutas son absolutas y no carga scripts. -->
+<style>
+:root{--navy:#0b1220;--teal:#0d9488;--teal2:#2dd4bf;--ink:#1d1d1f;--ink3:#5b6472;--line:#e5e7eb;--bg:#f7f9fb;}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column}
+header{background:var(--navy);padding:16px 20px}
+header a{display:inline-flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:20px}
+header img{width:34px;height:34px;background:#fff;border-radius:9px;padding:3px}
+header span{color:var(--teal2)}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:48px 16px}
+.caja{max-width:620px;width:100%;text-align:center}
+.codigo{font-size:15px;font-weight:700;letter-spacing:.14em;color:var(--teal);text-transform:uppercase}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.15;margin:12px 0 14px;color:var(--navy)}
+p{color:var(--ink3);font-size:16px;line-height:1.6}
+.acciones{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:28px 0 36px}
+.btn{display:inline-block;padding:12px 20px;border-radius:10px;font-weight:700;text-decoration:none;font-size:15px}
+.btn-1{background:var(--teal);color:#fff}
+.btn-2{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.enlaces{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;text-align:left}
+.enlaces a{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--navy);text-decoration:none;font-weight:600;font-size:14px}
+.enlaces a small{display:block;color:var(--ink3);font-weight:500;font-size:12.5px;margin-top:2px}
+.enlaces a:hover,.btn-2:hover{border-color:var(--teal)}
+footer{text-align:center;padding:20px 16px;color:var(--ink3);font-size:13px}
+footer a{color:var(--ink3)}
+</style>
+</head>
+<body>
+<header><a href="/"><img src="/favicon.svg" alt="" width="34" height="34"><b>Click<span>Laboral</span></b></a></header>
+<main>
+  <div class="caja">
+    <div class="codigo">Error 404</div>
+    <h1>No encontramos esta página</h1>
+    <p>Puede que la dirección esté mal escrita o que la página se haya movido. Estos enlaces le pueden servir:</p>
+    <div class="acciones">
+      <a class="btn btn-1" href="/">Ir al inicio</a>
+      <a class="btn btn-2" href="/portal-cliente.html">Entrar a mi cuenta</a>
+    </div>
+    <nav class="enlaces" aria-label="Páginas principales">
+      <a href="/diagnostico-cumplimiento.html">Diagnóstico gratuito<small>¿Su empresa cumple con la LFT?</small></a>
+      <a href="/blog/">Blog laboral<small>Guías prácticas para patrones</small></a>
+      <a href="/consultas-legales.html">Consultas legales<small>Hable con un abogado laboral</small></a>
+      <a href="/#precios">Planes y precios<small>Desde $899 al mes</small></a>
+    </nav>
+  </div>
+</main>
+<footer>ClickLaboral.mx · <a href="/aviso-de-privacidad.html">Aviso de privacidad</a> · <a href="/terminos-de-servicio.html">Términos</a></footer>
+</body>
+</html>

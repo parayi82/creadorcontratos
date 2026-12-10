@@ -41,6 +41,8 @@
   .desglose-box{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:6px 0;font-size:11.5px;color:var(--ink2);display:none;}
   .desglose-box div{display:flex;justify-content:space-between;padding:2px 0;}
   @media(max-width:760px){.totales{grid-template-columns:1fr;}table.t{font-size:11px;}}
+  /* Celular: la tabla se desplaza dentro de su caja en vez de ensanchar la página. */
+  @media(max-width:760px){table.t{display:block;overflow-x:auto;}}
 </style>
 </head>
 <body>

@@ -59,6 +59,11 @@ Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Ante
 - El panel de administración ("Firmas electrónicas", sidebar → Operación de `dashboard-compliance.html`) se agregó en el PR #114: totales agregados, tabla por cliente con saldo/conteo de firmas por estado, y modal de detalle + ajuste de créditos por cliente. Se alimenta de `netlify/functions/firmas-admin-resumen.js` (solo lectura, admin-only, agrega `firmas_creditos` + `firmas_electronicas` por RFC).
 - **Pendiente, no bloqueante**: `firmas_creditos`/`firmas_creditos_log` siguen sin tener su `CREATE TABLE` en `supabase/migrations/` — solo su fix de RLS. Si se vuelve a tocar el esquema de estas tablas, considera traer también la definición base a una migración versionada, para dejar de depender de `EJECUTAR-CREDITOS-FIRMAS.sql` como fuente de verdad.
 
+## Planes vigentes (diciembre 2026)
+
+- La fuente de verdad es `netlify/functions/_planes.js`: `micro` ($899, 1-15 trabajadores), `pyme` ($1,999, 16-50), `mediana` ($4,499, 51-150) y `empresa` ($9,999, 151-500), todos mensuales. `basico`, `estandar` y `pro` son planes anteriores que solo conservan clientes existentes.
+- El alta manual de clientes en `dashboard-compliance.html` (`nc-plan` y `mc-plan`) usa esas mismas claves como `value`. Hasta el 15 dic 2026 seguía ofreciendo los planes viejos (Estándar/Pro, mensual y anual), y como `crear-cliente-admin` guarda el plan en minúsculas, la cuota de esos clientes caía en el valor por omisión ($1,999) del MRR. Los planes viejos siguen al final de la lista, marcados «ya no se vende», para poder editar a quien los tiene. Si cambian los planes, actualiza `_planes.js`, esas dos listas y los mapas `CUOTAS`/`PLANES_DEF` del dashboard.
+
 ## Panel de matriz y sucursales (`panel-despacho.html`, noviembre 2026)
 
 Pensado para **una empresa grande con varias sucursales** (p. ej. 17 sucursales × 1,000 trabajadores); también lo usan despachos con cartera. Lo decide `despachos.tipo`: `contador`/`abogado`/`rrhh` → vocabulario de despacho ("clientes"); cualquier otro (`empresa`, `otro`) → "Matriz y sucursales". El admin lo elige al crear la cuenta (default: matriz) o lo cambia en dashboard-compliance → Despachos (`gestionar-despachos` acción `actualizar_tipo`).

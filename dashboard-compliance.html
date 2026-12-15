@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ClickLaboral.mx · Dashboard</title>
+<title>Panel de administración · ClickLaboral.mx</title>
+<meta name="description" content="Panel interno de ClickLaboral para gestionar clientes, suscripciones, semáforo de cumplimiento y vencimientos. Acceso restringido al equipo administrador.">
+<meta name="robots" content="noindex, nofollow">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -803,20 +805,24 @@ select.form-input { cursor: pointer; }
             <div class="form-field">
               <label class="form-label">Plan *</label>
               <select class="form-input" id="nc-plan" onchange="togglePlanLibreNC()">
-                <optgroup label="── Planes mensuales ──────────">
-                  <option value="Estándar Mensual" selected>Estándar Mensual — 1 a 50 trabajadores ($799/mes)</option>
-                  <option value="Pro Mensual">Pro Mensual — 51 a 500 trabajadores ($2,399/mes)</option>
-                </optgroup>
-                <optgroup label="── Planes anuales ────────────">
-                  <option value="Estándar Anual">Estándar Anual — 1 a 50 trabajadores ($7,990/año)</option>
-                  <option value="Pro Anual">Pro Anual — 51 a 500 trabajadores ($23,990/año)</option>
+                <optgroup label="── Planes vigentes (mensuales) ──">
+                  <option value="micro">Micro — 1 a 15 trabajadores ($899/mes)</option>
+                  <option value="pyme" selected>PyME — 16 a 50 trabajadores ($1,999/mes)</option>
+                  <option value="mediana">Mediana — 51 a 150 trabajadores ($4,499/mes)</option>
+                  <option value="empresa">Empresa — 151 a 500 trabajadores ($9,999/mes)</option>
                 </optgroup>
                 <optgroup label="── Otros ─────────────────────">
-                  <option value="Básico (legacy)">Básico (legacy) — $499/mes (plan anterior)</option>
-                  <option value="Corporativo">Corporativo — 500+ trabajadores (precio especial)</option>
+                  <option value="Corporativo">Corporativo — más de 500 trabajadores (precio especial)</option>
                   <option value="REPSE / Especializado">REPSE / Especializado (precio negociado)</option>
                   <option value="Trial">Trial / Periodo de prueba</option>
                   <option value="_libre">✏️ Personalizado (especificar)…</option>
+                </optgroup>
+                <optgroup label="── Planes anteriores (solo clientes existentes) ──">
+                  <option value="Estándar Mensual">Estándar Mensual — $799/mes (ya no se vende)</option>
+                  <option value="Pro Mensual">Pro Mensual — $2,399/mes (ya no se vende)</option>
+                  <option value="Estándar Anual">Estándar Anual — $7,990/año (ya no se vende)</option>
+                  <option value="Pro Anual">Pro Anual — $23,990/año (ya no se vende)</option>
+                  <option value="Básico (legacy)">Básico — $499/mes (ya no se vende)</option>
                 </optgroup>
               </select>
               <input class="form-input" id="nc-plan-libre" placeholder="Escribe el plan o condición pactada…" style="margin-top:6px;display:none;">
@@ -1335,20 +1341,24 @@ select.form-input { cursor: pointer; }
         <div class="form-field"><label class="form-label">Teléfono</label><input class="form-input" id="mc-tel" placeholder="+52 33 1234 5678"></div>
         <div class="form-field"><label class="form-label">Plan contratado</label>
           <select class="form-input" id="mc-plan" onchange="togglePlanLibreMC()">
-            <optgroup label="── Planes mensuales ──────────">
-              <option value="Estándar Mensual">Estándar Mensual — 1 a 50 trabajadores ($799/mes)</option>
-              <option value="Pro Mensual">Pro Mensual — 51 a 500 trabajadores ($2,399/mes)</option>
-            </optgroup>
-            <optgroup label="── Planes anuales ────────────">
-              <option value="Estándar Anual">Estándar Anual — 1 a 50 trabajadores ($7,990/año)</option>
-              <option value="Pro Anual">Pro Anual — 51 a 500 trabajadores ($23,990/año)</option>
+            <optgroup label="── Planes vigentes (mensuales) ──">
+              <option value="micro">Micro — 1 a 15 trabajadores ($899/mes)</option>
+              <option value="pyme">PyME — 16 a 50 trabajadores ($1,999/mes)</option>
+              <option value="mediana">Mediana — 51 a 150 trabajadores ($4,499/mes)</option>
+              <option value="empresa">Empresa — 151 a 500 trabajadores ($9,999/mes)</option>
             </optgroup>
             <optgroup label="── Otros ─────────────────────">
-              <option value="Básico (legacy)">Básico (legacy) — $499/mes (plan anterior)</option>
-              <option value="Corporativo">Corporativo — 500+ trabajadores (precio especial)</option>
+              <option value="Corporativo">Corporativo — más de 500 trabajadores (precio especial)</option>
               <option value="REPSE / Especializado">REPSE / Especializado (precio negociado)</option>
               <option value="Trial">Trial / Periodo de prueba</option>
               <option value="_libre">✏️ Personalizado (especificar)…</option>
+            </optgroup>
+            <optgroup label="── Planes anteriores (solo clientes existentes) ──">
+              <option value="Estándar Mensual">Estándar Mensual — $799/mes (ya no se vende)</option>
+              <option value="Pro Mensual">Pro Mensual — $2,399/mes (ya no se vende)</option>
+              <option value="Estándar Anual">Estándar Anual — $7,990/año (ya no se vende)</option>
+              <option value="Pro Anual">Pro Anual — $23,990/año (ya no se vende)</option>
+              <option value="Básico (legacy)">Básico — $499/mes (ya no se vende)</option>
             </optgroup>
           </select>
           <input class="form-input" id="mc-plan-libre" placeholder="Escribe el plan o condición pactada…" style="margin-top:6px;display:none;">
@@ -1903,7 +1913,7 @@ function renderTablaClientes() {
     return matchSearch && matchFiltro;
   });
 
-  const PLAN_BADGE = { basico:'badge-gray', estandar:'badge-blue', pro:'badge-green' };
+  const PLAN_BADGE = { basico:'badge-gray', estandar:'badge-blue', pro:'badge-green', micro:'badge-gray', pyme:'badge-blue', mediana:'badge-green', empresa:'badge-amber' };
   const planKey = p => (p||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 
   document.getElementById('tabla-clientes').innerHTML = rows.map(c => {
@@ -2074,7 +2084,7 @@ async function abrirPortal(rfc, empresa, plan) {
     const faltas  = asistencias.filter(a => a.status==='falta_injustificada').length;
     const vac     = asistencias.filter(a => a.status==='vacaciones').length;
 
-    const PLAN_BADGE = {basico:'badge-gray',estandar:'badge-blue',pro:'badge-green'};
+    const PLAN_BADGE = {basico:'badge-gray',estandar:'badge-blue',pro:'badge-green',micro:'badge-gray',pyme:'badge-blue',mediana:'badge-green',empresa:'badge-amber'};
     const planKey = (plan||'').toLowerCase().replace('á','a').replace('é','e');
 
     content.innerHTML = `
@@ -2265,7 +2275,7 @@ async function crearClienteManual(){
     ['nc-rfc','nc-empresa','nc-email','nc-tel','nc-pass'].forEach(id=>{
       const el=document.getElementById(id); if(el) el.value='';
     });
-    document.getElementById('nc-plan').value='Estándar Mensual';
+    document.getElementById('nc-plan').value='pyme';
     document.getElementById('nc-plan-libre').style.display='none';
     document.getElementById('nc-enviar-email').checked=true;
     btn.textContent='✅ Crear cliente y enviar bienvenida'; btn.disabled=false;
@@ -2306,7 +2316,7 @@ async function buscarClienteAcceso(){
 
     clienteEnGestion = data.user;
     const meta = data.user.user_metadata || {};
-    const planes = {basico:'Básico',estandar:'Estándar',pro:'Pro'};
+    const planes = {micro:'Micro',pyme:'PyME',mediana:'Mediana',empresa:'Empresa',basico:'Básico',estandar:'Estándar',pro:'Pro'};
 
     div.innerHTML=`
       <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:8px;padding:16px 18px;">
@@ -2626,7 +2636,7 @@ function abrirModalCliente() {
     const el=document.getElementById(id);if(el)el.value='';
   });
   document.getElementById('nc-trabajadores').value='';
-  document.getElementById('mc-plan').value='Estándar Mensual';
+  document.getElementById('mc-plan').value='pyme';
   document.getElementById('mc-plan-libre').style.display='none';
   document.getElementById('nc-inicio').value='';
   document.getElementById('nc-venc-reglamento').value='';
@@ -2648,16 +2658,19 @@ function editarCliente(id) {
   document.getElementById('nc-contacto').value = c.contacto||'';
   document.getElementById('mc-email').value = c.email||'';
   document.getElementById('mc-tel').value = c.tel||'';
-  const planOpts = Array.from(document.getElementById('mc-plan').options).map(o=>o.value);
-  if (c.plan && planOpts.includes(c.plan)) {
-    document.getElementById('mc-plan').value = c.plan;
+  // El servidor guarda el plan en minúsculas ("micro", "estándar mensual"):
+  // se compara sin distinguir mayúsculas para no caer en "Personalizado".
+  const planOpt = c.plan && Array.from(document.getElementById('mc-plan').options)
+    .find(o => o.value !== '_libre' && o.value.toLowerCase() === String(c.plan).toLowerCase());
+  if (planOpt) {
+    document.getElementById('mc-plan').value = planOpt.value;
     document.getElementById('mc-plan-libre').style.display = 'none';
   } else if (c.plan) {
     document.getElementById('mc-plan').value = '_libre';
     document.getElementById('mc-plan-libre').value = c.plan;
     document.getElementById('mc-plan-libre').style.display = '';
   } else {
-    document.getElementById('mc-plan').value = 'Estándar Mensual';
+    document.getElementById('mc-plan').value = 'pyme';
     document.getElementById('mc-plan-libre').style.display = 'none';
   }
   document.getElementById('nc-inicio').value = c.inicio||'';

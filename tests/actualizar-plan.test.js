@@ -139,6 +139,26 @@ const post = async b => { const r = await silencio(handler({ httpMethod: 'POST',
     assert.strictEqual(usuarios.u1.user_metadata.plan, 'estándar mensual');
   });
 
+  const get = async q => { const r = await silencio(handler({ httpMethod: 'GET', headers: H, queryStringParameters: q })); return { code: r.statusCode, ...JSON.parse(r.body) }; };
+
+  await test('GET por id de cuenta', async () => {
+    reiniciar();
+    const r = await get({ id: 'u1' });
+    assert.strictEqual(r.code, 200);
+    assert.strictEqual(r.user.id, 'u1');
+    assert.strictEqual((await get({ id: 'nadie' })).code, 404);
+  });
+
+  await test('GET por RFC ignora espacios y mayúsculas, y prueba el correo de acceso', async () => {
+    reiniciar();
+    usuarios.u1.user_metadata.rfc = ' aev210902887 ';
+    assert.strictEqual((await get({ rfc: 'AEV210902887' })).user.id, 'u1');
+    assert.strictEqual((await get({ rfc: ' aev210902887' })).user.id, 'u1');
+    delete usuarios.u1.user_metadata.rfc;
+    assert.strictEqual((await get({ rfc: 'AEV210902887' })).user.id, 'u1');
+    assert.strictEqual((await get({ rfc: 'ZZZ010101ZZZ' })).code, 404);
+  });
+
   console.log(`\n${pasaron} pasaron, ${fallos} fallaron`);
   process.exit(fallos ? 1 : 0);
 })();

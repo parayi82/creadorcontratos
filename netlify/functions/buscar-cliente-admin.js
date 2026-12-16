@@ -5,7 +5,11 @@
 // service_role key. PROTEGIDA: requiere sesión de administrador
 // (Authorization: Bearer <token> con user_metadata.role === 'admin').
 //
-// GET  ?rfc=XXX    → { user }  usuario cuyo user_metadata.rfc coincide
+// GET  ?rfc=XXX    → { user }  usuario cuyo user_metadata.rfc coincide (sin
+//                    distinguir espacios ni mayúsculas) o cuyo correo de acceso
+//                    es <rfc>@clicklaboral.mx
+// GET  ?id=<uuid>   → { user }  por id de cuenta (lo usa el dashboard desde la
+//                    tabla de clientes, para no depender de cómo se escribió el RFC)
 // GET  ?rfc=TODOS  → { users } todos los usuarios de auth
 // POST { accion:'cambiar-password', userId, pass }
 // POST { accion:'reset-email', email }
@@ -40,7 +44,13 @@ exports.handler = async (event) => {
 
   try {
     if (event.httpMethod === 'GET') {
-      const rfc = (event.queryStringParameters?.rfc || '').trim();
+      const id = (event.queryStringParameters?.id || '').trim();
+      if (id) {
+        const { data: uData } = await supabase.auth.admin.getUserById(id);
+        if (!uData?.user) return responder(404, { error: 'No se encontró la cuenta del cliente.', user: null });
+        return responder(200, { user: uData.user });
+      }
+      const rfc = (event.queryStringParameters?.rfc || '').trim().toUpperCase();
       if (!rfc) return responder(400, { error: 'Falta el parámetro rfc.' });
       if (rfc.toUpperCase() === 'TODOS') {
         const { data } = await supabase.auth.admin.listUsers({ perPage: 1000 });
@@ -56,12 +66,16 @@ exports.handler = async (event) => {
         user = uData?.user || null;
       }
 
-      // 2. Fallback: buscar en auth.users por user_metadata.rfc (clientes antiguos sin fila en billing)
+      // 2. Fallback: buscar en auth.users por user_metadata.rfc (clientes antiguos sin fila en billing).
+      //    Se ignoran espacios y mayúsculas: un RFC guardado con un espacio al final
+      //    salía en la lista de clientes pero la búsqueda decía que no existía.
       if (!user) {
         const { data: allUsers } = await supabase.auth.admin.listUsers({ perPage: 1000 });
-        user = (allUsers?.users || []).find(u =>
-          (u.user_metadata?.rfc || '').toUpperCase() === rfc.toUpperCase()
-        ) || null;
+        const lista = allUsers?.users || [];
+        const norm = s => String(s || '').trim().toUpperCase();
+        user = lista.find(u => norm(u.user_metadata?.rfc) === rfc)
+          || lista.find(u => (u.email || '').toLowerCase() === `${rfc.toLowerCase()}@clicklaboral.mx`)
+          || null;
       }
 
       if (!user) return responder(404, { error: 'No se encontró ningún usuario con ese RFC.', user: null });

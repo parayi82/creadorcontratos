@@ -708,7 +708,7 @@ select.form-input { cursor: pointer; }
             <div class="doc-tile-name">Dar de alta cliente</div>
             <div class="doc-tile-meta">Alta manual con email de bienvenida</div>
           </div>
-          <div class="doc-tile" onclick="goPanel('clientes');cambiarTabClientes('pass')">
+          <div class="doc-tile" onclick="irAAcceso()">
             <div class="doc-tile-icon">🔑</div>
             <div class="doc-tile-name">Resetear contraseña</div>
             <div class="doc-tile-meta">Buscar cliente y cambiar acceso</div>
@@ -1081,7 +1081,7 @@ select.form-input { cursor: pointer; }
           <button class="btn btn-primary" onclick="goPanel('clientes');cambiarTabClientes('nuevo')" style="width:100%;">
             Dar de alta cliente →
           </button>
-          <button class="btn btn-outline" onclick="goPanel('clientes');cambiarTabClientes('pass')" style="width:100%;margin-top:8px;">
+          <button class="btn btn-outline" onclick="irAAcceso()" style="width:100%;margin-top:8px;">
             Gestionar acceso →
           </button>
         </div>
@@ -1940,7 +1940,7 @@ function renderTablaClientes() {
           <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${c.rfc}','${c.empresa.replace(/'/g,"\\'")}','${c.plan}')">👁 Portal</button>
           <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([c.rfc]))}" data-titulo="${escHtml(c.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩 Módulos</button>
           <button class="btn btn-ghost btn-sm" onclick="irAEditarPlan('${c.rfc}')" title="Cambiar plan y número de trabajadores sin borrar datos">✏️ Plan</button>
-          <button class="btn btn-ghost btn-sm" onclick="goPanel('clientes');cambiarTabClientes('pass');document.getElementById('gp-rfc').value='${c.rfc}';buscarClienteAcceso()">🔑 Acceso</button>
+          <button class="btn btn-ghost btn-sm" onclick="irAAcceso('${c.rfc}')">🔑 Acceso</button>
           <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${c.id}','${c.empresa.replace(/'/g,"\\'")}')">✕</button>
         </div>
       </td>
@@ -2018,7 +2018,7 @@ function renderSuscripcion() {
               <div style="display:flex;gap:4px;justify-content:center;">
                 <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${cl.rfc}','${cl.empresa.replace(/'/g,"\\'")}','${cl.plan}')" title="Ver portal">👁</button>
                 <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([cl.rfc]))}" data-titulo="${escHtml(cl.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩</button>
-                <button class="btn btn-ghost btn-sm" onclick="goPanel('clientes');cambiarTabClientes('pass');document.getElementById('gp-rfc').value='${cl.rfc}';buscarClienteAcceso()" title="Gestionar acceso">🔑</button>
+                <button class="btn btn-ghost btn-sm" onclick="irAAcceso('${cl.rfc}')" title="Gestionar acceso">🔑</button>
                 <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${cl.id}','${cl.empresa.replace(/'/g,"\\'")}')">\u2715</button>
               </div>
             </td>
@@ -2286,7 +2286,9 @@ async function crearClienteManual(){
     btn.textContent='✅ Crear cliente y enviar bienvenida'; btn.disabled=false;
 
     // Refrescar la tabla de clientes
-    setTimeout(()=>{ CLIENTES=[]; renderTablaClientes(); }, 2000);
+    // Volver a leer la lista completa (vaciarla sin recargar dejaba la tabla y el
+    // dashboard en cero, como si se hubieran borrado los demás clientes).
+    recargarClientes();
 
   } catch(e){
     mostrarMsg('Error de conexión: '+(e.message||e));
@@ -2408,12 +2410,21 @@ function prepararEditarPlan(meta){
   document.getElementById('gp-cuota').value = meta.cuota != null ? meta.cuota : '';
 }
 
-// Abre Gestión de clientes → Acceso con el cliente buscado y baja al formulario de plan.
-async function irAEditarPlan(rfc){
-  goPanel('clientes');
+// Abre Gestión de clientes → Acceso (y busca el RFC, si viene).
+// goPanel es asíncrono y al terminar cambia a la pestaña «Lista»: hay que
+// esperarlo, o tapa la pestaña de acceso cuando todavía está cargando clientes.
+async function irAAcceso(rfc){
+  await goPanel('clientes');
   cambiarTabClientes('pass');
-  document.getElementById('gp-rfc').value = rfc;
-  await buscarClienteAcceso();
+  if (rfc) {
+    document.getElementById('gp-rfc').value = rfc;
+    await buscarClienteAcceso();
+  }
+}
+
+// Igual que irAAcceso, y además baja al formulario de plan.
+async function irAEditarPlan(rfc){
+  await irAAcceso(rfc);
   const sel = document.getElementById('gp-plan');
   if (sel) { sel.scrollIntoView({ behavior:'smooth', block:'center' }); sel.focus(); }
 }
@@ -2455,7 +2466,9 @@ async function guardarPlanCliente(){
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) { mostrarMsg(data.error || 'No se pudo guardar el plan.'); return; }
-    CLIENTES = [];  // la tabla y las métricas se vuelven a leer con el plan nuevo
+    // Volver a leer la lista completa con el plan nuevo. Antes se vaciaba sin
+    // recargar y la tabla y el dashboard se veían sin ningún cliente.
+    await recargarClientes();
     await buscarClienteAcceso();  // vuelve a pintar la ficha con el plan guardado
     const aviso = document.getElementById('gp-plan-msg');
     if (aviso) {

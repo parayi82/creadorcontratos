@@ -10,6 +10,11 @@
 // POST { accion:'cambiar-password', userId, pass }
 // POST { accion:'reset-email', email }
 // POST { accion:'eliminar', userId }   (borra usuario + sus datos por RFC)
+// POST { accion:'actualizar-plan', userId, plan, cuota?, trabajadores_contratados? }
+//   Cambia el plan de un cliente ya creado (p. ej. de suscripción manual) sin
+//   tocar sus datos: solo escribe esas llaves en user_metadata. cuota o
+//   trabajadores_contratados en null quitan el valor (la cuota vuelve a la del
+//   catálogo); si no vienen, no se tocan. No cambia ningún cobro en Stripe.
 //
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
@@ -104,6 +109,46 @@ exports.handler = async (event) => {
           }
         }
         return responder(200, { ok: true });
+      }
+
+      case 'actualizar-plan': {
+        const { userId } = body;
+        const plan = typeof body.plan === 'string' ? body.plan.trim() : '';
+        if (!userId) return responder(400, { error: 'Falta userId.' });
+        if (!plan || plan.length > 60) return responder(400, { error: 'Indique el plan (máximo 60 caracteres).' });
+
+        const cambios = { plan: plan.toLowerCase() };
+        if (body.cuota !== undefined) {
+          if (body.cuota === null || body.cuota === '') cambios.cuota = null;
+          else {
+            const n = Number(body.cuota);
+            if (!Number.isFinite(n) || n < 0 || n > 1000000) return responder(400, { error: 'La cuota debe ser un número entre 0 y 1,000,000.' });
+            cambios.cuota = Math.round(n * 100) / 100;
+          }
+        }
+        if (body.trabajadores_contratados !== undefined) {
+          if (body.trabajadores_contratados === null || body.trabajadores_contratados === '') cambios.trabajadores_contratados = null;
+          else {
+            const n = Number(body.trabajadores_contratados);
+            if (!Number.isInteger(n) || n < 1 || n > 100000) return responder(400, { error: 'El número de trabajadores debe ser un entero entre 1 y 100,000.' });
+            cambios.trabajadores_contratados = n;
+          }
+        }
+
+        const { data: uData, error: getErr } = await supabase.auth.admin.getUserById(userId);
+        if (getErr || !uData?.user) return responder(404, { error: 'No se encontró el cliente.' });
+        const meta = uData.user.user_metadata || {};
+        if (meta.role === 'admin' || meta.tipo === 'despacho' || !meta.rfc) {
+          return responder(400, { error: 'Esta cuenta no es de un cliente; su plan no se edita aquí.' });
+        }
+
+        // Se conservan todas las llaves existentes (RFC, Stripe, empresa…):
+        // solo cambian las de este formulario. No se toca ninguna tabla de datos.
+        const { data: upd, error: updErr } = await supabase.auth.admin.updateUserById(userId, {
+          user_metadata: { ...meta, ...cambios },
+        });
+        if (updErr) throw updErr;
+        return responder(200, { ok: true, user: upd?.user || null });
       }
 
       default:

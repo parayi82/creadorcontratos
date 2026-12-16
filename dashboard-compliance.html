@@ -1930,7 +1930,7 @@ function renderTablaClientes() {
         <div class="client-rfc">${c.rfc} ${solBadge}</div>
       </td>
       <td><span class="badge ${badgePlan}" style="text-transform:capitalize;">${c.plan||'—'}</span></td>
-      <td>${c.trabajadores}</td>
+      <td>${c.trabajadores}${c.trabajadoresContratados != null ? `<span style="color:var(--ink3);" title="Activos registrados / contratados"> / ${c.trabajadoresContratados}</span>` : ''}</td>
       <td>
         <div style="margin-bottom:4px;">${semBadge(c.semaforo)}</div>
         <div style="font-size:10px;color:var(--ink3);">Acceso: ${ultimoAcceso}</div>
@@ -1939,6 +1939,7 @@ function renderTablaClientes() {
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${c.rfc}','${c.empresa.replace(/'/g,"\\'")}','${c.plan}')">👁 Portal</button>
           <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([c.rfc]))}" data-titulo="${escHtml(c.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩 Módulos</button>
+          <button class="btn btn-ghost btn-sm" onclick="irAEditarPlan('${c.rfc}')" title="Cambiar plan y número de trabajadores sin borrar datos">✏️ Plan</button>
           <button class="btn btn-ghost btn-sm" onclick="goPanel('clientes');cambiarTabClientes('pass');document.getElementById('gp-rfc').value='${c.rfc}';buscarClienteAcceso()">🔑 Acceso</button>
           <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${c.id}','${c.empresa.replace(/'/g,"\\'")}')">✕</button>
         </div>
@@ -2100,7 +2101,11 @@ async function abrirPortal(rfc, empresa, plan) {
             ${vac?`<span class="badge badge-blue">🏖 ${vac} de vacaciones</span>`:''}
           </div>
         </div>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.3);"
+            onclick="irAEditarPlan('${rfc}')">
+            ✏️ Cambiar plan / trabajadores
+          </button>
           <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.3);"
             onclick="window.open('portal-cliente.html','_blank')">
             🔗 Abrir portal del cliente
@@ -2343,7 +2348,9 @@ async function buscarClienteAcceso(){
             🧩 Módulos
           </button>
         </div>
-      </div>`;
+      </div>
+      ${htmlEditarPlan(rfc, meta)}`;
+    prepararEditarPlan(meta);
 
     panel.style.display = 'block';
 
@@ -2351,6 +2358,114 @@ async function buscarClienteAcceso(){
     div.innerHTML=`<div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:8px;font-size:13px;">
       Error de conexión: ${e.message||e}
     </div>`;
+  }
+}
+
+// ── CAMBIAR PLAN Y TRABAJADORES (sin borrar nada del cliente) ──
+// Solo cambia la metadata de la cuenta (plan, cuota, trabajadores contratados).
+// Trabajadores, asistencias, expedientes y documentos no se tocan.
+function htmlEditarPlan(rfc, meta){
+  const registrados = (CLIENTES.find(c => (c.rfc||'').toUpperCase() === rfc) || {}).trabajadores;
+  const stripe = meta.stripe_subscription_id
+    ? `<div style="grid-column:1/-1;font-size:11px;color:#92400e;background:#fef3c7;border:1px solid #f59e0b;border-radius:6px;padding:8px 10px;">Este cliente paga con Stripe. Cambiar el plan aquí no cambia su cobro en Stripe.</div>`
+    : '';
+  return `
+      <div style="margin-top:14px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:16px 18px;">
+        <div style="font-size:14px;font-weight:700;margin-bottom:4px;">📋 Plan y número de trabajadores</div>
+        <div style="font-size:11px;color:var(--ink3);margin-bottom:12px;">Cambia el plan del cliente sin borrar nada: sus trabajadores, asistencias, expedientes y documentos se conservan.${registrados!=null?` Hoy tiene <strong>${registrados}</strong> trabajador(es) activo(s) registrados.`:''}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+          <div class="form-field" style="margin:0;">
+            <label class="form-label">Plan</label>
+            <select class="form-input" id="gp-plan" onchange="togglePlanLibreGP()"></select>
+            <input class="form-input" id="gp-plan-libre" placeholder="Escribe el plan o condición pactada…" maxlength="60" style="margin-top:6px;display:none;">
+          </div>
+          <div class="form-field" style="margin:0;">
+            <label class="form-label">Trabajadores contratados</label>
+            <input class="form-input" id="gp-trab" type="number" min="1" step="1" placeholder="Ej. 45">
+          </div>
+          <div class="form-field" style="margin:0;">
+            <label class="form-label">Cuota mensual (MXN)</label>
+            <input class="form-input" id="gp-cuota" type="number" min="0" step="0.01" placeholder="Vacío = precio del catálogo">
+          </div>
+          ${stripe}
+        </div>
+        <div id="gp-plan-msg" style="display:none;padding:10px 14px;border-radius:8px;margin-top:12px;font-size:13px;"></div>
+        <button class="btn btn-primary btn-sm" id="btn-gp-plan" style="margin-top:12px;" onclick="guardarPlanCliente()">💾 Guardar plan</button>
+      </div>`;
+}
+
+function prepararEditarPlan(meta){
+  const sel = document.getElementById('gp-plan');
+  if (!sel) return;
+  sel.innerHTML = document.getElementById('nc-plan').innerHTML;
+  const libre = document.getElementById('gp-plan-libre');
+  const opt = meta.plan && Array.from(sel.options)
+    .find(o => o.value !== '_libre' && o.value.toLowerCase() === String(meta.plan).toLowerCase());
+  if (opt) { sel.value = opt.value; libre.style.display = 'none'; }
+  else if (meta.plan) { sel.value = '_libre'; libre.value = meta.plan; libre.style.display = ''; }
+  else { sel.value = 'pyme'; libre.style.display = 'none'; }
+  document.getElementById('gp-trab').value  = meta.trabajadores_contratados != null ? meta.trabajadores_contratados : '';
+  document.getElementById('gp-cuota').value = meta.cuota != null ? meta.cuota : '';
+}
+
+// Abre Gestión de clientes → Acceso con el cliente buscado y baja al formulario de plan.
+async function irAEditarPlan(rfc){
+  goPanel('clientes');
+  cambiarTabClientes('pass');
+  document.getElementById('gp-rfc').value = rfc;
+  await buscarClienteAcceso();
+  const sel = document.getElementById('gp-plan');
+  if (sel) { sel.scrollIntoView({ behavior:'smooth', block:'center' }); sel.focus(); }
+}
+
+function togglePlanLibreGP() {
+  const sel = document.getElementById('gp-plan');
+  const inp = document.getElementById('gp-plan-libre');
+  inp.style.display = sel.value === '_libre' ? '' : 'none';
+  if (sel.value === '_libre') inp.focus();
+}
+
+async function guardarPlanCliente(){
+  const msg = document.getElementById('gp-plan-msg');
+  const btn = document.getElementById('btn-gp-plan');
+  const mostrarMsg = (texto, tipo='error') => {
+    msg.textContent = texto; msg.style.display = 'block';
+    msg.style.background = tipo==='ok' ? '#d1fae5' : '#fee2e2';
+    msg.style.color      = tipo==='ok' ? '#065f46' : '#991b1b';
+    msg.style.border     = `1px solid ${tipo==='ok'?'#6ee7b7':'#fca5a5'}`;
+  };
+  if (!clienteEnGestion) { mostrarMsg('Busque primero el cliente.'); return; }
+
+  const sel = document.getElementById('gp-plan');
+  const plan = sel.value === '_libre' ? document.getElementById('gp-plan-libre').value.trim() : sel.value;
+  if (!plan) { mostrarMsg('Escriba el plan personalizado.'); return; }
+  const trabTxt  = document.getElementById('gp-trab').value.trim();
+  const cuotaTxt = document.getElementById('gp-cuota').value.trim();
+  const trab  = trabTxt === '' ? null : Number(trabTxt);
+  const cuota = cuotaTxt === '' ? null : Number(cuotaTxt);
+  if (trab !== null && (!Number.isInteger(trab) || trab < 1)) { mostrarMsg('El número de trabajadores debe ser un entero mayor a 0.'); return; }
+  if (cuota !== null && (!Number.isFinite(cuota) || cuota < 0)) { mostrarMsg('La cuota debe ser un número igual o mayor a 0.'); return; }
+
+  btn.textContent = 'Guardando...'; btn.disabled = true; msg.style.display = 'none';
+  try {
+    const res = await fetch('/.netlify/functions/buscar-cliente-admin', {
+      method: 'POST',
+      headers: await authHeaders({'Content-Type':'application/json'}),
+      body: JSON.stringify({ accion:'actualizar-plan', userId: clienteEnGestion.id, plan, cuota, trabajadores_contratados: trab })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) { mostrarMsg(data.error || 'No se pudo guardar el plan.'); return; }
+    CLIENTES = [];  // la tabla y las métricas se vuelven a leer con el plan nuevo
+    await buscarClienteAcceso();  // vuelve a pintar la ficha con el plan guardado
+    const aviso = document.getElementById('gp-plan-msg');
+    if (aviso) {
+      aviso.textContent = '✅ Plan actualizado. El cliente lo verá la próxima vez que entre a su portal; sus datos no cambiaron.';
+      aviso.style.cssText = 'display:block;padding:10px 14px;border-radius:8px;margin-top:12px;font-size:13px;background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;';
+    }
+  } catch(e) {
+    mostrarMsg('Error de conexión. Intente de nuevo.');
+  } finally {
+    btn.textContent = '💾 Guardar plan'; btn.disabled = false;
   }
 }
 
@@ -3190,6 +3305,7 @@ async function cargarClientesDesdeSupabase() {
             email:       meta.email_contacto || u.email || '',
             tel:         meta.tel || '',
             trabajadores: conteosTrab[rfc] || 0,
+            trabajadoresContratados: meta.trabajadores_contratados != null ? Number(meta.trabajadores_contratados) : null,
             solicitudes_pendientes: sol,
             semaforo:    sol > 0 ? 'amarillo' : 'verde',
             score:       sol > 0 ? 60 : 90,

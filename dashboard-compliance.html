@@ -2299,30 +2299,44 @@ async function crearClienteManual(){
 // ── BUSCAR CLIENTE PARA GESTIÓN DE ACCESO ──
 let clienteEnGestion = null;
 
-async function buscarClienteAcceso(){
-  const rfc = document.getElementById('gp-rfc').value.trim().toUpperCase();
+// userId (opcional): busca por id de cuenta en lugar del RFC escrito. Lo usan
+// los botones de la tabla y de la ficha, que ya conocen la cuenta del cliente.
+async function buscarClienteAcceso(userId){
+  let rfc = document.getElementById('gp-rfc').value.trim().toUpperCase();
   const div = document.getElementById('gp-resultado');
   const panel = document.getElementById('gp-pass-panel');
 
-  if(!rfc){ div.style.display='none'; panel.style.display='none'; return; }
+  if(!rfc && !userId){ div.style.display='none'; panel.style.display='none'; return; }
 
   div.innerHTML='<div style="color:var(--ink3);font-size:13px;padding:10px 0;">Buscando...</div>';
   div.style.display='block'; panel.style.display='none';
 
   try {
     // Buscar en auth.users via service role (función de Netlify)
-    const res = await fetch('/.netlify/functions/buscar-cliente-admin?rfc='+encodeURIComponent(rfc), { headers: await authHeaders() });
-    const data = await res.json();
+    const consulta = userId ? 'id='+encodeURIComponent(userId) : 'rfc='+encodeURIComponent(rfc);
+    const res = await fetch('/.netlify/functions/buscar-cliente-admin?'+consulta, { headers: await authHeaders() });
+    const data = await res.json().catch(() => ({}));
 
-    if(!res.ok || !data.user){
+    // Un error (sesión vencida, demasiadas peticiones, falla del servidor) no
+    // es lo mismo que "no existe": antes se mostraban igual.
+    if(!res.ok && res.status !== 404){
+      const txt = res.status === 401 ? 'Su sesión de administrador venció. Vuelva a iniciar sesión.'
+        : res.status === 429 ? 'Demasiadas consultas seguidas. Espere un minuto e intente de nuevo.'
+        : (data.error || 'Error del servidor ('+res.status+'). Intente de nuevo.');
+      div.innerHTML=`<div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:8px;font-size:13px;border:1px solid #fca5a5;">⚠️ ${escHtml(txt)}</div>`;
+      return;
+    }
+    if(!data.user){
       div.innerHTML=`<div style="background:#fee2e2;color:#991b1b;padding:12px 16px;border-radius:8px;font-size:13px;border:1px solid #fca5a5;">
-        ⚠️ No se encontró ningún usuario con RFC <strong>${rfc}</strong>. Verifique el RFC o dé de alta al cliente primero.
+        ⚠️ No se encontró ningún usuario con RFC <strong>${escHtml(rfc)}</strong>. Verifique el RFC o dé de alta al cliente primero.
       </div>`;
       return;
     }
 
     clienteEnGestion = data.user;
     const meta = data.user.user_metadata || {};
+    if (meta.rfc) rfc = String(meta.rfc).trim().toUpperCase();
+    document.getElementById('gp-rfc').value = rfc;
     const planes = {micro:'Micro',pyme:'PyME',mediana:'Mediana',empresa:'Empresa',basico:'Básico',estandar:'Estándar',pro:'Pro'};
 
     div.innerHTML=`
@@ -2417,8 +2431,13 @@ async function irAAcceso(rfc){
   await goPanel('clientes');
   cambiarTabClientes('pass');
   if (rfc) {
-    document.getElementById('gp-rfc').value = rfc;
-    await buscarClienteAcceso();
+    document.getElementById('gp-rfc').value = String(rfc).trim();
+    // Si el cliente está en la lista, se busca por su id de cuenta: así no
+    // importa cómo quedó escrito el RFC en la cuenta.
+    const norm = s => String(s || '').trim().toUpperCase();
+    const c = CLIENTES.find(x => norm(x.rfc) === norm(rfc));
+    const id = c && /^[0-9a-f-]{36}$/i.test(String(c.id)) ? c.id : null;
+    await buscarClienteAcceso(id);
   }
 }
 
@@ -2469,7 +2488,7 @@ async function guardarPlanCliente(){
     // Volver a leer la lista completa con el plan nuevo. Antes se vaciaba sin
     // recargar y la tabla y el dashboard se veían sin ningún cliente.
     await recargarClientes();
-    await buscarClienteAcceso();  // vuelve a pintar la ficha con el plan guardado
+    await buscarClienteAcceso(clienteEnGestion.id);  // vuelve a pintar la ficha con el plan guardado
     const aviso = document.getElementById('gp-plan-msg');
     if (aviso) {
       aviso.textContent = '✅ Plan actualizado. El cliente lo verá la próxima vez que entre a su portal; sus datos no cambiaron.';

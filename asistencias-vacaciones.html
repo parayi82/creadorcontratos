@@ -1051,6 +1051,42 @@ const SUPABASE_ANON_KEY = 'sb_publishable_1g8US8iFJ8CxnSaF_4MHgA_gqyyAr3W';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let clienteRFC = null, clienteEmpresa = null, clienteNumTrab = null;
+
+// ── Tope de trabajadores activos (cuentas de cliente, no despacho) ──
+// Antes solo conocía {basico:8, estandar:50, pro:500}: «estándar mensual»,
+// «plan pyme», «micro», etc. no coincidían y todo caía en 8.
+// Orden: 1) trabajadores_contratados que fija el admin en el dashboard;
+// 2) el rango del plan (_planes.js); 3) plan personalizado/corporativo/REPSE/
+// trial: sin tope automático (null).
+const TOPE_PLAN = { micro:15, pyme:50, mediana:150, empresa:500, basico:8, estandar:50, pro:500 };
+function topeDePlan(meta){
+  meta = meta || {};
+  const n = Number(meta.trabajadores_contratados);
+  if (Number.isInteger(n) && n > 0) return n;
+  const k = String(meta.plan || 'basico').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/^plan\s+/,'').trim();
+  if (k in TOPE_PLAN) return TOPE_PLAN[k];
+  const base = k.split(/[\s(]/)[0];          // "estandar mensual", "pro anual", "basico (legacy)"
+  return (base in TOPE_PLAN) ? TOPE_PLAN[base] : null;
+}
+// { tope, bloquea }: el admin ve el tope del cliente pero nunca se le bloquea.
+// El cliente lee su metadata del servidor (getUser), no la de la sesión
+// guardada, para que un cambio de plan aplique sin volver a iniciar sesión.
+async function topeTrabajadoresCliente(){
+  const { data: ses } = await sb.auth.getSession();
+  const meta0 = ses?.session?.user?.user_metadata || {};
+  if (meta0.role === 'admin') {
+    try {
+      const r = await fetch('/.netlify/functions/buscar-cliente-admin?rfc=' + encodeURIComponent(clienteRFC || ''),
+        { headers: { Authorization: 'Bearer ' + (ses?.session?.access_token || '') } });
+      const j = r.ok ? await r.json() : null;
+      return { tope: j?.user ? topeDePlan(j.user.user_metadata) : null, bloquea: false };
+    } catch (_) { return { tope: null, bloquea: false }; }
+  }
+  let meta = meta0;
+  try { const { data } = await sb.auth.getUser(); if (data?.user?.user_metadata) meta = data.user.user_metadata; } catch (_) {}
+  return { tope: topeDePlan(meta), bloquea: true };
+}
 // RFC que se IMPRIME en documentos y reportes. clienteRFC es la llave de los datos y,
 // en sucursales que comparten RFC, es una clave interna 'RFC-S02'; aquí se quita el sufijo.
 function rfcImpreso(){ return String(clienteRFC||'').replace(/-S\d{2,3}$/,''); }
@@ -1252,22 +1288,17 @@ async function cargarTrabajadores(){
       totalBajas       = resBajas.count  || 0;
     }
 
-    // Límite según origen: despacho/manual → planta estimada o sin límite (500); Stripe → límite del plan
-    // esDespacho ya está declarado arriba en esta función (línea ~1158)
-    const plan = (resSesion?.data?.session?.user?.user_metadata?.plan) || 'basico';
-    const LIMITES = {basico:8, estandar:50, pro:500};
-    const planKey = plan.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^plan\s+/,'').trim();
-    const limitePlan = LIMITES[planKey] || 8;
-    // Despacho: usa num_trabajadores capturado manualmente; si no hay, sin límite (500)
-    // Cliente Stripe: límite del plan contratado
-    const limite  = esDespacho
-      ? (clienteNumTrab && clienteNumTrab > 0 ? Math.max(clienteNumTrab, totalActivos) : 500)
-      : limitePlan;
+    // Despacho/matriz: num_trabajadores capturado en su cartera (referencia, sin bloqueo).
+    // Cuenta de cliente: tope de topeDePlan() (trabajadores contratados o rango del plan).
+    // esDespacho ya está declarado arriba en esta función.
+    const limite = esDespacho
+      ? (clienteNumTrab && clienteNumTrab > 0 ? Math.max(clienteNumTrab, totalActivos) : null)
+      : (await topeTrabajadoresCliente()).tope;
     const badge   = document.getElementById('roster-limite-badge');
     if(badge){
-      const pct = totalActivos/limite;
+      const pct = limite ? totalActivos/limite : 0;
       const color = pct>=1?'#dc2626':pct>=0.8?'#d97706':'#16a34a';
-      const labelLimite = (esDespacho && !(clienteNumTrab > 0)) ? '' : `/${limite}`;
+      const labelLimite = limite ? `/${limite}` : '';
       badge.innerHTML = `<span style="color:${color};font-weight:600;">${totalActivos}${labelLimite}</span> trabajadores`;
     }
   } catch(e) {
@@ -2900,18 +2931,14 @@ async function guardarTrabajador(){
     const _smeta = sesion?.session?.user?.user_metadata || {};
     const esDespachoAdd = _smeta.tipo === 'despacho';
     if (!esDespachoAdd) {
-      // Solo se bloquea para clientes Stripe según su plan
-      const plan = _smeta.plan || 'basico';
-      const LIMITES = { basico: 8, estandar: 50, pro: 500 };
-      const NOMBRES = { basico: 'Básico (máx. 8)', estandar: 'Estándar (máx. 50)', pro: 'Pro (máx. 500)' };
-      const planKey = plan.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^plan\s+/,'').trim();
-      const limite = LIMITES[planKey] || LIMITES['basico'];
-      if (totalActivos >= limite) {
+      // Cuenta de cliente: tope de su plan o de los trabajadores contratados (ver topeDePlan).
+      const { tope, bloquea } = await topeTrabajadoresCliente();
+      if (bloquea && tope && totalActivos >= tope) {
         alert(
           `⚠️ Límite de trabajadores alcanzado\n\n` +
-          `Su plan ${NOMBRES[planKey]||plan} permite hasta ${limite} trabajadores activos.\n` +
+          `Su plan permite hasta ${tope} trabajadores activos.\n` +
           `Actualmente tiene ${totalActivos} trabajadores activos.\n\n` +
-          `Para dar de alta más trabajadores, actualice su suscripción desde el portal.`
+          `Para dar de alta más trabajadores, actualice su plan desde el portal o con su asesor.`
         );
         return;
       }

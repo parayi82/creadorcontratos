@@ -42,11 +42,14 @@ window.supabase = { createClient: () => {
             signOut: async () => ({}) } };
 } };`;
 
-async function abrir(browser) {
+async function abrir(browser, opciones = {}) {
   const usuarios = {
-    u1: { id: 'u1', email: 'a@clicklaboral.mx', user_metadata: { rfc: 'AEV210902887', empresa: 'AUTO EXPRESS VENCEDORES', plan: 'estándar mensual' } },
-    u2: { id: 'u2', email: 'b@clicklaboral.mx', user_metadata: { rfc: 'BBB010101AB1', empresa: 'SEGUNDO CLIENTE', plan: 'pyme' } },
-    u3: { id: 'u3', email: 'c@clicklaboral.mx', user_metadata: { rfc: 'CCC010101AB1', empresa: 'TERCER CLIENTE', plan: 'micro' } },
+    'aaaaaaaa-0000-4000-8000-000000000001': { id: 'aaaaaaaa-0000-4000-8000-000000000001', email: 'a@clicklaboral.mx',
+      user_metadata: { rfc: opciones.rfcU1 || 'AEV210902887', empresa: 'AUTO EXPRESS VENCEDORES', plan: 'estándar mensual' } },
+    'aaaaaaaa-0000-4000-8000-000000000002': { id: 'aaaaaaaa-0000-4000-8000-000000000002', email: 'b@clicklaboral.mx',
+      user_metadata: { rfc: 'BBB010101AB1', empresa: 'SEGUNDO CLIENTE', plan: 'pyme' } },
+    'aaaaaaaa-0000-4000-8000-000000000003': { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'c@clicklaboral.mx',
+      user_metadata: { rfc: 'CCC010101AB1', empresa: 'TERCER CLIENTE', plan: 'micro' } },
   };
   const posts = [];
   const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
@@ -60,8 +63,12 @@ async function abrir(browser) {
     if (url.pathname === '/.netlify/functions/buscar-cliente-admin') {
       if (req.method() === 'GET') {
         const rfc = url.searchParams.get('rfc');
-        const cuerpo = rfc === 'TODOS' ? { users: Object.values(usuarios) } : { user: Object.values(usuarios).find(u => u.user_metadata.rfc === rfc) };
-        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) });
+        const id = url.searchParams.get('id');
+        if (rfc === 'TODOS') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ users: Object.values(usuarios) }) });
+        if (opciones.limitado) return route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ error: 'Too many requests' }) });
+        // Igual que el servidor publicado: el RFC se compara exacto (con espacios).
+        const user = id ? usuarios[id] : Object.values(usuarios).find(u => u.user_metadata.rfc === rfc);
+        return route.fulfill({ status: user ? 200 : 404, contentType: 'application/json', body: JSON.stringify({ user: user || null }) });
       }
       const b = JSON.parse(req.postData());
       posts.push(b);
@@ -98,7 +105,7 @@ const filasLista = page => page.locator('#tabla-clientes .client-name').allTextC
     await page.fill('#gp-trab', '30');
     await page.click('#btn-gp-plan');
     await page.locator('#gp-plan-msg', { hasText: 'Plan actualizado' }).waitFor();
-    assert.deepStrictEqual(posts.map(p => [p.accion, p.userId, p.plan, p.trabajadores_contratados]), [['actualizar-plan', 'u1', 'pyme', 30]]);
+    assert.deepStrictEqual(posts.map(p => [p.accion, p.userId, p.plan, p.trabajadores_contratados]), [['actualizar-plan', 'aaaaaaaa-0000-4000-8000-000000000001', 'pyme', 30]]);
     assert.strictEqual(await page.evaluate(() => CLIENTES.length), 3);
     await page.click('#ctab-lista');
     assert.deepStrictEqual((await filasLista(page)).sort(), ['AUTO EXPRESS VENCEDORES', 'SEGUNDO CLIENTE', 'TERCER CLIENTE']);
@@ -115,6 +122,27 @@ const filasLista = page => page.locator('#tabla-clientes .client-name').allTextC
     await page.waitForTimeout(300);
     assert.ok(await page.locator('#gp-plan').isVisible(), 'el formulario quedó oculto por la pestaña Lista');
     assert.strictEqual(await page.inputValue('#gp-plan'), 'pyme');
+    await page.close();
+  });
+
+  await test('abre el formulario aunque el RFC de la cuenta tenga un espacio de más', async () => {
+    const { page, posts } = await abrir(browser, { rfcU1: 'AEV210902887 ' });
+    await page.evaluate(() => goPanel('clientes'));
+    await page.locator('#tabla-clientes tr', { hasText: 'AUTO EXPRESS' }).locator('button', { hasText: '✏️ Plan' }).click();
+    await page.locator('#gp-plan').waitFor({ state: 'visible', timeout: 3000 });
+    assert.strictEqual(await page.inputValue('#gp-plan'), 'Estándar Mensual');
+    await page.selectOption('#gp-plan', 'mediana');
+    await page.click('#btn-gp-plan');
+    await page.locator('#gp-plan-msg', { hasText: 'Plan actualizado' }).waitFor();
+    assert.strictEqual(posts.length, 1);
+    await page.close();
+  });
+
+  await test('un error del servidor no se muestra como «no se encontró»', async () => {
+    const { page } = await abrir(browser, { limitado: true });
+    await page.evaluate(() => irAAcceso('AEV210902887'));
+    const txt = await page.locator('#gp-resultado').innerText();
+    assert.ok(/Demasiadas consultas/.test(txt) && !/No se encontró/.test(txt), txt);
     await page.close();
   });
 

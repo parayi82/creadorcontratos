@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Tue, 15 Dec 2026 11:04:33 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 06:51:45 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Alerta: NOM-035 aplica aunque tenga solo 1 trabajador, aunque con obligaciones mínimas</title>
+      <link>https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-16.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-16.html</guid>
+      <pubDate>Wed, 16 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Alerta Legal</category>
+      <description>Si su empresa tiene un solo trabajador, la NOM-035-STPS-2018 ya le aplica. La norma no establece un mínimo de personal para activarse: cualquier patrón con relación laboral vigente está obligado a cum…</description>
+    </item>
     <item>
       <title>Alerta: NOM-035 aplica aunque tenga solo 1 trabajador, aunque con obligaciones mínimas</title>
       <link>https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-15.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Fri, 27 Nov 2026 12:00:00 GMT</pubDate>
       <category>Tip RH</category>
       <description>En una entrevista de trabajo, preguntar la edad, el estado civil o si la candidata está embarazada puede costarle a su empresa una denuncia ante el INAI o ante la STPS por discriminación laboral.…</description>
-    </item>
-    <item>
-      <title>Aviso de rescisión: qué debe decir y en qué plazo entregarlo</title>
-      <link>https://clicklaboral.mx/blog/aviso-de-rescision-que-debe-decir-y-en-que-plazo-entregarlo-2026-11-27.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/aviso-de-rescision-que-debe-decir-y-en-que-plazo-entregarlo-2026-11-27.html</guid>
-      <pubDate>Fri, 27 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Terminación laboral</category>
-      <description>Despedir a un trabajador por causa justificada es un derecho del patrón, pero ejercerlo mal puede convertir una rescisión legítima en una condena a pagar indemnización constitucional, salarios caídos…</description>
     </item>
   </channel>
 </rss>

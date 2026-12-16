@@ -5,9 +5,25 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Mon, 14 Dec 2026 04:44:11 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 15 Dec 2026 11:04:33 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Alerta: NOM-035 aplica aunque tenga solo 1 trabajador, aunque con obligaciones mínimas</title>
+      <link>https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-15.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-15.html</guid>
+      <pubDate>Tue, 15 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Alerta Legal</category>
+      <description>Desde su primer trabajador, su empresa ya está obligada por la NOM-035-STPS-2018. Muchos patrones de PyMEs creen que esta norma solo aplica a empresas medianas o grandes, pero la Secretaría del Trabaj…</description>
+    </item>
+    <item>
+      <title>Aviso de rescisión: qué debe decir y en qué plazo entregarlo</title>
+      <link>https://clicklaboral.mx/blog/aviso-de-rescision-que-debe-decir-y-en-que-plazo-entregarlo-2026-12-15.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/aviso-de-rescision-que-debe-decir-y-en-que-plazo-entregarlo-2026-12-15.html</guid>
+      <pubDate>Tue, 15 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Terminación laboral</category>
+      <description>Un despido mal documentado puede costarle a su empresa el pago de una indemnización constitucional completa, aunque la causa de rescisión sea completamente legítima. El aviso de rescisión es el instru…</description>
+    </item>
     <item>
       <title>Alerta: NOM-035 aplica aunque tenga solo 1 trabajador, aunque con obligaciones mínimas</title>
       <link>https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-14.html</link>
@@ -191,22 +207,6 @@
       <pubDate>Fri, 27 Nov 2026 12:00:00 GMT</pubDate>
       <category>Terminación laboral</category>
       <description>Despedir a un trabajador por causa justificada es un derecho del patrón, pero ejercerlo mal puede convertir una rescisión legítima en una condena a pagar indemnización constitucional, salarios caídos…</description>
-    </item>
-    <item>
-      <title>Reforma 40 horas: impacto real en nómina para una PyME de 20 empleados</title>
-      <link>https://clicklaboral.mx/blog/noticia-reforma-40-horas-impacto-real-en-nomina-para-una-p-2026-11-26.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-reforma-40-horas-impacto-real-en-nomina-para-una-p-2026-11-26.html</guid>
-      <pubDate>Thu, 26 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Noticias</category>
-      <description>Si la reforma a la jornada laboral de 40 horas semanales se aprueba, una PyME con 20 empleados podría enfrentar un incremento de entre 15 % y 25 % en su costo de nómina, dependiendo de cómo esté estru…</description>
-    </item>
-    <item>
-      <title>Reforma 40 horas: impacto real en nómina para una PyME de 20 empleados</title>
-      <link>https://clicklaboral.mx/blog/noticia-reforma-40-horas-impacto-real-en-nomina-para-una-p-2026-11-25.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-reforma-40-horas-impacto-real-en-nomina-para-una-p-2026-11-25.html</guid>
-      <pubDate>Wed, 25 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Noticias</category>
-      <description>Si la reforma a la jornada laboral de 40 horas semanales se aprueba, una PyME con 20 empleados podría enfrentar un incremento de entre 15 % y 25 % en su costo total de nómina, dependiendo de su estruc…</description>
     </item>
   </channel>
 </rss>

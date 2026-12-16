@@ -74,7 +74,10 @@ exports.handler = async (event) => {
         const lista = allUsers?.users || [];
         const norm = s => String(s || '').trim().toUpperCase();
         user = lista.find(u => norm(u.user_metadata?.rfc) === rfc)
-          || lista.find(u => (u.email || '').toLowerCase() === `${rfc.toLowerCase()}@clicklaboral.mx`)
+          || lista.find(u => {
+            const [local, dominio] = (u.email || '').toLowerCase().split('@');
+            return local === rfc.toLowerCase() && dominio === 'clicklaboral.mx';
+          })
           || null;
       }
 

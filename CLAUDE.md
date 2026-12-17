@@ -48,7 +48,7 @@ Auditado y verificado directamente contra la base de datos de Supabase en produc
 
 **Este entorno no tiene acceso directo a Supabase** (sin credenciales en variables de entorno, sin conector MCP de base de datos). Cualquier migración nueva se agrega como archivo en `supabase/migrations/` y se le pide al usuario que la corra manualmente en el SQL Editor, con una consulta de verificación al final.
 
-## Registro electrónico de jornada STPS y bot de Telegram (diciembre 2026, migración `20261217000000_registro_jornada_stps.sql`; pendiente de aplicar en producción)
+## Registro electrónico de jornada STPS y bot de Telegram (diciembre 2026, migración `20261217000000_registro_jornada_stps.sql`, aplicada en producción el 17 dic 2026: verificado 2 triggers nuevos, una sola `registrar_marcacion` con `p_sin_conexion`, 0 faltas futuras, las 4 columnas del trabajador y RLS activo en las 3 tablas nuevas)
 
 **Fuente**: «Disposiciones de carácter general… del Registro Electrónico de la Jornada Laboral» (Art. 132 fr. XXXIV LFT, DOF 16-12-2026, en vigor el 1 ene 2027; obligatorio para 251+ trabajadores desde el 1 may 2027, 51-250 en 2029, 11-50 en 2030; micro exentas). **No se pudo leer el texto oficial**: la red de este entorno no llega al DOF. Todo salió de resúmenes de prensa y despachos; si alguien consigue el texto, revisa los datos obligatorios y el formato de exportación contra él.
 

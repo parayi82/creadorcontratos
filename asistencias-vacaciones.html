@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="assets/js/jornada-stps.js?v=20261217"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -272,6 +273,7 @@ body.modo-apartar .tablero-tabla tbody td:hover{outline:1px solid #f97316;outlin
           <button class="btn btn-outline" style="width:100%;margin-top:6px;" onclick="abrirModalImportarRoster()">📥 Importar varios (CSV)</button>
           <button class="btn btn-outline" style="width:100%;margin-top:6px;" onclick="abrirModalHorarioMasivo()">📅 Importar horarios masivo</button>
           <a href="checador.html" class="btn btn-outline" style="width:100%;margin-top:6px;display:block;text-align:center;text-decoration:none;box-sizing:border-box;">⏱ Abrir Checador Digital</a>
+          <button class="btn btn-outline" style="width:100%;margin-top:6px;border-color:#0f766e;color:#0f766e;" onclick="abrirModalSTPS()">🗂️ Registro de jornada STPS<span id="stps-badge" style="display:none;margin-left:6px;background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:10px;"></span></button>
           <!-- Foto al checar (migración 20261103000000_fotos_checador.sql) — se muestra solo si existe -->
           <div id="foto-config-box" style="display:none;margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;">
             <label for="foto-modo-select" style="font-size:12px;font-weight:700;color:var(--navy2);">📷 Foto al checar</label>
@@ -297,6 +299,7 @@ body.modo-apartar .tablero-tabla tbody td:hover{outline:1px solid #f97316;outlin
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-outline btn-sm" onclick="abrirModalCSV()">📥 Importar CSV</button>
             <button class="btn btn-outline btn-sm" onclick="abrirModalTrabajador(trabajadorActual)">✏️ Editar</button>
+            <button class="btn btn-outline btn-sm" onclick="vincularTelegram()" title="Que el trabajador consulte sus checadas, vacaciones y aguinaldo en Telegram">📲 Telegram</button>
             <button class="btn btn-sm" id="btn-baja-trabajador" onclick="darDeBajaTrabajador()" style="background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;font-size:11px;padding:5px 10px;border-radius:var(--r-sm);cursor:pointer;font-weight:600;display:none;">🚪 Dar de baja</button>
             <button class="btn btn-sm" id="btn-reactivar-trabajador" onclick="reactivarTrabajador()" style="background:#dcfce7;color:#16a34a;border:1px solid #86efac;font-size:11px;padding:5px 10px;border-radius:var(--r-sm);cursor:pointer;font-weight:600;display:none;">✅ Reactivar</button>
           </div>
@@ -793,7 +796,30 @@ body.modo-apartar .tablero-tabla tbody td:hover{outline:1px solid #f97316;outlin
     <div class="field"><label>Nombre completo *</label><input type="text" id="trab-nombre"></div>
     <div class="field"><label>Puesto</label><input type="text" id="trab-puesto"></div>
     <div class="field"><label>Fecha de ingreso *</label><input type="date" id="trab-ingreso"></div>
-    <div class="field"><label>NSS (opcional)</label><input type="text" id="trab-nss"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="field"><label>CURP</label><input type="text" id="trab-curp" maxlength="18" autocomplete="off" style="text-transform:uppercase;" placeholder="18 caracteres"></div>
+      <div class="field"><label>NSS (opcional)</label><input type="text" id="trab-nss"></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div class="field"><label>Modalidad</label>
+        <select id="trab-modalidad">
+          <option value="presencial">Presencial</option>
+          <option value="teletrabajo">Teletrabajo</option>
+          <option value="hibrida">Híbrida (presencial y teletrabajo)</option>
+        </select>
+      </div>
+      <div class="field"><label>Registro electrónico de jornada</label>
+        <select id="trab-exento" onchange="document.getElementById('trab-exento-motivo-wrap').style.display=this.value==='1'?'block':'none'">
+          <option value="0">Obligatorio</option>
+          <option value="1">Exceptuado (confianza / dirección)</option>
+        </select>
+      </div>
+    </div>
+    <div class="field" id="trab-exento-motivo-wrap" style="display:none;"><label>Motivo de la excepción</label>
+      <input type="text" id="trab-exento-motivo" maxlength="200" placeholder="Ej. Gerente de sucursal con libertad real para organizar su horario">
+      <div style="font-size:11px;color:var(--ink3);margin-top:4px;">La excepción solo quita la obligación del registro electrónico; siguen aplicando los límites de jornada, descansos y tiempo extra. Solo procede si la persona organiza de verdad su propio horario.</div>
+    </div>
+    <div style="font-size:11px;color:var(--ink3);margin-top:-4px;margin-bottom:12px;">CURP y puesto son datos obligatorios del registro electrónico de jornada (STPS, DOF 16-12-2026).</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <div class="field"><label>Salario diario MXN</label><input type="number" id="trab-salario" placeholder="500.00" step="0.01" min="0"></div>
       <div class="field"><label>NIP checador (4 dígitos)</label><input type="text" id="trab-nip" placeholder="Opcional" maxlength="4" inputmode="numeric" pattern="[0-9]*"></div>
@@ -1401,7 +1427,7 @@ function diasVacacionesPorLey(anios){
 // ════════════════════════════════════════════
 function sumarMeses(fecha, meses){ const d = new Date(fecha); d.setMonth(d.getMonth()+meses); return d; }
 function sumarAnios(fecha, anios){ const d = new Date(fecha); d.setFullYear(d.getFullYear()+anios); return d; }
-function isoDe(d){ return d.toISOString().split('T')[0]; }
+function isoDe(d){ return isoLocal(d); }
 
 // fechasVac: array de strings ISO 'YYYY-MM-DD' con status=vacaciones (últimos ~2 años)
 function calcularSaldoVacaciones(trabajador, fechasVac){
@@ -1611,7 +1637,7 @@ function urlConvenio(m){
 function abrirModalMovimiento(){
   if(!trabajadorActual){ alert('Seleccione primero un trabajador.'); return; }
   document.getElementById('mov-tipo').value = 'promocion';
-  document.getElementById('mov-fecha').value = new Date().toISOString().split('T')[0];
+  document.getElementById('mov-fecha').value = isoLocal(new Date());
   document.getElementById('mov-ant').value = '';
   document.getElementById('mov-nvo').value = '';
   document.getElementById('mov-notas').value = '';
@@ -2197,8 +2223,8 @@ function detectarFaltasSinRegistro(trabajador) {
 async function cargarMes(){
   if (!trabajadorActual) return;
   const y = mesActual.getFullYear(), m = mesActual.getMonth();
-  const inicio = new Date(y,m,1).toISOString().split('T')[0];
-  const fin = new Date(y,m+1,0).toISOString().split('T')[0];
+  const inicio = isoLocal(new Date(y,m,1));
+  const fin = isoLocal(new Date(y,m+1,0));
   asistenciasMes = {};
   actasMes = {};
   try {
@@ -2278,11 +2304,11 @@ async function renderAlertaArt47() {
   const hoy = new Date(); hoy.setHours(0,0,0,0);
   const ayer = new Date(hoy); ayer.setDate(hoy.getDate() - 1);
   const hace30 = new Date(hoy); hace30.setDate(hoy.getDate() - 30);
-  const hace30str = hace30.toISOString().split('T')[0];
+  const hace30str = isoLocal(hace30);
   const ingreso = new Date(trabajadorActual.fecha_ingreso + 'T12:00:00');
   const anioActual = hoy.getFullYear();
   const inicioAnio = `${anioActual}-01-01`;
-  const ayerStr = ayer.toISOString().split('T')[0];
+  const ayerStr = isoLocal(ayer);
 
   // Una sola query: todos los registros desde inicio del año (cubre tanto los 30 días como el año completo)
   let registrosAnio = [];
@@ -2304,7 +2330,7 @@ async function renderAlertaArt47() {
 
   for (let d = new Date(inicioComputo); d <= ayer; d.setDate(d.getDate() + 1)) {
     const dow = d.getDay();
-    const fstr = d.toISOString().split('T')[0];
+    const fstr = isoLocal(d);
     if (esDiaFeriado(fstr)) continue;                    // día de descanso obligatorio (Art. 74 LFT)
     if (esDiaDescanso(trabajadorActual, dow)) continue;   // día de descanso del trabajador
     diasLaborablesAnio++;
@@ -2384,7 +2410,7 @@ function renderCalendario(){
   const grid = document.getElementById('cal-grid');
   let html = '';
   for (let i=0;i<primerDia;i++) html += '<div class="cal-day empty"></div>';
-  const hoyStr = new Date().toISOString().split('T')[0];
+  const hoyStr = isoLocal(new Date());
   for (let d=1; d<=diasEnMes; d++){
     const fechaStr = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const reg = asistenciasMes[fechaStr];
@@ -2421,7 +2447,7 @@ async function renderStats(){
     const desde2a = new Date(); desde2a.setFullYear(desde2a.getFullYear()-2);
     const { data } = await sb.from('asistencias').select('fecha')
       .eq('trabajador_id', trabajadorActual.id).eq('status','vacaciones')
-      .gte('fecha', desde2a.toISOString().split('T')[0]);
+      .gte('fecha', isoLocal(desde2a));
     fechasVac = (data||[]).map(a=>a.fecha);
   } catch(e){ /* tabla puede no existir aún */ }
 
@@ -2805,7 +2831,7 @@ function actualizarBotonesEstadoTrabajador(){
 
 function darDeBajaTrabajador(){
   if(!trabajadorActual) return;
-  const hoy = new Date().toISOString().split('T')[0];
+  const hoy = isoLocal(new Date());
   document.getElementById('baja-fecha').value = hoy;
   document.getElementById('baja-motivo').value = '';
   document.getElementById('baja-observaciones').value = '';
@@ -2825,7 +2851,7 @@ async function confirmarBaja(){
   try {
     const { error } = await mutarDatos({ tabla:'trabajadores', accion:'update',
       payload:{ activo:false, fecha_baja:fecha, motivo_baja:motivo,
-        observaciones_baja:obs||null, fecha_eliminacion_permitida:d5.toISOString().split('T')[0] },
+        observaciones_baja:obs||null, fecha_eliminacion_permitida:isoLocal(d5) },
       filtros:{ id:trabajadorActual.id } });
     if(error) throw error;
     registrarMovimiento(trabajadorActual.id, 'baja', { activo:true }, { activo:false, motivo }, fecha, obs||null);
@@ -2864,7 +2890,7 @@ async function registrarMovimiento(trabajadorId, tipo, valorAnterior, valorNuevo
       tipo,
       valor_anterior: valorAnterior || null,
       valor_nuevo: valorNuevo || null,
-      fecha_efectiva: fechaEfectiva || new Date().toISOString().split('T')[0],
+      fecha_efectiva: fechaEfectiva || isoLocal(new Date()),
       notas: notas || null,
     }});
     if (error) console.warn('[Movimientos] No se registró el movimiento:', error.message||error);
@@ -2880,6 +2906,27 @@ async function abrirModalTrabajador(t){
   document.getElementById('trab-nss').value = t?.nss || '';
   document.getElementById('trab-salario').value = t?.salario_diario ?? '';
   document.getElementById('trab-nip').value = t?.nip || '';
+  // Datos del registro electrónico de jornada (migración 20261217000000; si no
+  // está aplicada, los campos quedan vacíos y no se guardan)
+  document.getElementById('trab-curp').value = '';
+  document.getElementById('trab-modalidad').value = 'presencial';
+  document.getElementById('trab-exento').value = '0';
+  document.getElementById('trab-exento-motivo').value = '';
+  document.getElementById('trab-exento-motivo-wrap').style.display = 'none';
+  if (t?.id) {
+    try {
+      const { data: extra } = await selectProxy('trabajadores', 'curp,modalidad,registro_exento,registro_exento_motivo', { id: t.id }, { limit: 1 });
+      const x = Array.isArray(extra) ? extra[0] : extra;
+      if (x) {
+        document.getElementById('trab-curp').value = x.curp || '';
+        document.getElementById('trab-modalidad').value = x.modalidad || 'presencial';
+        document.getElementById('trab-exento').value = x.registro_exento ? '1' : '0';
+        document.getElementById('trab-exento-motivo').value = x.registro_exento_motivo || '';
+        document.getElementById('trab-exento-motivo-wrap').style.display = x.registro_exento ? 'block' : 'none';
+        window._trabOriginal = { ...(window._trabOriginal || {}), ...x };
+      }
+    } catch(_) { /* columnas aún no creadas */ }
+  }
   // Cargar horario habitual desde cache o BD
   let horario = null;
   if (t?.id) horario = await cargarHorarioHabitualDB(t.id);
@@ -2950,6 +2997,20 @@ async function guardarTrabajador(){
   const nipVal = document.getElementById('trab-nip').value.trim();
   if (nipVal && !/^\d{4}$/.test(nipVal)) { alert('El NIP debe ser exactamente 4 dígitos numéricos.'); return; }
 
+  const curpVal = document.getElementById('trab-curp').value.trim().toUpperCase();
+  if (curpVal && !/^[A-Z][AEIOUX][A-Z]{2}\d{6}[HMX][A-Z]{5}[0-9A-Z]\d$/.test(curpVal)) {
+    alert('La CURP no tiene un formato válido (18 caracteres, p. ej. GODE561231HDFRRN09).'); return;
+  }
+  const exento = document.getElementById('trab-exento').value === '1';
+  const exentoMotivo = document.getElementById('trab-exento-motivo').value.trim();
+  if (exento && exentoMotivo.length < 5) { alert('Escriba el motivo de la excepción al registro de jornada.'); return; }
+  const datosRegistro = {
+    curp: curpVal || null,
+    modalidad: document.getElementById('trab-modalidad').value || 'presencial',
+    registro_exento: exento,
+    registro_exento_motivo: exento ? exentoMotivo : null,
+  };
+
   const horaEntrada  = document.getElementById('trab-hora-entrada').value   || null;
   const horaSalida   = document.getElementById('trab-hora-salida').value    || null;
   const turnoMixto   = document.getElementById('trab-turno-mixto')?.checked || false;
@@ -2972,6 +3033,7 @@ async function guardarTrabajador(){
     // reintento en cada guardado para la inmensa mayoría de los trabajadores).
     ...(turnoMixto ? { hora_entrada_habitual_2: horaEntrada2, hora_salida_habitual_2: horaSalida2 } : {}),
     dias_descanso: diasDescanso,
+    ...datosRegistro,
     activo: true,
   };
   const guardarTrabajadorConPayload = async (p, fId) => {
@@ -2984,6 +3046,14 @@ async function guardarTrabajador(){
       const { dias_descanso: _dd, ...pSinDD } = payloadActual;
       payloadActual = pSinDD;
       ({ error } = await mutarDatos({ tabla:'trabajadores', accion, payload:payloadActual, filtros }));
+    }
+    // CURP / modalidad / exención — fallback si la migración 20261217000000 aún no se ejecutó
+    if (error && /curp|modalidad|registro_exento/.test(error.message||'')) {
+      const { curp: _c, modalidad: _m, registro_exento: _e, registro_exento_motivo: _em, ...pSinReg } = payloadActual;
+      payloadActual = pSinReg;
+      ({ error } = await mutarDatos({ tabla:'trabajadores', accion, payload:payloadActual, filtros }));
+      if (!error && (datosRegistro.curp || datosRegistro.registro_exento || datosRegistro.modalidad !== 'presencial'))
+        console.warn('[Trabajador] CURP/modalidad no se guardaron: falta la migración 20261217000000_registro_jornada_stps.sql');
     }
     // Columnas de turno mixto opcionales — fallback si sql-turno-mixto.sql aún no se ejecutó
     if (error && /hora_entrada_habitual_2|hora_salida_habitual_2/.test(error.message||'')) {
@@ -3729,7 +3799,7 @@ async function renderTablero(){
   const partesMeses=['<tr><th class="th-nombre">Trabajador</th><th class="th-nombre" style="font-size:9px;min-width:100px;">Resumen año</th>'];
   const partesDias=['<tr><th class="th-nombre" style="font-size:9px;color:rgba(255,255,255,.6);">...</th><th></th>'];
   let mesIdx=-1, cntMes=0;
-  const hoy=new Date().toISOString().split('T')[0];
+  const hoy=isoLocal(new Date());
   dias.forEach(({m,d,finde,fecha})=>{
     if(m!==mesIdx){
       if(mesIdx!==-1) partesMeses.push(`<th colspan="${cntMes}" class="th-mes${mesIdx>0?' th-mes-sep':''}">${MESES[mesIdx]}</th>`);
@@ -5392,7 +5462,7 @@ function lunesDe(fecha){
   const dow = d.getDay(); // 0=dom
   const diff = dow===0 ? -6 : 1-dow;
   d.setDate(d.getDate()+diff);
-  return d.toISOString().split('T')[0];
+  return isoLocal(d);
 }
 
 function semanaDe(offset){
@@ -5401,7 +5471,7 @@ function semanaDe(offset){
   const lunes = lunesDe(hoy);
   const dom   = new Date(lunes+'T12:00:00');
   dom.setDate(dom.getDate()+6);
-  return { lunes, domingo: dom.toISOString().split('T')[0] };
+  return { lunes, domingo: isoLocal(dom) };
 }
 
 // ── Mostrar/ocultar campos de hora en el modal según status ──
@@ -5439,7 +5509,7 @@ function generarActaRetraso(){
   const empresa  = clienteEmpresa || '';
   const nombre   = trabajadorActual.nombre || '';
   const puesto   = trabajadorActual.puesto || '';
-  const fechaDia = diaElegido || new Date().toISOString().split('T')[0];
+  const fechaDia = diaElegido || isoLocal(new Date());
   const acordada = document.getElementById('hora-acordada')?.value || '';
   const real     = document.getElementById('hora-llegada-real')?.value ||
                    document.getElementById('dia-hora-entrada')?.value || '';
@@ -5691,10 +5761,10 @@ async function renderJornada(){
   for(let i=0;i<7;i++){
     const d=new Date(lunes+'T12:00:00');
     d.setDate(d.getDate()+i);
-    const fechaStr=d.toISOString().split('T')[0];
+    const fechaStr=isoLocal(d);
     const reg=diasSemana.find(r=>r.fecha===fechaStr);
     const hDia=horasEntre(reg?.hora_entrada,reg?.hora_salida);
-    const esHoy=fechaStr===new Date().toISOString().split('T')[0];
+    const esHoy=fechaStr===isoLocal(new Date());
     diasGrid.push({fecha:fechaStr,label:DIAS_LABELS[i],reg,hDia,esHoy});
   }
 
@@ -5882,7 +5952,7 @@ async function abrirControlAsistencias() {
   const modal = document.getElementById('modal-control-asistencias');
   modal.style.display = 'block';
   // Fecha por defecto: hoy
-  controlFecha = new Date().toISOString().split('T')[0];
+  controlFecha = isoLocal(new Date());
   document.getElementById('control-fecha').value = controlFecha;
   controlCambios = {};
   await renderControlAsistencias();
@@ -6184,7 +6254,7 @@ async function exportarRosterCompleto() {
       return [t.nombre, t.puesto||'', t.fecha_ingreso||'', t.nss||'', anios, diasVacacionesPorLey(anios), t.activo?'Sí':'No'];
     })
   ];
-  descargarCSV(`roster_${clienteEmpresa}_${hoy.toISOString().slice(0,10)}`, filas);
+  descargarCSV(`roster_${clienteEmpresa}_${isoLocal(hoy)}`, filas);
 }
 
 async function exportarAsistenciasTrabajador() {
@@ -6239,7 +6309,7 @@ async function exportarAsistenciasTrabajador() {
 }
 
 async function exportarAsistenciasDia() {
-  const fecha = controlFecha || new Date().toISOString().split('T')[0];
+  const fecha = controlFecha || isoLocal(new Date());
   const [{ data: trabs }, { data: asist }] = await Promise.all([
     selectProxy('trabajadores','id,nombre,puesto',{activo:true},{order:{campo:'nombre',asc:true}}),
     selectProxy('asistencias','trabajador_id,status,hora_entrada,hora_salida,notas',{fecha}),
@@ -6293,7 +6363,7 @@ async function exportarAsistenciasGrupal() {
   const hoy = new Date();
   const anio = hoy.getFullYear(), mes = hoy.getMonth()+1;
   const desde = `${anio}-${String(mes).padStart(2,'0')}-01`;
-  const hasta  = new Date(anio,mes,0).toISOString().split('T')[0];
+  const hasta  = isoLocal(new Date(anio,mes,0));
   try {
     const { data: sesData } = await sb.auth.getSession();
     const tok = sesData?.session?.access_token || '';
@@ -6386,7 +6456,7 @@ async function exportarExpedienteIndividual() {
   const hoy = new Date();
   const anio = hoy.getFullYear();
   const desde = `${anio}-01-01`;
-  const hasta  = hoy.toISOString().split('T')[0];
+  const hasta  = isoLocal(hoy);
 
   try {
     const { data: sesData } = await sb.auth.getSession();
@@ -6501,7 +6571,7 @@ async function exportarExpedienteIndividual() {
       ['Folio', 'Fecha jornada', 'Tipo', 'Hora declarada por dispositivo', 'Sello de servidor', 'Fuente', 'Anula folio', 'Motivo',
        'Foto', 'Archivo de foto (storage: checadas)', 'SHA-256 de la foto'],
     ];
-    const FOTO_EST = { tomada:'Sí', sin_camara:'No — sin cámara', permiso_denegado:'No — permiso denegado', sin_consentimiento:'No — no autorizó', error:'No — falló' };
+    const FOTO_EST = { tomada:'Sí', sin_camara:'No — sin cámara', permiso_denegado:'No — permiso denegado', sin_consentimiento:'No — no autorizó', error:'No — falló', sin_conexion:'No — checada sin conexión' };
     for (const dia of Object.keys(marcs).sort()) {
       for (const m of marcs[dia]) {
         filasMarc.push([
@@ -6548,7 +6618,7 @@ async function exportarConstanciaArt804(trabajadorId) {
   const hoy = new Date();
   const anio = hoy.getFullYear(), mes = hoy.getMonth()+1;
   const desde = `${anio}-${String(mes).padStart(2,'0')}-01`;
-  const hasta  = new Date(anio,mes,0).toISOString().split('T')[0];
+  const hasta  = isoLocal(new Date(anio,mes,0));
   try {
     const { data: sesData } = await sb.auth.getSession();
     const tok = sesData?.session?.access_token || '';
@@ -7258,11 +7328,248 @@ async function guardarFotoModo() {
   document.getElementById('foto-modo-ayuda').textContent = '✓ Guardado. ' + AYUDA_FOTO[modo];
 }
 
+// ════════════════════════════════════════════
+// REGISTRO ELECTRÓNICO DE JORNADA (STPS, DOF 16-12-2026)
+// Exportación CSV/JSON/PDF, datos del patrón, solicitudes de corrección del
+// trabajador (15 días) y vinculación a Telegram. Cálculos en
+// assets/js/jornada-stps.js (los comparte el bot de Telegram).
+// Tablas: migración 20261217000000_registro_jornada_stps.sql.
+// ════════════════════════════════════════════
+let _stpsSolicitudes = [];
+function abrirModalSTPS() {
+  const hoy = new Date();
+  const ini = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  if (!document.getElementById('stps-desde').value) document.getElementById('stps-desde').value = isoLocal(ini);
+  if (!document.getElementById('stps-hasta').value) document.getElementById('stps-hasta').value = isoLocal(hoy);
+  document.getElementById('stps-alcance').value = trabajadorActual ? 'uno' : 'todos';
+  document.getElementById('modal-stps').classList.add('show');
+  tabSTPS('exportar');
+  cargarSolicitudesCorreccion();
+  cargarPatronSTPS();
+}
+function cerrarModalSTPS() {
+  document.getElementById('modal-stps').classList.remove('show');
+}
+function tabSTPS(t) {
+  for (const k of ['exportar','correcciones','patron','telegram']) {
+    document.getElementById('stps-panel-' + k).style.display = k === t ? 'block' : 'none';
+    document.getElementById('stps-tab-' + k).className = 'btn btn-sm' + (k === t ? '' : ' btn-outline');
+  }
+  if (t === 'telegram') estadoTelegramCliente();
+}
+
+async function cargarPatronSTPS() {
+  const { data, error } = await sb.from('checador_config').select('razon_social,registro_patronal').eq('cliente_rfc', clienteRFC).maybeSingle();
+  if (error) { document.getElementById('stps-patron-msg').textContent = 'Falta aplicar la migración del registro de jornada.'; return; }
+  document.getElementById('stps-razon').value = data?.razon_social || clienteEmpresa || '';
+  document.getElementById('stps-regpat').value = data?.registro_patronal || '';
+}
+async function guardarPatronSTPS() {
+  const razon = document.getElementById('stps-razon').value.trim();
+  const reg = document.getElementById('stps-regpat').value.trim().toUpperCase().replace(/[\s-]/g, '');
+  const msg = document.getElementById('stps-patron-msg');
+  if (reg && !/^[A-Z0-9]{8,11}$/.test(reg)) { msg.textContent = 'El registro patronal debe tener de 8 a 11 letras o números.'; msg.style.color = '#dc2626'; return; }
+  const { error } = await sb.from('checador_config')
+    .upsert({ cliente_rfc: clienteRFC, razon_social: razon || null, registro_patronal: reg || null }, { onConflict: 'cliente_rfc' });
+  msg.style.color = error ? '#dc2626' : '#16a34a';
+  msg.textContent = error ? 'No se pudo guardar. ¿Ya se aplicó la migración del registro de jornada?' : '✓ Guardado';
+}
+
+async function exportarRegistroSTPS(formato) {
+  const msg = document.getElementById('stps-export-msg');
+  const desde = document.getElementById('stps-desde').value, hasta = document.getElementById('stps-hasta').value;
+  if (!desde || !hasta || hasta < desde) { msg.textContent = 'Revise el periodo.'; msg.style.color = '#dc2626'; return; }
+  const uno = document.getElementById('stps-alcance').value === 'uno';
+  if (uno && !trabajadorActual) { msg.textContent = 'Seleccione primero a un trabajador en la lista.'; msg.style.color = '#dc2626'; return; }
+  msg.style.color = 'var(--ink3)'; msg.textContent = 'Generando…';
+  try {
+    const { data: sd } = await sb.auth.getSession();
+    const tok = sd?.session?.access_token || '';
+    const payload = { desde, hasta, incluir_bajas: true };
+    if (clienteRFC) payload.cliente_rfc = clienteRFC;
+    if (uno) payload.trabajador_id = trabajadorActual.id;
+    const rep = await pedirReporteAsistencias(payload, tok);
+    const patron = rep.patron || { rfc: rfcImpreso() };
+    patron.rfc ||= rfcImpreso();
+    patron.razon_social ||= clienteEmpresa || '';
+    const exentos = (rep.trabajadores || []).filter(t => t.registro_exento);
+    rep.trabajadores = (rep.trabajadores || []).filter(t => !t.registro_exento);
+    const filas = JornadaSTPS.filasRegistro(rep, patron, isoLocal(new Date()));
+    const sinCurp = (rep.trabajadores || []).filter(t => !t.curp).length;
+    const base = `registro_jornada_${rfcImpreso()}_${desde}_${hasta}`;
+    if (formato === 'csv') {
+      descargarBlob(base + '.csv', JornadaSTPS.aCSV(filas), 'text/csv;charset=utf-8;');
+    } else if (formato === 'json') {
+      const j = JornadaSTPS.aJSON(filas, { patron, periodo: { desde, hasta },
+        trabajadores_exceptuados: exentos.map(t => ({ nombre: t.nombre, puesto: t.puesto })) });
+      descargarBlob(base + '.json', JSON.stringify(j, null, 2), 'application/json');
+    } else {
+      imprimirRegistroSTPS(filas, patron, desde, hasta, exentos);
+    }
+    const avisos = [];
+    if (sinCurp) avisos.push(`${sinCurp} trabajador(es) sin CURP capturada (dato obligatorio).`);
+    if (!patron.registro_patronal) avisos.push('Falta el registro patronal (pestaña «Datos del patrón»).');
+    if (exentos.length) avisos.push(`${exentos.length} exceptuado(s) del registro no se incluyen.`);
+    msg.style.color = avisos.length ? '#b45309' : '#16a34a';
+    msg.innerHTML = `✓ ${filas.length} renglones.` + (avisos.length ? '<br>⚠️ ' + avisos.map(escHtmlMarc).join('<br>⚠️ ') : '');
+  } catch (e) {
+    msg.style.color = '#dc2626'; msg.textContent = 'No se pudo generar: ' + (e.message || e);
+  }
+}
+function descargarBlob(nombre, contenido, tipo) {
+  const blob = new Blob([contenido], { type: tipo });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nombre;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function imprimirRegistroSTPS(filas, patron, desde, hasta, exentos) {
+  const e = escHtmlMarc;
+  const sem = JornadaSTPS.semanas(filas);
+  const cols = ['fecha','dia','trabajador','curp','puesto','modalidad','hora_inicio','hora_termino','descansos','horas_ordinarias','horas_extra','incidencia','origen','registro_sin_conexion','correcciones'];
+  const nombres = Object.fromEntries(JornadaSTPS.COLUMNAS);
+  const w = window.open('', '_blank');
+  if (!w) { alert('Permita las ventanas emergentes para imprimir.'); return; }
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Registro electrónico de jornada</title>
+  <style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:9px;color:#111}h1{font-size:14px;margin:0 0 4px}
+  table{border-collapse:collapse;width:100%;margin-top:8px}th,td{border:1px solid #999;padding:2px 4px;text-align:left;vertical-align:top}
+  th{background:#e5e7eb}.m{color:#555;font-size:9px;line-height:1.5}</style></head><body>
+  <h1>Registro electrónico de la jornada laboral</h1>
+  <div class="m"><strong>${e(patron.razon_social || '')}</strong> · RFC ${e(patron.rfc || '')} · Registro patronal ${e(patron.registro_patronal || '—')}<br>
+  Periodo: ${e(desde)} al ${e(hasta)} · Generado: ${e(new Date().toLocaleString('es-MX'))} · Art. 132 fr. XXXIV LFT; Disposiciones STPS (DOF 16-12-2026).<br>
+  Fecha y hora generadas por el servidor; los registros no se pueden borrar y cada corrección conserva el valor original y su motivo.</div>
+  <table><thead><tr>${cols.map(c => `<th>${e(nombres[c])}</th>`).join('')}</tr></thead><tbody>
+  ${filas.map(f => `<tr>${cols.map(c => `<td>${e(f[c])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <h1 style="margin-top:14px;">Total semanal</h1>
+  <table><thead><tr><th>Trabajador</th><th>Semana (lunes)</th><th>Horas trabajadas</th><th>Horas extra</th><th>Jornada máxima del año</th><th>Observación</th></tr></thead><tbody>
+  ${sem.map(x => `<tr><td>${e(x.trabajador)}</td><td>${e(x.semana)}</td><td>${x.horas_trabajadas}</td><td>${x.horas_extra}</td><td>${x.tope_semanal} h</td><td>${x.excede_tope ? 'Las horas ordinarias rebasan la jornada máxima semanal' : ''}</td></tr>`).join('')}
+  </tbody></table>
+  ${exentos.length ? `<p class="m">Exceptuados del registro (confianza / dirección): ${exentos.map(t => e(t.nombre)).join(', ')}. La excepción no los exime de los límites de jornada, descansos ni tiempo extra.</p>` : ''}
+  <script>window.onload=()=>window.print()<\/script></body></html>`);
+  w.document.close();
+}
+
+// ── Solicitudes de corrección del trabajador ──
+async function cargarSolicitudesCorreccion() {
+  const lista = document.getElementById('stps-correcciones-lista');
+  const { data, error } = await sb.from('solicitudes_correccion_jornada')
+    .select('id,trabajador_id,fecha,descripcion,origen,estado,respuesta,creada_ts,resuelta_ts')
+    .eq('cliente_rfc', clienteRFC).order('creada_ts', { ascending: false }).limit(100);
+  if (error) { lista.innerHTML = '<div style="color:var(--ink3);font-size:12px;">Falta aplicar la migración del registro de jornada.</div>'; pintarBadgeSTPS(0); return; }
+  _stpsSolicitudes = data || [];
+  const nombres = {};
+  for (const t of [...(trabajadores || []), ...(trabajadoresBaja || [])]) nombres[t.id] = t.nombre;
+  const pend = _stpsSolicitudes.filter(x => x.estado === 'pendiente');
+  pintarBadgeSTPS(pend.length);
+  if (!_stpsSolicitudes.length) { lista.innerHTML = '<div style="color:var(--ink3);font-size:12px;padding:10px;">No hay solicitudes de corrección.</div>'; return; }
+  const e = escHtmlMarc;
+  lista.innerHTML = _stpsSolicitudes.map(x => {
+    const nom = e(nombres[x.trabajador_id] || 'Trabajador');
+    const cab = `<div style="font-size:12px;"><strong>${nom}</strong> · día ${e(x.fecha)} · ${e(x.origen)} · pedida ${e(new Date(x.creada_ts).toLocaleString('es-MX'))}</div>
+      <div style="font-size:12.5px;margin:4px 0;">“${e(x.descripcion)}”</div>`;
+    if (x.estado !== 'pendiente') {
+      return `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;opacity:.75;">${cab}
+        <div style="font-size:12px;color:${x.estado === 'aceptada' ? '#166534' : '#991b1b'};">${x.estado === 'aceptada' ? '✓ Aceptada' : '✗ Rechazada'}: ${e(x.respuesta || '')}</div></div>`;
+    }
+    return `<div style="border:1px solid #fca5a5;background:#fff7f7;border-radius:8px;padding:8px 10px;margin-bottom:8px;">${cab}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;">
+        <select id="scj-tipo-${x.id}" style="font-size:12px;padding:4px;">
+          <option value="">Sin agregar checada</option><option value="entrada">Agregar entrada</option>
+          <option value="salida">Agregar salida</option><option value="inicio_pausa">Agregar inicio de pausa</option>
+          <option value="fin_pausa">Agregar fin de pausa</option></select>
+        <input type="time" id="scj-hora-${x.id}" style="font-size:12px;padding:4px;">
+      </div>
+      <input type="text" id="scj-resp-${x.id}" maxlength="500" placeholder="Respuesta para el trabajador (obligatoria)" style="width:100%;margin-top:6px;font-size:12px;padding:5px;box-sizing:border-box;">
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <button class="btn btn-primary btn-sm" onclick="resolverCorreccion(${x.id}, true)">✓ Aceptar</button>
+        <button class="btn btn-outline btn-sm" onclick="resolverCorreccion(${x.id}, false)">✗ Rechazar</button>
+        <button class="btn btn-outline btn-sm" onclick="verDiaCorreccion('${x.trabajador_id}','${x.fecha}')">Ver el día</button>
+      </div></div>`;
+  }).join('');
+}
+function pintarBadgeSTPS(n) {
+  for (const id of ['stps-badge', 'stps-tab-badge']) {
+    const b = document.getElementById(id);
+    if (!b) continue;
+    b.textContent = n ? String(n) : '';
+    b.style.display = n ? 'inline' : 'none';
+  }
+}
+async function resolverCorreccion(id, aceptar) {
+  const resp = (document.getElementById('scj-resp-' + id)?.value || '').trim();
+  const tipo = document.getElementById('scj-tipo-' + id)?.value || null;
+  const hora = document.getElementById('scj-hora-' + id)?.value || null;
+  if (resp.length < 3) { alert('Escriba la respuesta para el trabajador.'); return; }
+  if (aceptar && tipo && !hora) { alert('Indique la hora de la checada que se agrega.'); return; }
+  const { error } = await sb.rpc('resolver_correccion_jornada', {
+    p_id: id, p_aceptar: aceptar, p_respuesta: resp, p_tipo: aceptar ? (tipo || null) : null, p_hora: aceptar && tipo ? hora : null,
+  });
+  if (error) { alert('No se pudo resolver: ' + (error.message || error)); return; }
+  // Aviso al trabajador por Telegram (si está vinculado); no bloquea
+  try {
+    const { data: sd } = await sb.auth.getSession();
+    fetch('/api/telegram-vincular', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (sd?.session?.access_token || '') },
+      body: JSON.stringify({ accion: 'avisar_correccion', cliente_rfc: clienteRFC, solicitud_id: id }) }).catch(() => {});
+  } catch (_) {}
+  await cargarSolicitudesCorreccion();
+  if (trabajadorActual) await cargarMes();
+}
+async function verDiaCorreccion(tid, fecha) {
+  const t = [...(trabajadores || []), ...(trabajadoresBaja || [])].find(x => x.id === tid);
+  if (!t) { alert('El trabajador no está en la página actual de la lista.'); return; }
+  cerrarModalSTPS();
+  if (typeof seleccionarTrabajador === 'function') await seleccionarTrabajador(tid);
+  mesActual = new Date(fecha + 'T12:00:00');
+  await cargarMes();
+  abrirModalDia(fecha);
+}
+
+// ── Telegram del trabajador ──
+async function llamarTelegramVincular(cuerpo) {
+  const { data: sd } = await sb.auth.getSession();
+  const resp = await fetch('/api/telegram-vincular', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (sd?.session?.access_token || '') },
+    body: JSON.stringify({ cliente_rfc: clienteRFC, ...cuerpo }) });
+  const j = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(j.error || ('Error ' + resp.status));
+  return j;
+}
+async function vincularTelegram() {
+  if (!trabajadorActual) { alert('Seleccione primero a un trabajador.'); return; }
+  try {
+    const est = await llamarTelegramVincular({ accion: 'estado', trabajador_id: trabajadorActual.id });
+    if (est.vinculado) {
+      if (!confirm(`${trabajadorActual.nombre} ya tiene Telegram vinculado (desde ${new Date(est.vinculado_ts).toLocaleDateString('es-MX')}).\n\n¿Desvincularlo? (por ejemplo, si cambió de teléfono). Después puede generar un código nuevo.`)) return;
+      await llamarTelegramVincular({ accion: 'desvincular', trabajador_id: trabajadorActual.id });
+      alert('Listo: Telegram desvinculado.'); return;
+    }
+    const r = await llamarTelegramVincular({ accion: 'generar', trabajador_id: trabajadorActual.id });
+    const texto = `Hola ${trabajadorActual.nombre.split(' ')[0]}: para consultar tus checadas, vacaciones y aguinaldo en Telegram abre ${r.enlace || 'el bot de la empresa'}` +
+      (r.enlace ? '' : ` y escribe /vincular ${r.codigo}`) + `. El código ${r.codigo} vence en 24 horas y solo sirve una vez.`;
+    prompt('Código generado. Copie este mensaje y envíeselo al trabajador:', texto);
+  } catch (e) {
+    alert('No se pudo vincular Telegram: ' + (e.message || e));
+  }
+}
+async function estadoTelegramCliente() {
+  const box = document.getElementById('stps-telegram-estado');
+  try {
+    const r = await llamarTelegramVincular({ accion: 'resumen' });
+    box.textContent = r.configurado
+      ? `Bot: @${r.bot || '—'} · ${r.vinculados} trabajador(es) vinculados.`
+      : 'El bot todavía no está configurado en el servidor (falta la variable TELEGRAM_BOT_TOKEN en Netlify).';
+  } catch (e) { box.textContent = 'No se pudo consultar el estado del bot.'; }
+}
+// Contador de solicitudes pendientes al cargar la página (no bloquea)
+setTimeout(() => { if (clienteRFC) cargarSolicitudesCorreccion().catch(() => {}); }, 2500);
+
 function escHtmlMarc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 }
 const TIPO_MARC_LABEL = { entrada:'🌅 Entrada', inicio_pausa:'☕ Inicio de pausa', fin_pausa:'💪 Fin de pausa', salida:'🌇 Salida', anulacion:'⛔ Anulación' };
-const FOTO_ESTADO_LABEL = { sin_camara:'sin cámara', permiso_denegado:'permiso de cámara denegado', sin_consentimiento:'no autorizó foto', error:'falló la foto' };
+const FOTO_ESTADO_LABEL = { sin_camara:'sin cámara', permiso_denegado:'permiso de cámara denegado', sin_consentimiento:'no autorizó foto', error:'falló la foto', sin_conexion:'tomada sin conexión' };
 async function pintarMarcacionesDia(fecha) {
   const box = document.getElementById('dia-marcaciones');
   if (!box) return;
@@ -7758,6 +8065,72 @@ async function guardarPinChecador(trabajadorId, pinVal) {
     <div style="padding:14px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;">
       <button class="btn btn-outline" onclick="exportarAsistenciasDia()">📥 Exportar este día</button>
       <button class="btn btn-primary" onclick="guardarControlAsistencias()">💾 Guardar todos los cambios</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL: REGISTRO ELECTRÓNICO DE JORNADA (STPS, DOF 16-12-2026) ══ -->
+<div class="modal-overlay" id="modal-stps">
+  <div class="modal-box" style="max-width:760px;width:96%;">
+    <h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px;">🗂️ Registro electrónico de jornada
+      <button class="btn btn-outline btn-sm" onclick="cerrarModalSTPS()">✕</button></h3>
+    <div style="font-size:12px;color:var(--ink3);line-height:1.55;margin-bottom:12px;">
+      Art. 132 fr. XXXIV LFT y disposiciones de la STPS (DOF 16-12-2026). Cada checada queda con fecha y hora del servidor, no se puede borrar
+      y toda corrección deja rastro con su motivo. El trabajador puede consultar sus registros y pedir corrección dentro de 15 días.
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+      <button class="btn btn-sm" id="stps-tab-exportar" onclick="tabSTPS('exportar')">📤 Exportar</button>
+      <button class="btn btn-sm btn-outline" id="stps-tab-correcciones" onclick="tabSTPS('correcciones')">✍️ Solicitudes de corrección <span id="stps-tab-badge"></span></button>
+      <button class="btn btn-sm btn-outline" id="stps-tab-patron" onclick="tabSTPS('patron')">🏢 Datos del patrón</button>
+      <button class="btn btn-sm btn-outline" id="stps-tab-telegram" onclick="tabSTPS('telegram')">📲 Telegram</button>
+    </div>
+
+    <div id="stps-panel-exportar">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="field"><label>Desde</label><input type="date" id="stps-desde"></div>
+        <div class="field"><label>Hasta</label><input type="date" id="stps-hasta"></div>
+      </div>
+      <div class="field">
+        <label>Trabajadores</label>
+        <select id="stps-alcance">
+          <option value="todos">Todos (incluye bajas del periodo)</option>
+          <option value="uno">Solo el trabajador seleccionado</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" onclick="exportarRegistroSTPS('csv')">⬇️ CSV</button>
+        <button class="btn btn-outline btn-sm" onclick="exportarRegistroSTPS('json')">⬇️ JSON</button>
+        <button class="btn btn-outline btn-sm" onclick="exportarRegistroSTPS('pdf')">🖨️ PDF</button>
+      </div>
+      <div id="stps-export-msg" style="font-size:12px;margin-top:10px;line-height:1.5;"></div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:10px;line-height:1.5;">
+        Incluye por día: hora de inicio y término, periodos de descanso, horas ordinarias y extra, incidencias, origen del registro,
+        sellos de servidor, checadas tomadas sin conexión y correcciones con su motivo. Al final, el total semanal contra la jornada
+        máxima del año (48 h en 2026, 46 en 2027, 44 en 2028, 42 en 2029 y 40 desde 2030).
+      </div>
+    </div>
+
+    <div id="stps-panel-correcciones" style="display:none;">
+      <div id="stps-correcciones-lista" style="max-height:420px;overflow-y:auto;"></div>
+    </div>
+
+    <div id="stps-panel-patron" style="display:none;">
+      <div class="field"><label>Nombre o razón social</label><input type="text" id="stps-razon" maxlength="200"></div>
+      <div class="field"><label>Registro patronal IMSS</label><input type="text" id="stps-regpat" maxlength="20" style="text-transform:uppercase;" placeholder="Ej. Y1234567101"></div>
+      <button class="btn btn-primary btn-sm" onclick="guardarPatronSTPS()">Guardar</button>
+      <span id="stps-patron-msg" style="font-size:12px;margin-left:8px;"></span>
+      <div style="font-size:11px;color:var(--ink3);margin-top:8px;">Se imprimen en cada renglón del registro junto con el RFC.</div>
+    </div>
+
+    <div id="stps-panel-telegram" style="display:none;font-size:12.5px;line-height:1.6;color:var(--ink2);">
+      <p>Cada trabajador puede consultar en Telegram sus checadas, sus vacaciones, su aguinaldo estimado y pedir correcciones. También recibe un aviso cada vez que checa.</p>
+      <ol style="padding-left:18px;margin:8px 0;">
+        <li>Seleccione al trabajador en la lista y pulse <strong>📲 Telegram</strong> (junto a «Editar»).</li>
+        <li>Se genera un código de un solo uso, válido 24 horas.</li>
+        <li>El trabajador abre el enlace o le escribe el código al bot. Desde ese momento solo ve su propia información.</li>
+      </ol>
+      <div id="stps-telegram-estado" style="font-size:12px;color:var(--ink3);"></div>
     </div>
   </div>
 </div>

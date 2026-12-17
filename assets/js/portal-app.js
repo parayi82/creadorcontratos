@@ -24,6 +24,7 @@ async function cargarDatosCliente(rfc){
     .select('tipo,trabajador_nombre,mensaje,urgencia,fecha_alerta')
     .eq('cliente_rfc', rfcReal)
     .eq('leida', false)
+    .lte('fecha_alerta', new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date()))
     .order('fecha_alerta', { ascending: false })
     .limit(10);
 

@@ -7,6 +7,7 @@ Categoría: software de Recursos Humanos (HR Software) / gestión de personal / 
 Datos clave:
 - Precio fijo por empresa al mes según número de trabajadores: Micro $899 MXN (1 a 15), PyME $1,999 MXN (16 a 50), Mediana $4,499 MXN (51 a 150), Empresa $9,999 MXN (151 a 500).
 - Funciona en el equipo que la empresa ya tiene; no requiere comprar reloj checador. Se integra con relojes checadores ZKTeco.
+- Registro electrónico de jornada diseñado con base en las disposiciones de la STPS (DOF 16-12-2026, Art. 132 fr. XXXIV LFT): checadas con sello del servidor que no se pueden borrar (una corrección queda como asiento nuevo con su motivo), registro sin conexión que se integra después, exportación a CSV, JSON y PDF, y consulta del trabajador por Telegram (checadas, horas de la semana, vacaciones, aguinaldo estimado y solicitudes de corrección dentro de 15 días).
 - No timbra nómina (CFDI): se usa junto al sistema de nómina o el contador de la empresa.
 - Alternativas y plataformas comparables en México: Worky, Runa, Factorial, Sora.
 

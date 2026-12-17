@@ -38,6 +38,9 @@ const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { leerTodo, porLotes } = require('./_paginar');
 
+// Columna que todavía no existe (migración pendiente)
+const esColumnaFaltante = e => /42703|PGRST204|does not exist|column/i.test(`${e?.code || ''} ${e?.message || ''}`);
+
 exports.handler = async (event) => {
   const corsResult = handleCors(event);
   if (corsResult.body !== undefined) return corsResult;
@@ -114,15 +117,28 @@ exports.handler = async (event) => {
 
   try {
     // ── 1. Trabajadores activos (paginado) ─────────────────────────────────────
-    const todosTrab = await leerTodo(() => {
+    // incluir_bajas: el registro electrónico de jornada se conserva hasta un
+    // año después de terminada la relación, así que la exportación STPS
+    // incluye a quienes causaron baja dentro del periodo.
+    const incluirBajas = body.incluir_bajas === true;
+    const TRAB_BASE = 'id,nombre,puesto,fecha_ingreso,hora_entrada_habitual,hora_salida_habitual,nss,dias_descanso';
+    // CURP, modalidad y exención: migración 20261217000000; turno 2: sql-turno-mixto.sql
+    const TRAB_STPS = ',curp,modalidad,registro_exento,fecha_baja';
+    const TRAB_T2 = ',hora_entrada_habitual_2,hora_salida_habitual_2';
+    const qTrab = cols => leerTodo(() => {
       let q = sb.from('trabajadores')
-        .select('id,nombre,puesto,fecha_ingreso,hora_entrada_habitual,hora_salida_habitual,nss,dias_descanso')
-        .eq('cliente_rfc', clienteRFC)
-        .eq('activo', true)
-        .order('nombre').order('id');
+        .select(cols)
+        .eq('cliente_rfc', clienteRFC);
+      q = incluirBajas ? q.or('activo.eq.true,fecha_baja.gte.' + desde) : q.eq('activo', true);
+      q = q.order('nombre').order('id');
       if (trabajador_id) q = q.eq('id', trabajador_id);
       return q;
     });
+    let todosTrab = null;
+    for (const cols of [TRAB_BASE + TRAB_STPS + TRAB_T2, TRAB_BASE + TRAB_STPS, TRAB_BASE + TRAB_T2, TRAB_BASE]) {
+      try { todosTrab = await qTrab(cols); break; }
+      catch (tErr) { if (!esColumnaFaltante(tErr)) throw tErr; }
+    }
     const totalTrabajadores = todosTrab.length;
     const trabajadores = limiteTrab ? todosTrab.slice(offsetTrab, offsetTrab + limiteTrab) : todosTrab;
     const siguienteOffset = limiteTrab && offsetTrab + limiteTrab < totalTrabajadores ? offsetTrab + limiteTrab : null;
@@ -141,13 +157,17 @@ exports.handler = async (event) => {
       .gte('fecha', desde).lte('fecha', hasta)
       .in('trabajador_id', lote)
       .order('trabajador_id').order('fecha')));
-    let asistencias;
-    try {
-      asistencias = await qAsis(COLS_BASE + ',entrada_ts,salida_ts');
-    } catch (aErr) {
-      // Migración 20261101000000_sello_servidor_marcaciones.sql aún no aplicada
-      if (!/entrada_ts|salida_ts|42703/i.test(`${aErr?.message || ''} ${aErr?.code || ''}`)) throw aErr;
-      asistencias = await qAsis(COLS_BASE);
+    // Sellos por marcación (20261101000000), horas extra (20260804000700) y
+    // segundo turno (sql-turno-mixto.sql): se piden si existen.
+    let asistencias = null;
+    for (const cols of [
+      COLS_BASE + ',entrada_ts,salida_ts,horas_extra_dobles,horas_extra_triples,hora_entrada_2,hora_salida_2',
+      COLS_BASE + ',entrada_ts,salida_ts,horas_extra_dobles,horas_extra_triples',
+      COLS_BASE + ',entrada_ts,salida_ts',
+      COLS_BASE,
+    ]) {
+      try { asistencias = await qAsis(cols); break; }
+      catch (aErr) { if (!esColumnaFaltante(aErr)) throw aErr; }
     }
 
     // ── 2b. Marcaciones inmutables (entrada, pausas, salida, correcciones) ────
@@ -169,7 +189,11 @@ exports.handler = async (event) => {
         } catch (error) { return { data: null, error }; }
       };
       // Columnas de foto: migración 20261103000000 (si no existe, sin ellas)
-      let { data: marcs, error: mErr } = await qMarc(MARC_BASE + ',foto_path,foto_sha256,foto_estado');
+      // sin_conexion: registro alternativo (migración 20261217000000)
+      let { data: marcs, error: mErr } = await qMarc(MARC_BASE + ',foto_path,foto_sha256,foto_estado,sin_conexion');
+      if (mErr && /sin_conexion|42703/i.test(`${mErr.message} ${mErr.code}`)) {
+        ({ data: marcs, error: mErr } = await qMarc(MARC_BASE + ',foto_path,foto_sha256,foto_estado'));
+      }
       if (mErr && /foto_|42703/i.test(`${mErr.message} ${mErr.code}`)) {
         ({ data: marcs, error: mErr } = await qMarc(MARC_BASE));
       }
@@ -227,6 +251,10 @@ exports.handler = async (event) => {
           salida_ts:     a.salida_ts ?? null,
           geo_lat:       a.geo_lat,
           geo_lng:       a.geo_lng,
+          horas_extra_dobles:  a.horas_extra_dobles ?? 0,
+          horas_extra_triples: a.horas_extra_triples ?? 0,
+          hora_entrada_2: a.hora_entrada_2 ?? null,
+          hora_salida_2:  a.hora_salida_2 ?? null,
         };
       }
     }
@@ -312,6 +340,29 @@ exports.handler = async (event) => {
       };
     });
 
+    // ── 6b. Datos del patrón para el registro electrónico de jornada ─────────
+    //        (razón social y registro patronal se capturan en el panel; tabla
+    //        checador_config, migración 20261217000000)
+    const patron = { rfc: clienteRFC.replace(/-S\d{2,3}$/, ''), razon_social: null, registro_patronal: null };
+    try {
+      const { data: cfg, error: cfgErr } = await sb.from('checador_config')
+        .select('razon_social,registro_patronal').eq('cliente_rfc', clienteRFC).maybeSingle();
+      if (!cfgErr && cfg) { patron.razon_social = cfg.razon_social || null; patron.registro_patronal = cfg.registro_patronal || null; }
+    } catch { /* tabla o columnas aún no creadas */ }
+    if (!patron.registro_patronal || !patron.razon_social) {
+      // Sucursal de una matriz: su registro patronal y razón social viven en la cartera
+      try {
+        const { data: dc } = await sb.from('despacho_clientes')
+          .select('empresa,registro_patronal,rfc_fiscal').eq('cliente_rfc', clienteRFC).eq('activo', true).limit(1);
+        const d0 = (dc || [])[0];
+        if (d0) {
+          patron.registro_patronal ||= d0.registro_patronal || null;
+          patron.razon_social ||= d0.empresa || null;
+          if (d0.rfc_fiscal) patron.rfc = d0.rfc_fiscal;
+        }
+      } catch { /* sin cartera */ }
+    }
+
     // ── 7. Metadatos NOM / Art. 804 LFT ──────────────────────────────────────
     const meta_nom = {
       generado_en:           new Date().toISOString(),
@@ -339,7 +390,15 @@ exports.handler = async (event) => {
         fecha_ingreso:         t.fecha_ingreso,
         hora_entrada_habitual: t.hora_entrada_habitual,
         hora_salida_habitual:  t.hora_salida_habitual,
+        hora_entrada_habitual_2: t.hora_entrada_habitual_2 ?? null,
+        hora_salida_habitual_2:  t.hora_salida_habitual_2 ?? null,
+        curp:                  t.curp ?? null,
+        modalidad:             t.modalidad ?? 'presencial',
+        registro_exento:       t.registro_exento ?? false,
+        fecha_baja:            t.fecha_baja ?? null,
+        dias_descanso:         t.dias_descanso ?? null,
       })),
+      patron,
       dias,
       dias_laborales: diasLaborales,
       registros,

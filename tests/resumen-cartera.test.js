@@ -137,8 +137,10 @@ async function test(nombre, fn) {
   DB.asistencias.push({ id: 'z1', cliente_rfc: 'ZZZ010101ZZ9', status: 'falta_injustificada', fecha: mesAct + '-01' });
   DB.documentos_expediente.push({ id: 'x1', cliente_rfc: 'BBB010101BB2', trabajador_id: 's1', tipo: 'contrato_indeterminado', fecha: mesAct + '-02' });
   DB.documentos_expediente.push({ id: 'x2', cliente_rfc: 'BBB010101BB2', trabajador_id: 's1', tipo: 'carta_recomendacion', fecha: mesAct + '-02' });
-  DB.alertas_laborales.push({ id: 'l1', cliente_rfc: 'BBB010101BB2', urgencia: 'alta', resuelta: false, leida: false });
-  DB.alertas_laborales.push({ id: 'l2', cliente_rfc: 'BBB010101BB2', urgencia: 'media', resuelta: true, leida: false });
+  DB.alertas_laborales.push({ id: 'l1', cliente_rfc: 'BBB010101BB2', urgencia: 'alta', resuelta: false, leida: false, fecha_alerta: '2026-01-05' });
+  DB.alertas_laborales.push({ id: 'l2', cliente_rfc: 'BBB010101BB2', urgencia: 'media', resuelta: true, leida: false, fecha_alerta: '2026-01-05' });
+  // Programada a futuro (p. ej. aviso de fin de contrato de prueba): todavía no cuenta
+  DB.alertas_laborales.push({ id: 'l3', cliente_rfc: 'BBB010101BB2', urgencia: 'alta', resuelta: false, leida: false, fecha_alerta: '2999-01-01' });
   DB.actas_inasistencia.push({ id: 'k1', cliente_rfc: 'BBB010101BB2', estado: 'provisional' });
   DB.firmas_electronicas.push({ id: 'f1', cliente_rfc: 'AAA010101AA1', estado: 'pendiente', allsign_estado: 'pendiente' });
   DB.firmas_electronicas.push({ id: 'f2', cliente_rfc: 'AAA010101AA1', estado: 'firmado', allsign_estado: 'firmado' });

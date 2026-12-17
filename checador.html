@@ -75,6 +75,11 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);display:
 /* Toast de resultado */
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(120%);background:var(--navy);color:#fff;padding:16px 24px;border-radius:14px;font-size:15px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.25);transition:transform .3s ease;z-index:60;text-align:center;max-width:90vw;}
 .toast.show{transform:translateX(-50%) translateY(0);}
+.conexion{display:none;margin:0 auto 10px;max-width:760px;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:600;line-height:1.5;}
+.conexion.show{display:block;}
+.conexion.off{background:#fef3c7;color:#92400e;border:1px solid #fcd34d;}
+.conexion.rech{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
+.conexion button{margin-left:8px;border:0;background:rgba(0,0,0,.08);color:inherit;font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;font-family:inherit;}
 .toast.ok{background:var(--green);}
 .toast.warn{background:var(--amber);}
 .toast.err{background:var(--red);}
@@ -94,6 +99,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);display:
   <div class="fecha" id="fecha"></div>
 </div>
 
+<div id="conexion" class="conexion" role="status" aria-live="polite"></div>
 <div class="main" id="main">
   <div class="spinner" id="spinner"></div>
 </div>
@@ -221,7 +227,11 @@ async function init(){
   if(!ok){
     setTimeout(async ()=>{
       const ok2 = await intentar();
-      if(!ok2) mostrarLogin();
+      if(ok2) return;
+      // Sin internet la sesión puede no renovarse: si hay instantánea, el
+      // kiosco sigue tomando checadas (registro alternativo) hasta que vuelva.
+      if(!navigator.onLine && restaurarInstantanea(null)){ pintarConexion(); return; }
+      mostrarLogin();
     }, 400);
   }
 }
@@ -321,23 +331,32 @@ async function cargarDatos(){
       .eq('cliente_rfc', clienteRFC).eq('activo', true).order('nombre').order('id'));
   }
   if(res.error){
-    document.getElementById('main').innerHTML = `<div class="empty">No se pudo cargar el roster: ${res.error.message}</div>`;
+    // Sin internet: conservar lo que ya se ve (o la última instantánea) y seguir
+    // tomando checadas en la cola local.
+    if(esErrorDeRed(res.error) && (trabajadores.length || restaurarInstantanea(clienteRFC))){
+      pintarConexion(); render(); return;
+    }
+    document.getElementById('main').innerHTML = `<div class="empty">No se pudo cargar el roster: ${escK(res.error.message)}</div>`;
     return;
   }
-  trabajadores = res.data || [];
 
-  const { data: asisHoy } = await leerTodo(() => sb.from('asistencias')
+  const { data: asisHoy, error: hErr } = await leerTodo(() => sb.from('asistencias')
     .select('id,trabajador_id,status,hora_entrada,hora_salida,fecha')
     .eq('cliente_rfc', clienteRFC).eq('fecha', hoyISO()).order('id'));
-  registrosHoy = {};
-  (asisHoy||[]).forEach(a => { registrosHoy[a.trabajador_id] = a; });
-
   // Turno nocturno: entradas de AYER que siguen abiertas (sin salida) se muestran
   // como "dentro" para poder registrar la salida después de medianoche.
-  const { data: asisAyer } = await leerTodo(() => sb.from('asistencias')
+  const { data: asisAyer, error: yErr } = await leerTodo(() => sb.from('asistencias')
     .select('id,trabajador_id,status,hora_entrada,hora_salida,fecha')
     .eq('cliente_rfc', clienteRFC).eq('fecha', ayerISO())
     .not('hora_entrada','is',null).is('hora_salida', null).order('id'));
+  if((hErr && esErrorDeRed(hErr)) || (yErr && esErrorDeRed(yErr))){
+    // Un registro vacío haría parecer que nadie ha entrado: mejor no tocar nada
+    if(!trabajadores.length) restaurarInstantanea(clienteRFC);
+    pintarConexion(); render(); return;
+  }
+  trabajadores = res.data || [];
+  registrosHoy = {};
+  (asisHoy||[]).forEach(a => { registrosHoy[a.trabajador_id] = a; });
   (asisAyer||[]).forEach(a => {
     if(!registrosHoy[a.trabajador_id]) registrosHoy[a.trabajador_id] = a; // no pisar registro de hoy
   });
@@ -368,6 +387,10 @@ async function cargarDatos(){
     }
   }
 
+  // Checadas tomadas sin conexión que aún no se integran: se ven como hechas
+  leerCola().filter(i => i.cliente_rfc === clienteRFC).forEach(aplicarLocal);
+  guardarInstantanea();
+  pintarConexion();
   render();
 }
 
@@ -614,9 +637,173 @@ async function prepararFoto(fechaJornada){
   if(!f) return { args: { p_foto_estado: 'error' }, error: 'No se pudo tomar la foto' };
   const path = `${clienteRFC}/${trabajadorSel.id}/${fechaJornada}/${uuidLocal()}.jpg`;
   const { error } = await sb.storage.from('checadas').upload(path, f.blob, { contentType: 'image/jpeg', upsert: false });
-  if(error) return { args: { p_foto_estado: 'error' }, error: 'No se pudo subir la foto' };
+  if(error) return { args: { p_foto_estado: 'error' }, error: 'No se pudo subir la foto', red: esErrorDeRed(error) };
   return { args: { p_foto_path: path, p_foto_sha256: f.sha } };
 }
+
+// ── Registro alternativo sin conexión (Disposiciones STPS, Art. 132 fr. XXXIV) ─
+// Si se cae internet, la checada se guarda en este dispositivo con la hora en
+// que ocurrió y se integra sola al volver la conexión (registrar_marcacion con
+// p_sin_conexion = true: queda marcada y con su sello de integración). Lo que
+// el servidor rechace (secuencia, NIP, más de 3 días) se aparta en
+// «rechazadas» para que RH lo capture a mano; nunca se descarta en silencio.
+const COLA_KEY = 'cl_checador_cola_v1';
+const RECH_KEY = 'cl_checador_rechazadas_v1';
+const SNAP_KEY = 'cl_checador_kiosco_v1';
+let sincronizando = false;
+
+function escK(v){ return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function leerLS(k){ try { return JSON.parse(localStorage.getItem(k) || '[]') || []; } catch(_) { return []; } }
+function escribirLS(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(_) { return false; } }
+function leerCola(){ return leerLS(COLA_KEY); }
+function esErrorDeRed(err){
+  if(!navigator.onLine) return true;
+  if(!err) return false;
+  const m = String(err.message || err), code = String(err.code || '');
+  return !code && /fetch|network|load failed|timeout|abort/i.test(m);
+}
+
+// Instantánea del kiosco para poder arrancar sin internet (incluye los NIP,
+// que este dispositivo ya descarga para validar al checar).
+function guardarInstantanea(){
+  escribirLS(SNAP_KEY, { rfc: clienteRFC, empresa: clienteEmpresa, fecha: hoyISO(),
+    tolerancia: toleranciaRetrasoMin, trabajadores, registrosHoy, marcacionesPorTrab,
+    marcacionesOK, fotoConfigOK, fotoModo, consentFoto });
+}
+function restaurarInstantanea(rfc){
+  let s = null; try { s = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch(_) {}
+  if(!s || !s.rfc || (rfc && s.rfc !== rfc) || !Array.isArray(s.trabajadores) || !s.trabajadores.length) return false;
+  clienteRFC = s.rfc; clienteEmpresa = s.empresa || s.rfc;
+  if(typeof s.tolerancia === 'number') toleranciaRetrasoMin = s.tolerancia;
+  trabajadores = s.trabajadores; marcacionesOK = !!s.marcacionesOK;
+  fotoConfigOK = !!s.fotoConfigOK; fotoModo = s.fotoModo || 'apagada'; consentFoto = s.consentFoto || {};
+  // De otro día solo sirven las jornadas que quedaron abiertas (turno nocturno)
+  registrosHoy = {}; marcacionesPorTrab = {};
+  Object.values(s.registrosHoy || {}).forEach(r => {
+    if(r.fecha === hoyISO() || (r.fecha === ayerISO() && r.hora_entrada && !r.hora_salida)) registrosHoy[r.trabajador_id] = r;
+  });
+  Object.entries(s.marcacionesPorTrab || {}).forEach(([tid, l]) => {
+    const v = (l || []).filter(m => m.fecha === hoyISO() || m.fecha === ayerISO());
+    if(v.length) marcacionesPorTrab[tid] = v;
+  });
+  leerCola().filter(i => i.cliente_rfc === clienteRFC).forEach(aplicarLocal);
+  document.getElementById('tb-empresa').textContent = clienteEmpresa;
+  render();
+  return true;
+}
+
+// Refleja en pantalla una checada aún no integrada
+function aplicarLocal(item){
+  const tid = item.trabajador_id, h = String(item.hora_dispositivo || '').slice(11, 19);
+  const ya = (marcacionesPorTrab[tid] || []).some(m => m.id === 'local-' + item.uid);
+  if(ya) return;
+  if(item.tipo === 'entrada'){
+    registrosHoy[tid] = { trabajador_id: tid, fecha: item.fecha, hora_entrada: h, hora_salida: null, status: item.status || 'presente' };
+  } else if(item.tipo === 'salida' && registrosHoy[tid]){
+    registrosHoy[tid] = { ...registrosHoy[tid], hora_salida: h };
+  }
+  (marcacionesPorTrab[tid] ||= []).push({ id: 'local-' + item.uid, trabajador_id: tid, fecha: item.fecha,
+    tipo: item.tipo, anula_id: null, hora_dispositivo: item.hora_dispositivo });
+}
+
+function encolarChecada(args, extra){
+  const item = { uid: uuidLocal(), cliente_rfc: clienteRFC, nombre: trabajadorSel.nombre,
+    trabajador_id: args.p_trabajador_id, tipo: args.p_tipo, fecha: args.p_fecha,
+    hora_dispositivo: args.p_hora_dispositivo, status: args.p_status, creado: new Date().toISOString(),
+    args, ...(extra || {}) };
+  const cola = leerCola(); cola.push(item);
+  if(!escribirLS(COLA_KEY, cola)) return false;
+  aplicarLocal(item);
+  guardarInstantanea();
+  return true;
+}
+
+async function sincronizarCola(){
+  if(sincronizando || !navigator.onLine || !clienteRFC) { pintarConexion(); return; }
+  if(!leerCola().some(i => i.cliente_rfc === clienteRFC)) { pintarConexion(); return; }
+  sincronizando = true;
+  let integradas = 0, rechazadas = 0, red = false;
+  try {
+    const { data: ses } = await sb.auth.getSession(); // renueva el token si venció
+    if(!ses?.session){ red = true; return; }
+    for(;;){
+      const item = leerCola().find(i => i.cliente_rfc === clienteRFC);
+      if(!item) break;
+      let { data, error } = await sb.rpc('registrar_marcacion', { ...item.args, p_sin_conexion: true });
+      if(error && error.code === 'PGRST202'){
+        // Migración del registro alternativo pendiente: la firma anterior no
+        // conoce p_sin_conexion (y solo acepta hasta un día atrás)
+        const { p_sin_conexion, ...sinBandera } = { ...item.args };
+        ({ data, error } = await sb.rpc('registrar_marcacion', sinBandera));
+      }
+      if(error && (esErrorDeRed(error) || /JWT|401/i.test(`${error.code} ${error.message}`))){ red = true; break; }
+      escribirLS(COLA_KEY, leerCola().filter(i => i.uid !== item.uid));
+      if(error && error.code !== '23505'){
+        rechazadas++;
+        const rech = leerLS(RECH_KEY);
+        rech.push({ uid: item.uid, cliente_rfc: item.cliente_rfc, nombre: item.nombre, tipo: item.tipo,
+          fecha: item.fecha, hora: item.hora_dispositivo, motivo: String(error.message || 'Rechazada').slice(0, 200) });
+        escribirLS(RECH_KEY, rech.slice(-200));
+      } else {
+        integradas++;
+        if(data?.id) avisarTelegram(data.id);
+      }
+    }
+  } finally {
+    sincronizando = false;
+  }
+  if(integradas) toast(`📶 Conexión recuperada: ${integradas} checada(s) integrada(s)`, 'ok');
+  if(rechazadas) toast(`⚠️ ${rechazadas} checada(s) sin conexión no se pudieron integrar. Avise a RH.`, 'err');
+  if((integradas || rechazadas) && !red) await cargarDatos();
+  else pintarConexion();
+}
+
+function pintarConexion(){
+  const el = document.getElementById('conexion');
+  if(!el) return;
+  const pend = leerCola().filter(i => i.cliente_rfc === clienteRFC).length;
+  const rech = leerLS(RECH_KEY).filter(i => i.cliente_rfc === clienteRFC).length;
+  let html = '', css = '';
+  if(!navigator.onLine || pend){
+    css = 'off';
+    html = (!navigator.onLine ? '📶 Sin conexión. Las checadas se guardan en este dispositivo con su hora y se integran al volver internet.' : '📶 Integrando checadas tomadas sin conexión…')
+      + (pend ? ` Pendientes: <b>${pend}</b>.` : '');
+  }
+  if(rech){
+    css = css || 'rech';
+    html += (html ? '<br>' : '') + `⚠️ ${rech} checada(s) sin conexión no se pudieron integrar. <button onclick="verRechazadas()">Ver</button>`;
+  }
+  el.className = 'conexion' + (html ? ' show ' + css : '');
+  el.innerHTML = html;
+}
+
+function verRechazadas(){
+  const rech = leerLS(RECH_KEY).filter(i => i.cliente_rfc === clienteRFC);
+  if(!rech.length) return;
+  const txt = rech.map(r => `• ${r.nombre} — ${r.tipo} ${r.fecha} ${String(r.hora || '').slice(11, 16)}: ${r.motivo}`).join('\n');
+  if(confirm('Checadas que RH debe capturar a mano (Asistencias → Control diario):\n\n' + txt + '\n\n¿Ya las anotó? «Aceptar» las quita de esta lista.')){
+    escribirLS(RECH_KEY, leerLS(RECH_KEY).filter(i => i.cliente_rfc !== clienteRFC));
+    pintarConexion();
+  }
+}
+
+// Aviso al trabajador por Telegram (si vinculó su chat). No bloquea el kiosco.
+async function avisarTelegram(marcacionId){
+  try {
+    const { data } = await sb.auth.getSession();
+    const token = data?.session?.access_token;
+    if(!token) return;
+    fetch('/api/telegram-vincular', {
+      method: 'POST', keepalive: true,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ accion: 'notificar_marcacion', marcacion_id: marcacionId, cliente_rfc: clienteRFC }),
+    }).catch(() => {});
+  } catch(_) {}
+}
+
+window.addEventListener('online', () => { pintarConexion(); setTimeout(sincronizarCola, 1500); });
+window.addEventListener('offline', pintarConexion);
+setInterval(sincronizarCola, 60000);
 
 async function registrar(accion){
   if(!trabajadorSel) return;
@@ -642,24 +829,35 @@ async function registrar(accion){
   // ── Vía principal: función del servidor (marcación inmutable + resumen) ──
   if(marcacionesOK){
     const fechaJornada = accion === 'entrada' ? hoyISO() : (existente?.fecha || hoyISO());
-    const foto = await prepararFoto(fechaJornada);
-    if(foto.error && fotoModo === 'obligatoria'){
-      toast(foto.error + ' — esta empresa requiere foto para checar', 'err');
-      botones.querySelectorAll('.btn').forEach(b=>b.disabled=false);
-      return;
-    }
-    const { data, error } = await sb.rpc('registrar_marcacion', {
-      ...foto.args,
+    const base = {
       p_trabajador_id:    trabajadorSel.id,
       p_tipo:             accion,
       p_fecha:            fechaJornada,
-      p_hora_dispositivo: fechaLocalISO() + ' ' + hora,
+      p_hora_dispositivo: fechaLocalISO() + ' ' + hora,   // hora en que ocurrió
       p_nip:              document.getElementById('m-nip').value.trim() || null,
       p_geo_lat:          geoActual?.lat ?? null,
       p_geo_lng:          geoActual?.lng ?? null,
       p_status:           statusEntrada,
-    });
+    };
+    const guardarSinConexion = (fotoArgs) => {
+      const ok = encolarChecada({ ...(fotoArgs || {}), ...base });
+      const nom = trabajadorSel.nombre.split(' ')[0];
+      if(ok) toast(`📶 Sin conexión — ${nom}, ${hora.slice(0,5)} guardada en este dispositivo. Se integrará sola.`, 'warn');
+      else toast('Sin conexión y sin espacio en el dispositivo: anote la hora y avise a RH', 'err');
+      cerrarModal(); pintarConexion(); render();
+    };
+    if(!navigator.onLine){ guardarSinConexion(null); return; }
+    const foto = await prepararFoto(fechaJornada);
+    if(foto.error && fotoModo === 'obligatoria'){
+      if(foto.red){ guardarSinConexion(null); return; }
+      toast(foto.error + ' — esta empresa requiere foto para checar', 'err');
+      botones.querySelectorAll('.btn').forEach(b=>b.disabled=false);
+      return;
+    }
+    const { data, error } = await sb.rpc('registrar_marcacion', { ...foto.args, ...base });
+    if(error && esErrorDeRed(error)){ guardarSinConexion(foto.args); return; }
     if(!error){
+      if(data?.id) avisarTelegram(data.id);
       const nom = trabajadorSel.nombre.split(' ')[0], hm = hora.slice(0,5);
       const msg = {
         entrada:      [`🌅 Entrada registrada — ${nom}, ${hm}${statusEntrada==='retraso'?' (retraso)':''}`, statusEntrada==='retraso'?'warn':'ok'],

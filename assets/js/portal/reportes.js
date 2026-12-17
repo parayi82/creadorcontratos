@@ -432,7 +432,7 @@ async function renderReportes() {
     // Calcula días laborales (lun-vie) en el período para cada trabajador.
     // Los registros de asistencia pueden tener gaps (pre-cierre-automático);
     // el porcentaje se calcula sobre días laborales desde el ingreso del trabajador.
-    var hoyStr = new Date().toISOString().split('T')[0];
+    var hoyStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
     var hastaStr = hoyStr; // hasta hoy
 
     function contarDiasLaborales(desde, hasta) {

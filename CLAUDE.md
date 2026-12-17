@@ -78,6 +78,31 @@ Auditado y verificado directamente contra la base de datos de Supabase en produc
 - **Turno partido**: las columnas `hora_entrada_habitual_2`/`hora_salida_habitual_2` y `hora_entrada_2`/`hora_salida_2` venían solo de `sql-turno-mixto.sql`; la migración las agrega con `IF NOT EXISTS`.
 - Pruebas: `node tests/registro-jornada.test.js`, `node tests/registro-jornada-navegador.test.js` (`AV_PATH=`), `node tests/checador-sin-conexion.test.js`. La migración se probó en PostgreSQL 16 con stubs de `auth`/`storage` (aplica dos veces; 31 casos: faltas futuras, acta de hoy, limpieza, sin conexión, foto obligatoria, correcciones, RLS, matriz, Telegram).
 
+## Contratos personalizados por cliente (diciembre 2026, migración `20261218000000_plantillas_cliente.sql`; pendiente de aplicar en producción)
+
+Antes, cualquier cambio al texto de un contrato afectaba a todos los clientes. Ahora el admin puede personalizar los contratos de un cliente o de una sucursal sin tocar la plantilla general. **No pongas `if (rfc === …)` dentro de las páginas**: todo va por aquí.
+
+- **Qué se puede**:
+  1. Valores predeterminados del formulario: domicilio, representante, horario, días de descanso, periodicidad, testigos, ciudad de firma, cláusulas marcadas, etc.
+  2. Agregar una cláusula propia, al final (antes de las firmas) o después de una cláusula de la plantilla.
+  3. Reemplazar el texto (y opcionalmente el título) de una cláusula de la plantilla, u ocultarla.
+- **Dónde**: dashboard-compliance → botón «📝 Contratos» (tabla de clientes, búsqueda de acceso, Gestión) o 📝 en cada sucursal de una matriz. Se elige «Todos los contratos» o uno en particular. Lo del contrato particular gana a «todos», y lo de la sucursal (`RFC-Snn`) gana a lo del RFC base, que también hereda.
+- **Contratos conectados**: `contrato-indeterminado`, `contrato-tiempo-determinado`, `contrato-prueba` y `contrato-capacitacion`. Faltan `contrato-repse` (sus títulos son «CLÁUSULA X.-», otro formato) y `contratos-especiales`/`contratos-nuevos` (varias funciones `render`).
+- **Archivos**:
+  - `assets/js/plantillas-cliente.js` (UMD): catálogos (`DOCUMENTOS`, `CAMPOS`, `CLAUSULAS_PLANTILLA`, `VARIABLES`), validación, mezcla y la parte de la página. Lo cargan los contratos, el dashboard y la función (`included_files` en `netlify.toml`).
+  - `netlify/functions/plantillas-cliente.js` (`/api/plantillas-cliente`): `GET ?rfc=&documento=` para cualquier sesión con `puedeAccederRFC`; `POST` solo admin (`leer`, `guardar_valores`, `guardar_clausula`, `historial`). Sin la migración, el GET responde vacío y el contrato sale como siempre.
+- **Cómo se aplica en la página**: el script va **antes** de `edicion-libre.js` con `data-documento="<página>"`. Envuelve `render()` al cargar (edición libre la envuelve después en `DOMContentLoaded` y queda por fuera, así que en modo edición no se regenera nada) y ajusta el HTML ya generado:
+  - La clave de una cláusula es el título después de «— » sin acentos (`claveClausula`: «Jurisdicción» → `jurisdiccion`).
+  - Ocultar quita el título y sus párrafos; reemplazar cambia los párrafos; agregar inserta antes del párrafo «…firman…» o después de la cláusula elegida.
+  - Si se oculta o agrega, renumera todo conservando el estilo de cada posición (palabras y luego romanos, como estaban).
+  - Imprime al final «Plantilla del cliente · versión AAAAMMDD-HHMM» (último cambio aplicado, hora de México) y muestra un aviso arriba del contrato que no se imprime.
+  - Los valores solo llenan campos que el usuario no ha tocado (`value === defaultValue`, casillas, selects y botones de opción).
+  - Texto de la cláusula: línea en blanco = párrafo, `**negritas**`, `{{trabajador}}`, `{{empresa}}`… (lista en `VARIABLES`). Todo se escapa: no se acepta HTML.
+- **Si cambias una plantilla** (un título de cláusula o un campo): actualiza `CLAUSULAS_PLANTILLA`/`CAMPOS`. `tests/plantillas-cliente.test.js` compara los catálogos contra las páginas y falla si no coinciden. Si cambias el **título** de una cláusula, las personalizaciones que la usaban dejan de encontrarla (quedan sin efecto, no rompen el contrato).
+- **Base**: `plantillas_cliente_valores` (un renglón por cliente y documento), `plantillas_cliente_clausulas` y `plantillas_cliente_bitacora`. RLS sin políticas y `REVOKE` a `anon`/`authenticated`: solo `service_role`. No se borran (trigger): una cláusula se desactiva. `version` la sube el trigger cuando cambia el contenido, y cada versión queda en la bitácora (solo-agregar, incluso para `service_role`; pestaña «Historial»). El trigger impide mover un renglón a otro cliente o documento. Probada en PostgreSQL 16 (aplica dos veces).
+- **Limitación**: el sistema no revisa el contenido legal del texto del cliente; el modal lo advierte.
+- Pruebas: `node tests/plantillas-cliente.test.js` (catálogos, reglas, función con Supabase simulado y migración) y `node tests/plantillas-cliente-navegador.test.js` (los 4 contratos sin y con plantilla, y de punta a punta: el admin guarda en el dashboard y el contrato lo aplica con la función real; `CONTRATOS_DIR=` corre contra otras páginas, `PLANT_CAPTURAS=<carpeta>` guarda capturas).
+
 ## Firmas electrónicas (AllSign) — créditos por cliente
 
 Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Antes de tocar `firmas_creditos`, `firmas_creditos_log`, `firmas_electronicas` o cualquier `netlify/functions/allsign-*.js`/`firmas-creditos*.js`, lee esto:

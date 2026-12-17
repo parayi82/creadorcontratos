@@ -78,7 +78,7 @@ Auditado y verificado directamente contra la base de datos de Supabase en produc
 - **Turno partido**: las columnas `hora_entrada_habitual_2`/`hora_salida_habitual_2` y `hora_entrada_2`/`hora_salida_2` venían solo de `sql-turno-mixto.sql`; la migración las agrega con `IF NOT EXISTS`.
 - Pruebas: `node tests/registro-jornada.test.js`, `node tests/registro-jornada-navegador.test.js` (`AV_PATH=`), `node tests/checador-sin-conexion.test.js`. La migración se probó en PostgreSQL 16 con stubs de `auth`/`storage` (aplica dos veces; 31 casos: faltas futuras, acta de hoy, limpieza, sin conexión, foto obligatoria, correcciones, RLS, matriz, Telegram).
 
-## Contratos personalizados por cliente (diciembre 2026, migración `20261218000000_plantillas_cliente.sql`, aplicada en producción el 17 dic 2026; falta revisar aquí el resultado de la consulta de verificación)
+## Contratos personalizados por cliente (diciembre 2026, migración `20261218000000_plantillas_cliente.sql`, aplicada en producción el 17 dic 2026: verificado `rls_activo = true` en las 3 tablas, 0 políticas y 8 triggers)
 
 Antes, cualquier cambio al texto de un contrato afectaba a todos los clientes. Ahora el admin puede personalizar los contratos de un cliente o de una sucursal sin tocar la plantilla general. **No pongas `if (rfc === …)` dentro de las páginas**: todo va por aquí.
 

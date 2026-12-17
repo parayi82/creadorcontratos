@@ -340,7 +340,7 @@ test('migración: tablas de Telegram cerradas al navegador', () => {
 test('las funciones de Telegram tienen ruta /api', () => {
   const toml = fs.readFileSync(path.join(RAIZ, 'netlify.toml'), 'utf8');
   assert.ok(toml.includes('from = "/api/telegram-bot"') && toml.includes('from = "/api/telegram-vincular"'));
-  assert.ok(/included_files = \["assets\/js\/jornada-stps\.js"\]/.test(toml));
+  assert.ok(/included_files = \[[^\]]*"assets\/js\/jornada-stps\.js"/.test(toml));
 });
 
 (async () => {

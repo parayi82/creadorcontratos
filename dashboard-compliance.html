@@ -7,6 +7,7 @@
 <meta name="description" content="Panel interno de ClickLaboral para gestionar clientes, suscripciones, semáforo de cumplimiento y vencimientos. Acceso restringido al equipo administrador.">
 <meta name="robots" content="noindex, nofollow">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="assets/js/plantillas-cliente.js?v=1"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1392,6 +1393,40 @@ select.form-input { cursor: pointer; }
   </div>
 </div>
 
+<style>
+#modal-plantillas .form-label{display:block;margin-bottom:4px;}
+#modal-plantillas .form-input{width:100%;box-sizing:border-box;}
+#modal-plantillas .mpl-corto{color:var(--ink3);font-weight:400;}
+</style>
+<div class="modal-overlay" id="modal-plantillas" style="display:none;">
+  <div class="modal" style="max-width:780px;">
+    <div class="modal-header">
+      <div class="modal-title" id="mpl-titulo">Plantillas de contratos</div>
+      <button class="modal-close" onclick="cerrarModal('modal-plantillas')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="flex:1;min-width:220px;">
+          <label class="form-label" for="mpl-doc">Contrato</label>
+          <select class="form-input" id="mpl-doc" onchange="pintarPlantillas()"></select>
+        </div>
+      </div>
+      <div id="mpl-nota" style="font-size:12px;color:var(--ink3);margin-bottom:10px;line-height:1.5;"></div>
+      <div class="tabs" style="margin-bottom:12px;">
+        <div class="tab active" data-mpl-tab="valores" onclick="tabPlantillas('valores')">Valores predeterminados</div>
+        <div class="tab" data-mpl-tab="clausulas" onclick="tabPlantillas('clausulas')">Cláusulas propias</div>
+        <div class="tab" data-mpl-tab="historial" onclick="tabPlantillas('historial')">Historial</div>
+      </div>
+      <div id="mpl-cuerpo"><div style="text-align:center;color:var(--ink3);font-size:12px;padding:16px 0;">Cargando...</div></div>
+      <div id="mpl-msg" style="font-size:12px;margin-top:10px;"></div>
+    </div>
+    <div class="modal-footer" style="position:sticky;bottom:0;background:var(--white);">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-plantillas')">Cerrar</button>
+      <button class="btn btn-primary" id="mpl-guardar" onclick="guardarPlantillaActual()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-firmas-detalle" style="display:none;">
   <div class="modal">
     <div class="modal-header">
@@ -1685,6 +1720,7 @@ async function cargarDespachos(){
           ${d.clientes.map(c=>`<span style="font-size:11px;background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:4px 10px;">
             ${escHtml(c.empresa||c.rfc)} <span style="color:var(--ink3);">(${escHtml(c.rfc)})</span>
             <a href="#" data-rfcs="${escHtml(JSON.stringify([c.rfc]))}" data-titulo="${escHtml(c.empresa||c.rfc)}" onclick="abrirModulosDesde(this);return false;" style="text-decoration:none;margin-left:4px;" title="Módulos de esta sucursal">🧩</a>
+            <a href="#" data-rfc="${escHtml(c.rfc)}" data-titulo="${escHtml(c.empresa||c.rfc)}" onclick="abrirPlantillasDesde(this);return false;" style="text-decoration:none;margin-left:4px;" title="Contratos de esta sucursal">📝</a>
             <a href="#" onclick="quitarClienteDespacho('${d.id}','${escHtml(c.rfc)}');return false;" style="color:var(--red,#dc2626);text-decoration:none;margin-left:4px;" title="Quitar de la cartera">✕</a>
           </span>`).join('')}
         </div>`:''}
@@ -1823,6 +1859,248 @@ async function guardarModulos(){
 
 function escHtml(s){ return String(s??'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
+// ═══════ CONTRATOS POR CLIENTE (valores y cláusulas propias) ═══════
+// netlify/functions/plantillas-cliente.js; catálogos y validación en
+// assets/js/plantillas-cliente.js (los mismos que usan los contratos).
+// Nada se borra: las cláusulas se desactivan y cada versión queda en el historial.
+let PLANT = null;   // { rfc, titulo, datos:{ valores, clausulas, rfc_base }, tab, editando }
+
+function abrirPlantillasDesde(btn){ abrirPlantillas(btn.dataset.rfc || '', btn.dataset.titulo || ''); }
+
+async function abrirPlantillas(rfc, titulo){
+  rfc = String(rfc || '').toUpperCase().trim();
+  if(!rfc){ alert('Este cliente no tiene RFC.'); return; }
+  if(!window.PlantillasCliente){ alert('No se cargó assets/js/plantillas-cliente.js. Recargue la página.'); return; }
+  PLANT = { rfc, titulo, datos:null, tab:'valores', editando:null };
+  document.getElementById('modal-plantillas').style.display = 'flex';
+  document.getElementById('mpl-titulo').textContent = 'Contratos de ' + (titulo || rfc) + ' (' + rfc + ')';
+  const sel = document.getElementById('mpl-doc');
+  sel.innerHTML = PlantillasCliente.DOCUMENTOS.map(d => `<option value="${d.clave}">${escHtml(d.nombre)}</option>`).join('');
+  document.getElementById('mpl-msg').textContent = '';
+  await recargarPlantillas();
+}
+
+async function apiPlantillas(payload){
+  const r = await fetch('/.netlify/functions/plantillas-cliente', {
+    method:'POST', headers: await authHeaders({'Content-Type':'application/json'}), body: JSON.stringify(payload),
+  });
+  const data = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(data.error || ('Error '+r.status));
+  return data;
+}
+
+async function recargarPlantillas(){
+  const cuerpo = document.getElementById('mpl-cuerpo');
+  cuerpo.innerHTML = '<div style="text-align:center;color:var(--ink3);font-size:12px;padding:16px 0;">Cargando...</div>';
+  try {
+    PLANT.datos = await apiPlantillas({ accion:'leer', rfc: PLANT.rfc });
+    pintarPlantillas();
+  } catch(e){
+    cuerpo.innerHTML = '<div style="color:var(--red,#dc2626);font-size:12px;">No se pudo cargar: '+escHtml(e.message)+'</div>';
+  }
+}
+
+function tabPlantillas(t){
+  PLANT.tab = t; PLANT.editando = null;
+  document.querySelectorAll('#modal-plantillas [data-mpl-tab]').forEach(el => el.classList.toggle('active', el.dataset.mplTab === t));
+  document.getElementById('mpl-msg').textContent = '';
+  pintarPlantillas();
+}
+
+function pintarPlantillas(){
+  if(!PLANT || !PLANT.datos) return;
+  const doc = document.getElementById('mpl-doc').value;
+  const P = PlantillasCliente;
+  const nota = [];
+  if(doc === 'contratos') nota.push('Aplica a los cuatro contratos. Lo que se guarde en un contrato en particular tiene prioridad.');
+  else nota.push('Solo para este contrato; se suma a lo de «Todos los contratos» y, si hay el mismo campo en ambos, gana este.');
+  if(PLANT.datos.rfc_base) nota.push('Es una sucursal: también aplica lo guardado en ' + PLANT.datos.rfc_base + ', y lo de esta sucursal gana.');
+  if(PLANT.datos.falta_migracion) nota.push('⚠️ Falta aplicar la migración 20261218000000_plantillas_cliente.sql en Supabase: no se podrá guardar.');
+  document.getElementById('mpl-nota').textContent = nota.join(' ');
+  document.getElementById('mpl-guardar').style.display = PLANT.tab === 'historial' ? 'none' : '';
+  const cuerpo = document.getElementById('mpl-cuerpo');
+  if(PLANT.tab === 'valores') cuerpo.innerHTML = htmlValoresPlantilla(doc);
+  else if(PLANT.tab === 'clausulas'){
+    cuerpo.innerHTML = htmlClausulasPlantilla(doc);
+    ajustarFormClausula();
+    const e = PLANT.editando && PLANT.datos.clausulas.find(x => x.id === PLANT.editando);
+    if(e) document.getElementById('mpl-c-base').value = e.clausula_base || '';
+  }
+  else { cuerpo.innerHTML = '<div style="text-align:center;color:var(--ink3);font-size:12px;padding:16px 0;">Cargando...</div>'; cargarHistorialPlantillas(doc); }
+}
+
+function htmlValoresPlantilla(doc){
+  const P = PlantillasCliente;
+  const docs = doc === 'contratos' ? P.DOCS_CONTRATO : [doc];
+  const actual = (PLANT.datos.valores[doc] || {}).valores || {};
+  const ver = PLANT.datos.valores[doc];
+  const campos = P.CAMPOS.filter(c => c.docs.some(d => docs.includes(d)));
+  const grupos = [...new Set(campos.map(c => c.grupo))];
+  const CORTO = { 'contrato-indeterminado':'indeterminado', 'contrato-tiempo-determinado':'determinado', 'contrato-prueba':'prueba', 'contrato-capacitacion':'capacitación' };
+  const control = c => {
+    const v = actual[c.id];
+    const id = 'mpl-v-' + c.id;
+    if(c.tipo === 'casilla') return `<select class="form-input" id="${id}" data-campo="${c.id}" data-tipo="casilla">
+        <option value="">— sin predeterminado —</option>
+        <option value="true"${v === true ? ' selected' : ''}>Marcada</option>
+        <option value="false"${v === false ? ' selected' : ''}>Sin marcar</option></select>`;
+    if(c.tipo === 'opcion') return `<select class="form-input" id="${id}" data-campo="${c.id}"><option value="">— sin predeterminado —</option>${c.opciones.filter(Boolean).map(o => `<option value="${escHtml(o)}"${v === o ? ' selected' : ''}>${escHtml(o)}</option>`).join('')}</select>`;
+    if(c.tipo === 'area') return `<textarea class="form-input" id="${id}" data-campo="${c.id}" rows="2" maxlength="2000">${escHtml(v || '')}</textarea>`;
+    const t = c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text';
+    return `<input class="form-input" type="${t}" id="${id}" data-campo="${c.id}" value="${escHtml(v || '')}"${c.tipo === 'numero' ? ' min="0" step="any"' : ''} maxlength="2000">`;
+  };
+  return `<div style="font-size:12px;color:var(--ink3);margin-bottom:8px;">Se llenan solos al abrir el contrato, solo en los campos que el usuario no ha tocado. Vacío = sin valor predeterminado.${ver ? ' Versión ' + ver.version + ' · ' + new Date(ver.actualizado_en).toLocaleString('es-MX') : ''}</div>`
+    + grupos.map(g => `<div style="font-size:11px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 6px;">${escHtml(g)}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 12px;">
+      ${campos.filter(c => c.grupo === g).map(c => `<div><label class="form-label" for="mpl-v-${c.id}">${escHtml(c.nombre)}${doc === 'contratos' && c.docs.length < P.DOCS_CONTRATO.length ? ' <span class="mpl-corto">(solo ' + escHtml(c.docs.map(d => CORTO[d]).join(', ')) + ')</span>' : ''}</label>${control(c)}</div>`).join('')}
+      </div>`).join('');
+}
+
+function htmlClausulasPlantilla(doc){
+  const P = PlantillasCliente;
+  const base = P.clausulasDe(doc);
+  const nombreBase = k => (base.find(b => b.clave === k) || {}).titulo || k;
+  const lista = PLANT.datos.clausulas.filter(c => c.documento === doc);
+  const ACC = { agregar:'➕ Agregar', reemplazar:'✏️ Reemplazar', ocultar:'🚫 Ocultar' };
+  const filas = lista.length ? lista.map(c => `
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;${c.activo ? '' : 'opacity:.55;'}">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <strong style="font-size:13px;">${ACC[c.accion]}</strong>
+        <span style="font-size:13px;">${escHtml(c.accion === 'agregar' ? c.titulo : nombreBase(c.clausula_base))}${c.accion === 'reemplazar' && c.titulo ? ' → ' + escHtml(c.titulo) : ''}</span>
+        ${c.accion === 'agregar' ? `<span style="font-size:11px;color:var(--ink3);">${c.clausula_base ? 'después de «' + escHtml(nombreBase(c.clausula_base)) + '»' : 'al final, antes de las firmas'}</span>` : ''}
+        <span style="flex:1;"></span>
+        <span style="font-size:11px;color:var(--ink3);">v${c.version}${c.activo ? '' : ' · desactivada'}</span>
+        <button class="btn btn-ghost btn-sm" onclick="editarClausulaPlantilla('${c.id}')">Editar</button>
+        <button class="btn btn-ghost btn-sm" onclick="activarClausulaPlantilla('${c.id}', ${!c.activo})">${c.activo ? 'Desactivar' : 'Activar'}</button>
+      </div>
+      ${c.texto ? `<div style="font-size:12px;color:var(--ink2);margin-top:6px;white-space:pre-wrap;max-height:90px;overflow:auto;">${escHtml(c.texto)}</div>` : ''}
+    </div>`).join('') : '<div style="font-size:12px;color:var(--ink3);padding:6px 0 10px;">Este cliente usa el texto de la plantilla general en este contrato.</div>';
+  const e = PLANT.editando ? PLANT.datos.clausulas.find(c => c.id === PLANT.editando) : null;
+  const accion = e ? e.accion : 'agregar';
+  const opcionesBase = (sel, vacia) => (vacia ? `<option value="">${vacia}</option>` : '') + base.map(b => `<option value="${b.clave}"${sel === b.clave ? ' selected' : ''}>${escHtml(b.titulo)}${doc === 'contratos' && b.docs.length < P.DOCS_CONTRATO.length ? ' (solo en ' + b.docs.length + ')' : ''}</option>`).join('');
+  const vars = Object.entries(P.VARIABLES).map(([k, n]) => `<code title="${escHtml(n)}">{{${k}}}</code>`).join(' ');
+  return filas + `
+    <div style="border-top:1px solid var(--border);margin-top:12px;padding-top:12px;">
+      <div style="font-weight:600;font-size:13px;margin-bottom:8px;">${e ? 'Editar cláusula (se guarda como versión ' + (e.version + 1) + ')' : 'Nueva cláusula'}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;">
+        <div><label class="form-label" for="mpl-c-accion">Qué hacer</label>
+          <select class="form-input" id="mpl-c-accion" onchange="ajustarFormClausula()">
+            <option value="agregar"${accion === 'agregar' ? ' selected' : ''}>Agregar una cláusula nueva</option>
+            <option value="reemplazar"${accion === 'reemplazar' ? ' selected' : ''}>Reemplazar el texto de una cláusula</option>
+            <option value="ocultar"${accion === 'ocultar' ? ' selected' : ''}>Quitar una cláusula de la plantilla</option>
+          </select></div>
+        <div><label class="form-label" for="mpl-c-base" id="mpl-c-base-label">Ubicación</label>
+          <select class="form-input" id="mpl-c-base">${opcionesBase(e ? e.clausula_base : '', accion === 'agregar' ? 'Al final, antes de las firmas' : '')}</select></div>
+        <div id="mpl-c-titulo-wrap" style="grid-column:1/-1;"><label class="form-label" for="mpl-c-titulo" id="mpl-c-titulo-label">Título</label>
+          <input class="form-input" id="mpl-c-titulo" maxlength="200" value="${escHtml(e && e.titulo || '')}" placeholder="Ej. Uniforme y presentación"></div>
+        <div id="mpl-c-texto-wrap" style="grid-column:1/-1;"><label class="form-label" for="mpl-c-texto">Texto</label>
+          <textarea class="form-input" id="mpl-c-texto" rows="6" maxlength="20000" placeholder="Una línea en blanco separa párrafos. **texto** = negritas.">${escHtml(e && e.texto || '')}</textarea>
+          <div style="font-size:11px;color:var(--ink3);margin-top:4px;line-height:1.6;">Datos del formulario: ${vars}</div></div>
+        <div><label class="form-label" for="mpl-c-orden">Orden (si hay varias en el mismo lugar)</label>
+          <input class="form-input" type="number" id="mpl-c-orden" min="0" max="9999" value="${e ? e.orden : 100}"></div>
+        <div style="display:flex;align-items:flex-end;gap:8px;">${e ? '<button class="btn btn-ghost btn-sm" onclick="PLANT.editando=null;pintarPlantillas()">Cancelar edición</button>' : ''}</div>
+      </div>
+      <div style="font-size:11px;color:var(--ink3);margin-top:8px;line-height:1.5;">Las cláusulas se renumeran solas. El contrato imprime al final «Plantilla del cliente · versión AAAAMMDD-HHMM» para saber con qué texto se generó. Revise el texto con el área legal: el sistema no valida su contenido.</div>
+    </div>`;
+}
+
+function ajustarFormClausula(){
+  const acc = document.getElementById('mpl-c-accion').value;
+  const doc = document.getElementById('mpl-doc').value;
+  const sel = document.getElementById('mpl-c-base');
+  const actual = sel.value;
+  const base = PlantillasCliente.clausulasDe(doc);
+  sel.innerHTML = (acc === 'agregar' ? '<option value="">Al final, antes de las firmas</option>' : '') + base.map(b => `<option value="${b.clave}"${actual === b.clave ? ' selected' : ''}>${escHtml(b.titulo)}</option>`).join('');
+  document.getElementById('mpl-c-base-label').textContent = acc === 'agregar' ? 'Ubicación (después de…)' : 'Cláusula de la plantilla';
+  document.getElementById('mpl-c-titulo-label').textContent = acc === 'reemplazar' ? 'Título nuevo (opcional)' : 'Título';
+  document.getElementById('mpl-c-titulo-wrap').style.display = acc === 'ocultar' ? 'none' : '';
+  document.getElementById('mpl-c-texto-wrap').style.display = acc === 'ocultar' ? 'none' : '';
+}
+
+function editarClausulaPlantilla(id){
+  PLANT.editando = id;
+  pintarPlantillas();
+  document.getElementById('mpl-c-accion').scrollIntoView({ block:'center' });
+}
+
+async function activarClausulaPlantilla(id, activo){
+  const c = PLANT.datos.clausulas.find(x => x.id === id);
+  if(!c) return;
+  const msg = document.getElementById('mpl-msg');
+  try {
+    await apiPlantillas({ accion:'guardar_clausula', rfc: PLANT.rfc, documento: c.documento,
+      clausula: { id, accion: c.accion, clausula_base: c.clausula_base, titulo: c.titulo, texto: c.texto, orden: c.orden, activo } });
+    msg.style.color = 'var(--green,#16a34a)'; msg.textContent = activo ? '✅ Cláusula activada.' : '✅ Cláusula desactivada (queda en el historial).';
+    await recargarPlantillas();
+  } catch(e){ msg.style.color = 'var(--red,#dc2626)'; msg.textContent = e.message; }
+}
+
+async function guardarPlantillaActual(){
+  if(!PLANT || !PLANT.datos) return;
+  const doc = document.getElementById('mpl-doc').value;
+  const msg = document.getElementById('mpl-msg');
+  const btn = document.getElementById('mpl-guardar');
+  msg.style.color = 'var(--ink3)';
+  try {
+    if(PLANT.tab === 'valores'){
+      const valores = {};
+      document.querySelectorAll('#mpl-cuerpo [data-campo]').forEach(el => {
+        const v = el.value.trim();
+        if(!v) return;
+        valores[el.dataset.campo] = el.dataset.tipo === 'casilla' ? v === 'true' : v;
+      });
+      PlantillasCliente.validarValores(valores, doc);
+      btn.disabled = true; msg.textContent = 'Guardando…';
+      const r = await apiPlantillas({ accion:'guardar_valores', rfc: PLANT.rfc, documento: doc, valores });
+      msg.style.color = 'var(--green,#16a34a)';
+      msg.textContent = '✅ Guardado (versión ' + r.version + ', ' + Object.keys(r.valores).length + ' campo(s)). Se aplica la próxima vez que abran el contrato.';
+    } else if(PLANT.tab === 'clausulas'){
+      const g = id => document.getElementById(id);
+      const clausula = {
+        accion: g('mpl-c-accion').value, clausula_base: g('mpl-c-base').value || null,
+        titulo: g('mpl-c-titulo').value, texto: g('mpl-c-texto').value, orden: g('mpl-c-orden').value === '' ? 100 : Number(g('mpl-c-orden').value), activo: true,
+      };
+      if(PLANT.editando){
+        const prev = PLANT.datos.clausulas.find(x => x.id === PLANT.editando);
+        clausula.id = PLANT.editando;
+        clausula.activo = prev ? prev.activo : true;
+      }
+      PlantillasCliente.validarClausula(clausula, doc);
+      btn.disabled = true; msg.textContent = 'Guardando…';
+      const r = await apiPlantillas({ accion:'guardar_clausula', rfc: PLANT.rfc, documento: doc, clausula });
+      PLANT.editando = null;
+      await recargarPlantillas();
+      msg.style.color = 'var(--green,#16a34a)';
+      msg.textContent = '✅ Cláusula guardada (versión ' + r.clausula.version + '). Se aplica la próxima vez que abran el contrato.';
+    }
+  } catch(e){
+    msg.style.color = 'var(--red,#dc2626)'; msg.textContent = e.message;
+  } finally { btn.disabled = false; }
+}
+
+async function cargarHistorialPlantillas(doc){
+  const cuerpo = document.getElementById('mpl-cuerpo');
+  try {
+    const r = await apiPlantillas({ accion:'historial', rfc: PLANT.rfc, documento: doc });
+    if(PLANT.tab !== 'historial') return;
+    const h = r.historial || [];
+    if(!h.length){ cuerpo.innerHTML = '<div style="font-size:12px;color:var(--ink3);padding:6px 0;">Sin cambios guardados para este contrato.</div>'; return; }
+    cuerpo.innerHTML = '<div style="font-size:12px;color:var(--ink3);margin-bottom:8px;">Cada versión guardada, de la más reciente a la más antigua. No se puede borrar.</div>'
+      + h.map(x => {
+        const d = x.datos || {};
+        const que = x.tabla === 'plantillas_cliente_valores'
+          ? 'Valores predeterminados · ' + Object.keys(d.valores || {}).length + ' campo(s)'
+          : ({ agregar:'Agregar', reemplazar:'Reemplazar', ocultar:'Ocultar' }[d.accion] || d.accion) + ' · ' + (d.titulo || d.clausula_base || '') + (d.activo === false ? ' (desactivada)' : '');
+        const det = x.tabla === 'plantillas_cliente_valores' ? JSON.stringify(d.valores || {}, null, 1) : (d.texto || '');
+        return `<details style="border-bottom:1px solid var(--border);padding:6px 0;font-size:12px;">
+          <summary style="cursor:pointer;">${escHtml(new Date(x.hecho_en).toLocaleString('es-MX'))} · v${x.version} · ${escHtml(que)} <span style="color:var(--ink3);">${x.operacion === 'INSERT' ? 'alta' : 'cambio'}</span></summary>
+          <div style="white-space:pre-wrap;color:var(--ink2);margin:6px 0 0 14px;max-height:160px;overflow:auto;">${escHtml(det)}</div></details>`;
+      }).join('');
+  } catch(e){
+    cuerpo.innerHTML = '<div style="color:var(--red,#dc2626);font-size:12px;">No se pudo cargar el historial: '+escHtml(e.message)+'</div>';
+  }
+}
+
 async function goPanel(id) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -1939,6 +2217,7 @@ function renderTablaClientes() {
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${c.rfc}','${c.empresa.replace(/'/g,"\\'")}','${c.plan}')">👁 Portal</button>
           <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([c.rfc]))}" data-titulo="${escHtml(c.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩 Módulos</button>
+          <button class="btn btn-ghost btn-sm" data-rfc="${escHtml(c.rfc)}" data-titulo="${escHtml(c.empresa)}" onclick="abrirPlantillasDesde(this)" title="Valores y cláusulas propias de sus contratos">📝 Contratos</button>
           <button class="btn btn-ghost btn-sm" onclick="irAEditarPlan('${c.rfc}')" title="Cambiar plan y número de trabajadores sin borrar datos">✏️ Plan</button>
           <button class="btn btn-ghost btn-sm" onclick="irAAcceso('${c.rfc}')">🔑 Acceso</button>
           <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${c.id}','${c.empresa.replace(/'/g,"\\'")}')">✕</button>
@@ -2018,6 +2297,7 @@ function renderSuscripcion() {
               <div style="display:flex;gap:4px;justify-content:center;">
                 <button class="btn btn-ghost btn-sm" onclick="abrirPortal('${cl.rfc}','${cl.empresa.replace(/'/g,"\\'")}','${cl.plan}')" title="Ver portal">👁</button>
                 <button class="btn btn-ghost btn-sm" data-rfcs="${escHtml(JSON.stringify([cl.rfc]))}" data-titulo="${escHtml(cl.empresa)}" onclick="abrirModulosDesde(this)" title="Módulos del portal">🧩</button>
+                <button class="btn btn-ghost btn-sm" data-rfc="${escHtml(cl.rfc)}" data-titulo="${escHtml(cl.empresa)}" onclick="abrirPlantillasDesde(this)" title="Contratos del cliente">📝</button>
                 <button class="btn btn-ghost btn-sm" onclick="irAAcceso('${cl.rfc}')" title="Gestionar acceso">🔑</button>
                 <button class="btn btn-danger btn-sm" onclick="eliminarCliente('${cl.id}','${cl.empresa.replace(/'/g,"\\'")}')">\u2715</button>
               </div>
@@ -2362,6 +2642,9 @@ async function buscarClienteAcceso(userId){
           </button>
           <button class="btn btn-outline btn-sm" data-rfcs="${escHtml(JSON.stringify([rfc]))}" data-titulo="${escHtml(meta.empresa||rfc)}" onclick="abrirModulosDesde(this)">
             🧩 Módulos
+          </button>
+          <button class="btn btn-outline btn-sm" data-rfc="${escHtml(rfc)}" data-titulo="${escHtml(meta.empresa||rfc)}" onclick="abrirPlantillasDesde(this)">
+            📝 Contratos
           </button>
         </div>
       </div>

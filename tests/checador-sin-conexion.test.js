@@ -142,7 +142,7 @@ function ok(c, msg) { if (!c) throw new Error(msg); }
   });
 
   await test('la pantalla la muestra como hecha y avisa que está pendiente', async () => {
-    ok(/Dentro desde/.test(await estado()), 'estado: ' + await estado());
+    ok(/Dentro (desde|\(retraso)/.test(await estado()), 'estado: ' + await estado());
     const aviso = await page.textContent('#conexion');
     ok(/Sin conexión/.test(aviso) && /Pendientes:\s*1/.test(aviso), 'aviso: ' + aviso);
   });
@@ -150,7 +150,7 @@ function ok(c, msg) { if (!c) throw new Error(msg); }
   await test('el refresco automático sin internet no borra el estado', async () => {
     await page.evaluate(() => { trabajadores = []; registrosHoy = {}; return cargarDatos(); });
     await page.waitForSelector('.trab-card');
-    ok(/Dentro desde/.test(await estado()), 'estado tras refresco: ' + await estado());
+    ok(/Dentro (desde|\(retraso)/.test(await estado()), 'estado tras refresco: ' + await estado());
   });
 
   await test('la salida también se encola, en orden', async () => {

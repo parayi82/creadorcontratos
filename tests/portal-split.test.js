@@ -62,6 +62,22 @@ const AGREGADAS = {
     "  corporativo:'Compliance corporativo — sociedad, asambleas y escrituras',",
     "  if(id==='corporativo') renderCorporativo();",
   ],
+  // Las alertas programadas a futuro no se muestran antes de su día (dic 2026)
+  'assets/js/portal-app.js': [
+    "    .lte('fecha_alerta', new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date()))",
+  ],
+};
+// Líneas cambiadas a propósito: [original, nueva]. Se regresa la nueva a la
+// original antes de comparar.
+const FECHA_MX = "new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date())";
+const REEMPLAZADAS = {
+  // «Hoy» en hora de México: toISOString() da el día siguiente desde las 18:00 (dic 2026)
+  'assets/js/portal/trabajadores.js': [
+    ["  _baja.fecha = new Date().toISOString().split('T')[0];", `  _baja.fecha = ${FECHA_MX};`],
+  ],
+  'assets/js/portal/reportes.js': [
+    ["    var hoyStr = new Date().toISOString().split('T')[0];", `    var hoyStr = ${FECHA_MX};`],
+  ],
 };
 
 let fallos = 0, pasaron = 0;
@@ -124,6 +140,11 @@ for (const [f, rangos] of existentes) {
     const txt = fs.readFileSync(path.join(RAIZ, f), 'utf8');
     let real = sinEncabezado(txt);
     if (real[real.length - 1] === '') real.pop();
+    for (const [orig, nueva] of REEMPLAZADAS[f] || []) {
+      const n = real.filter(x => x === nueva).length;
+      assert.strictEqual(n, 1, `la línea cambiada a propósito debe aparecer una vez: ${nueva}`);
+      real = real.map(x => (x === nueva ? orig : x));
+    }
     for (const l of AGREGADAS[f] || []) {
       const n = real.filter(x => x === l).length;
       assert.strictEqual(n, 1, `la línea agregada a propósito debe aparecer una vez: ${l}`);

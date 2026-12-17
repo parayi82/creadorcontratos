@@ -16,6 +16,7 @@
 const { handleCors, clientIp, errorInterno } = require('./_security');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
+const { hoyCDMX } = require('./_fecha-mx');
 
 exports.handler = async (event) => {
   const corsResult = handleCors(event);
@@ -95,6 +96,7 @@ exports.handler = async (event) => {
     }
 
     // ── Acciones ──────────────────────────────────────────────────────
+    const hoy = hoyCDMX();
     switch (accion) {
 
       // 'resuelta' llega con la migración del motor de asistencias
@@ -105,6 +107,10 @@ exports.handler = async (event) => {
           .from('alertas_laborales')
           .select('*')
           .eq('cliente_rfc', clienteRFC)
+          // Las alertas programadas (p. ej. «vence el periodo de prueba», que
+          // los contratos guardan con fecha_alerta futura) no se muestran
+          // antes de su día.
+          .lte('fecha_alerta', hoy)
           .order('urgencia', { ascending: true })
           .order('fecha_alerta', { ascending: false })
           .limit(200);
@@ -121,6 +127,7 @@ exports.handler = async (event) => {
           .from('alertas_laborales')
           .select('*', { count: 'exact', head: true })
           .eq('cliente_rfc', clienteRFC)
+          .lte('fecha_alerta', hoy)
           .eq('leida', false);
         let { count, error: cErr } = await base().or('resuelta.is.null,resuelta.eq.false');
         if (cErr && /resuelta/i.test(cErr.message || '')) {
@@ -146,6 +153,7 @@ exports.handler = async (event) => {
           .from('alertas_laborales')
           .update({ leida: true })
           .eq('cliente_rfc', clienteRFC)
+          .lte('fecha_alerta', hoy)   // las programadas no se marcan sin haberse visto
           .eq('leida', false);
         if (mtErr) return err(500, errorInterno('mis-alertas', mtErr).mensaje);
         return ok({ ok: true });

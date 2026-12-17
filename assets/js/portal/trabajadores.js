@@ -99,7 +99,7 @@ function abrirBajaWizard(idx) {
   _baja.tipo  = null;
   _baja.paso  = 1;
   _baja.sal   = t.salario_diario || 0;
-  _baja.fecha = new Date().toISOString().split('T')[0];
+  _baja.fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
   document.getElementById('baja-overlay').style.display = 'flex';
   document.body.style.overflow = 'hidden';
   bajaRender();

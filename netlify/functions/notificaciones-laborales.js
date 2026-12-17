@@ -5,6 +5,7 @@
 const { createClient } = require('@supabase/supabase-js');
 const { errorInterno } = require('./_security');
 const { leerTodo } = require('./_paginar');
+const { hoyCDMX } = require('./_fecha-mx');
 
 const headers = { 'Access-Control-Allow-Origin': 'https://clicklaboral.mx', 'Content-Type': 'application/json' };
 
@@ -30,7 +31,8 @@ exports.handler = async function(event) {
   }
 
   const sb = createClient(SUPA_URL, SUPA_KEY);
-  const hoy = new Date().toISOString().split('T')[0];
+  // Fecha de México, no UTC: desde las 18:00 la fecha UTC ya es mañana.
+  const hoy = hoyCDMX();
   const hoyDate = new Date(hoy + 'T12:00:00');
   const alertas = [];
 
@@ -157,17 +159,16 @@ exports.handler = async function(event) {
 
       // ── Art. 87: Aguinaldo — pago antes del 20 de diciembre ──────
       if (mes === 12 && (dia === 1 || dia === 10)) {
-        const conDerecho = trabsRFC.filter(t => {
-          const ingreso = new Date(t.fecha_ingreso + 'T12:00:00');
-          return Math.floor((hoyDate - ingreso) / 86400000) >= 60; // > 2 meses
-        });
+        // Art. 87: todo trabajador tiene derecho, proporcional al tiempo
+        // trabajado en el año (no hay antigüedad mínima).
+        const conDerecho = trabsRFC.filter(t => t.fecha_ingreso <= hoy);
         if (conDerecho.length > 0) {
           alertas.push({
             cliente_rfc: rfc,
             tipo: 'aguinaldo',
             trabajador_nombre: null,
             fecha_alerta: hoy,
-            mensaje: `Aguinaldo 2025 (art. 87 LFT): tiene ${conDerecho.length} trabajador(es) con derecho. Debe pagarse a más tardar el 20 de diciembre. Mínimo 15 días de salario por año completo; proporcional si tienen menos de 1 año.`,
+            mensaje: `Aguinaldo ${hoyDate.getFullYear()} (art. 87 LFT): tiene ${conDerecho.length} trabajador(es) con derecho. Debe pagarse a más tardar el 20 de diciembre. Mínimo 15 días de salario por año completo; proporcional si tienen menos de 1 año.`,
             urgencia: dia >= 10 ? 'alta' : 'media',
             leida: false,
           });

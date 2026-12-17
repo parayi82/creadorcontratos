@@ -176,11 +176,12 @@ exports.handler = async (event) => {
         .gte('fecha', desde).lte('fecha', hasta).order('id')), { rows: [] }),
       seccion('Alertas', async () => {
         try {
+          // Sin las programadas a futuro (fecha_alerta > hoy): aún no aplican.
           return await leerTodo(() => sb.from('alertas_laborales').select('cliente_rfc, urgencia')
-            .in('cliente_rfc', rfcs).or('resuelta.is.null,resuelta.eq.false').order('id'));
+            .in('cliente_rfc', rfcs).lte('fecha_alerta', hoy).or('resuelta.is.null,resuelta.eq.false').order('id'));
         } catch {
           return await leerTodo(() => sb.from('alertas_laborales').select('cliente_rfc, urgencia')
-            .in('cliente_rfc', rfcs).eq('leida', false).order('id'));
+            .in('cliente_rfc', rfcs).lte('fecha_alerta', hoy).eq('leida', false).order('id'));
         }
       }, { rows: [] }),
       seccion('Actas de inasistencia', () => leerTodo(() => sb.from('actas_inasistencia')

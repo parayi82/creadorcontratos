@@ -2,6 +2,11 @@
   publish = "."
   functions = "netlify/functions"
 
+# El cálculo del registro de jornada lo comparten el panel (navegador) y el bot
+# de Telegram (función): se empaqueta junto con las funciones.
+[functions]
+  included_files = ["assets/js/jornada-stps.js"]
+
 # Rutas limpias: el frontend llama a /api/... en vez de /.netlify/functions/...
 [[redirects]]
   from = "/api/crear-suscripcion"
@@ -233,6 +238,17 @@
 [[redirects]]
   from = "/api/mi-perfil"
   to = "/.netlify/functions/mi-perfil"
+  status = 200
+
+# Bot de Telegram del trabajador (registro de jornada) y su lado de RH
+[[redirects]]
+  from = "/api/telegram-bot"
+  to = "/.netlify/functions/telegram-bot"
+  status = 200
+
+[[redirects]]
+  from = "/api/telegram-vincular"
+  to = "/.netlify/functions/telegram-vincular"
   status = 200
 
 # ── Protocolo ADMS (ZKTeco) ───────────────────────────────────────────────────

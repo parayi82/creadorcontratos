@@ -2249,7 +2249,7 @@ function detectarFaltasSinRegistro(trabajador) {
   if (!trabajador?.fecha_ingreso) return virtual;
   const y = mesActual.getFullYear(), mo = mesActual.getMonth();
   const diasEnMes = new Date(y, mo + 1, 0).getDate();
-  const ayer = new Date(); ayer.setHours(0, 0, 0, 0); ayer.setDate(ayer.getDate() - 1);
+  const hoyStr = isoLocal(new Date());
   const ingreso = new Date(trabajador.fecha_ingreso + 'T12:00:00');
   for (let d = 1; d <= diasEnMes; d++) {
     const fecha = new Date(y, mo, d);
@@ -2266,7 +2266,10 @@ function detectarFaltasSinRegistro(trabajador) {
       virtual[fechaStr] = { fecha: fechaStr, status: 'descanso', virtual: true };
       continue;
     }
-    if (fecha > ayer) continue;              // hoy y futuro: no aplica a faltas
+    // Hoy y futuro: no aplica a faltas. Se compara la fecha como texto: antes
+    // se comparaba el mediodía del día contra ayer a las 00:00 y ayer también
+    // quedaba fuera.
+    if (fechaStr >= hoyStr) continue;
     virtual[fechaStr] = { fecha: fechaStr, status: 'sin_registro', virtual: true };
   }
   return virtual;
@@ -2320,8 +2323,11 @@ function renderPendientes(){
   const wrap = document.getElementById('pendientes-wrap');
   const list = document.getElementById('pendientes-list');
 
-  // Días sin registro del mes visible (ordenados desc)
-  const sinRegFechas = Object.keys(faltasVirtualesMes).sort().reverse();
+  // Días laborables ya transcurridos sin registro del mes visible (ordenados desc).
+  // faltasVirtualesMes también trae los días de descanso y los festivos del mes
+  // (pasados y futuros) para pintar el calendario: esos no son pendientes.
+  const sinRegFechas = Object.keys(faltasVirtualesMes)
+    .filter(f => faltasVirtualesMes[f].status === 'sin_registro').sort().reverse();
 
   const totalItems = actasPendientes.length + sinRegFechas.length;
   if (!totalItems) { wrap.style.display = 'none'; return; }

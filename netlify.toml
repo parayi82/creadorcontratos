@@ -4,9 +4,10 @@
 
 # El cálculo del registro de jornada lo comparten el panel (navegador) y el bot
 # de Telegram (función), y los catálogos de plantillas por cliente los
-# comparten los contratos y plantillas-cliente: se empaquetan con las funciones.
+# comparten los contratos y plantillas-cliente, y el de datos del patrón lo usa
+# datos-patron: se empaquetan con las funciones.
 [functions]
-  included_files = ["assets/js/jornada-stps.js", "assets/js/plantillas-cliente.js"]
+  included_files = ["assets/js/jornada-stps.js", "assets/js/plantillas-cliente.js", "assets/js/datos-patron.js"]
 
 # Rutas limpias: el frontend llama a /api/... en vez de /.netlify/functions/...
 [[redirects]]
@@ -260,6 +261,11 @@
 [[redirects]]
   from = "/api/plantillas-cliente"
   to = "/.netlify/functions/plantillas-cliente"
+  status = 200
+
+[[redirects]]
+  from = "/api/datos-patron"
+  to = "/.netlify/functions/datos-patron"
   status = 200
 
 # ── Protocolo ADMS (ZKTeco) ───────────────────────────────────────────────────

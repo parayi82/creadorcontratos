@@ -11,6 +11,8 @@
 //   const { data } = await sb.auth.getSession();
 //   data.session.access_token
 
+const { metaSegura } = require('./_auth-meta');
+
 // ─────────────────────────────────────────────────────────────────────────────
 // CORS restringido
 // ─────────────────────────────────────────────────────────────────────────────
@@ -61,7 +63,10 @@ async function verificarSesion(event, supabase) {
     if (!token) return null;
     const { data, error } = await supabase.auth.getUser(token);
     if (error || !data || !data.user) return null;
-    return data.user;
+    // Rol, RFC, tipo y plan salen de app_metadata (el usuario no puede
+    // escribirlo): ver _auth-meta.js. Así todas las funciones que leen
+    // user.user_metadata reciben los valores confiables.
+    return { ...data.user, user_metadata: metaSegura(data.user) };
   } catch (_) {
     return null;
   }
@@ -71,7 +76,7 @@ async function verificarSesion(event, supabase) {
 async function verificarAdmin(event, supabase) {
   const user = await verificarSesion(event, supabase);
   if (!user) return null;
-  return (user.user_metadata && user.user_metadata.role === 'admin') ? user : null;
+  return metaSegura(user).role === 'admin' ? user : null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -85,7 +90,7 @@ async function verificarAdmin(event, supabase) {
 // Requiere supabase con service_role para leer despachos/despacho_clientes.
 async function puedeAccederRFC(supabase, user, rfc) {
   if (!user || !rfc) return false;
-  const meta = user.user_metadata || {};
+  const meta = metaSegura(user);
   const rfcU = String(rfc).toUpperCase().trim();
 
   if (meta.role === 'admin') return true;

@@ -11,6 +11,7 @@
 //   SUPABASE_SERVICE_KEY
 
 const Stripe = require('stripe');
+const { conProtegidas } = require('./_auth-meta');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarSesion, puedeAccederRFC, cabecerasCORS } = require('./_admin-auth');
 const { clientIp, maskRfc, errorInterno } = require('./_security');
@@ -85,9 +86,9 @@ exports.handler = async (event) => {
         if (candidato) {
           customerId = candidato.id;
           await Promise.all([
-            supabase.auth.admin.updateUserById(user.id, {
+            supabase.auth.admin.updateUserById(user.id, conProtegidas({
               user_metadata: { ...user.user_metadata, stripe_customer_id: candidato.id },
-            }),
+            })),
             supabase.from('clientes_billing').upsert({
               rfc: rfc.toUpperCase(), auth_user_id: user.id,
               stripe_customer_id: candidato.id, updated_at: new Date().toISOString(),

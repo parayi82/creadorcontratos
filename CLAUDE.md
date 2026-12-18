@@ -121,6 +121,75 @@ Un PDF escaneado (o varias fotos) con CURP, INE, RFC, NSS, comprobante de domici
   - `node tests/carga-masiva-navegador.test.js`: flujo completo con la CSP real, OCR de un PDF escaneado y de una foto, funciones reales, reemplazo, cambio de trabajador, CSP anterior (sin OCR) y celular. Descarga una vez de npm pdf.js, pdf-lib y Tesseract a una carpeta temporal (`tests/_libs-cdn.js`, `CDN_LIBS_DIR=`) y los sirve como si fueran el CDN.
   - `CME_PDF_REAL=<pdf>` clasifica además un PDF real y solo imprime la casilla de cada página. **Nunca subas al repo un expediente real.**
 
+## Rol, RFC y plan de la cuenta: protegidos (diciembre 2026, migración `20261218100000_proteger_metadata_auth.sql`; confirmar que se aplicó en producción)
+
+**Hueco encontrado**:
+- Supabase deja que cualquier usuario con sesión edite su propio `user_metadata` desde el navegador con la llave pública: `supabase.auth.updateUser({ data: { role: 'admin' } })`.
+- Las 147 referencias de RLS a `auth.jwt()->'user_metadata'->>'rfc'/'role'`, `fn_puede_operar_cliente`, `verificarAdmin` y `puedeAccederRFC` confiaban en esas llaves.
+- Un cliente podía ponerse `role='admin'` o el RFC de otra empresa y ver sus trabajadores, expedientes y asistencias. Con el registro público activo (`enable_signup = true`), también al crear una cuenta.
+- No se pudo comprobar en producción si alguien lo usó: la verificación lista los admins para revisarlos.
+
+**Arreglo** (sin tocar ninguna política):
+- Las llaves de `CLAVES_PROTEGIDAS` (`netlify/functions/_auth-meta.js`: role, rfc, tipo, plan, cuota, trabajadores_contratados, Stripe, suscripción…) viven en `app_metadata`, que solo escribe `service_role`.
+- El trigger `trg_proteger_metadata_auth` en `auth.users` (`BEFORE INSERT OR UPDATE OF raw_user_meta_data, raw_app_meta_data`) vuelve a copiar a `user_metadata` el valor de `app_metadata`, o quita la llave si ahí no está. Lo que el usuario escriba en esas llaves se descarta y su siguiente token sale correcto. El login (`last_sign_in_at`) no lo dispara.
+- Las demás llaves (tel, contacto, tolerancia, `config_despacho`) siguen siendo editables.
+- **Toda función que escriba alguna llave protegida usa `conProtegidas({ user_metadata })`**, que la manda también a `app_metadata`. Si no, el trigger regresa el valor anterior (por ejemplo, un cambio de plan del admin no se guardaría). La prueba revisa todas las llamadas a `createUser`/`updateUserById`.
+- `verificarSesion` regresa `user_metadata` ya corregido con `metaSegura(user)`. En una cuenta que tiene alguna llave en `app_metadata`, una protegida que solo está en `user_metadata` no cuenta.
+- **Despliega el código antes o junto con la migración.**
+- **Para crear un admin**: `UPDATE auth.users SET raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' WHERE email = '...';` (poner `role` en `user_metadata` ya no sirve).
+- Si agregas una llave protegida: `_auth-meta.js` y los dos arreglos de la migración (la prueba compara).
+- Probada en PostgreSQL 16 con un `auth.users` simulado y el rol `supabase_auth_admin`: aplica dos veces, 8 casos (escalar a admin, cambiar RFC, registro con `role`, alta y cambio de plan del admin en cualquier orden, quitar una llave, metadata nula o no-objeto, `authenticated` no puede llamar la función).
+
+## Datos del patrón y recibos de pago (diciembre 2026, migración `20261218110000_datos_patron.sql`; confirmar que se aplicó en producción)
+
+**Problema reportado**: en los recibos de aguinaldo de un cliente no se llenaban el registro patronal ni el domicilio, y tampoco los datos del trabajador.
+- No había dónde guardar esos datos del patrón: el registro patronal solo vivía en `checador_config` (registro STPS) y el domicilio en metadata editable.
+- El «Registro IMSS» que se escribía a mano **no salía impreso**.
+- El selector de trabajador de `expediente-helper.js` nunca aparecía en aguinaldo, PTU ni vacaciones: se inyectaba al cargar, en la pestaña de nómina, que no tiene campo de nombre.
+- El selector solo traía nombre y puesto.
+
+**Dónde se capturan los datos**: Portal → Configuración → «🏢 Datos del patrón» (`assets/js/portal/datos-patron-panel.js`, en `NUEVOS` de `portal-split`).
+- Un despacho, matriz o admin dentro de una empresa ve su propia entrada «Datos del patrón» en el menú y no ve los datos de contacto, que son de su cuenta.
+- Campos (catálogo y validación en `assets/js/datos-patron.js`, UMD): razón social, RFC, registro patronal (se normaliza: «Y54-12345-10-1» → `Y5412345101`), régimen, actividad, domicilio por partes, representante legal y cargo, teléfono, correo y web.
+
+**Seguridad**:
+- `cliente_datos_patron` y `cliente_datos_patron_bitacora` tienen RLS **sin políticas** y `REVOKE` a `anon`/`authenticated`.
+- Solo `/api/datos-patron` (`service_role`) los lee y escribe, con sesión, `puedeAccederRFC`, validación por campo, 120 peticiones/min por IP y 20 escrituras cada 10 min por usuario.
+- No se borran. Cada versión va a la bitácora, que es solo-agregar incluso para el dueño de la base.
+- No se guardan en `localStorage`.
+- El historial no expone el id de quien guardó.
+- Probada en PostgreSQL 16.
+
+**Respaldo**: si no hay nada guardado, el GET propone lo que ya existe, marcado con su origen:
+- `checador_config` (razón social y registro patronal STPS);
+- `despacho_clientes` (sucursal: `rfc_fiscal`, registro patronal, ciudad, estado);
+- la cuenta del cliente (propia, o la del dueño vía `clientes_billing`);
+- el RFC de la clave sin `-Snn`.
+
+Al guardar también se actualiza `checador_config.razon_social`/`registro_patronal`, para que el registro STPS use lo mismo.
+
+**`membrete.js` (v3.9)**: `precargarMembreteDesdePortal` pide `/api/datos-patron` y llena solo los campos vacíos (`f-imss`, `imss_patron`, domicilios, `rep_legal`, `representante`, teléfono, correo, web) en los 31 generadores que lo cargan.
+- Deja el resultado en `window._datosPatron` y avisa con el evento `datosPatronListos`.
+- Corregido de paso: un admin dentro de una empresa llenaba los documentos con su propio `config_despacho`. Ahora usa la empresa en gestión (`cl_gestion`), igual que el despacho.
+
+**Recibos (`recibos-pagos.html`)**:
+- Imprime registro patronal, RFC del patrón, CURP, RFC e ingreso del trabajador, y la firma del representante legal.
+- Avisa qué datos del patrón faltan.
+- El selector se vuelve a poner en cada pestaña (`ExpedienteHelper.reinyectar()`; `columnas` y `alSeleccionar` en `init`) y llena puesto, NSS, CURP, ingreso y salario diario.
+- Días calculados en `assets/js/prestaciones-calc.js`, con las mismas reglas que el bot de Telegram:
+  - aguinaldo proporcional (Art. 87: días por año, mínimo 15 × días trabajados ÷ días del año);
+  - vacaciones por antigüedad (Art. 76);
+  - días del ejercicio para PTU.
+- Los días escritos a mano no se recalculan.
+- La nómina se carga con «⬇ Cargar trabajadores activos».
+- Todo el texto se escapa antes de ir al HTML.
+- El RFC del trabajador sigue siendo manual: `trabajadores` no tiene esa columna.
+
+**Pruebas**:
+- `node tests/datos-patron.test.js`: llaves protegidas, catálogo, función con Supabase simulado y cálculos.
+- `node tests/recibos-navegador.test.js`: recibos de punta a punta con la función real, sucursal en gestión y el panel de Configuración. Con `RECIBOS_PATH=` corre contra otra versión (la anterior falla); con `RECIBOS_CAPTURAS=<carpeta>` guarda una captura del panel.
+- `tests/portal-navegador.test.js` excluye la tarjeta y la entrada de menú nuevas.
+
 ## Firmas electrónicas (AllSign) — créditos por cliente
 
 Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Antes de tocar `firmas_creditos`, `firmas_creditos_log`, `firmas_electronicas` o cualquier `netlify/functions/allsign-*.js`/`firmas-creditos*.js`, lee esto:

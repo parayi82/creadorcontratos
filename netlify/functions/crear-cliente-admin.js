@@ -12,6 +12,7 @@
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
 const { handleCors, clientIp, errorInterno } = require('./_security');
+const { conProtegidas } = require('./_auth-meta');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -50,7 +51,7 @@ exports.handler = async (event) => {
     const emailLogin = `${rfcLimpio.toLowerCase()}@clicklaboral.mx`;
     const emailContacto = email.trim().toLowerCase();
 
-    const { data, error } = await supabase.auth.admin.createUser({
+    const { data, error } = await supabase.auth.admin.createUser(conProtegidas({
       email: emailLogin,
       password: pass,
       email_confirm: true,
@@ -67,7 +68,7 @@ exports.handler = async (event) => {
         email_contacto: emailContacto,
         suscripcion_activa: true,
       },
-    });
+    }));
     if (error) {
       if (/already/i.test(error.message)) return responder(409, { error: 'Ya existe un cliente con ese RFC.' });
       throw error;

@@ -34,9 +34,11 @@ const ORIGEN = 'http://portal.test';
 const git = (p) => execFileSync('git', ['show', `${REF}:${p}`], { cwd: RAIZ, encoding: 'utf8', maxBuffer: 64 << 20 });
 
 // Agregados a propósito después de la división: no existen en el original y se
-// excluyen de la comparación (tienen su propia prueba: tests/corporativo-navegador.test.js).
+// excluyen de la comparación (tienen su propia prueba: tests/corporativo-navegador.test.js
+// y, la tarjeta «Datos del patrón» de Configuración, tests/recibos-navegador.test.js).
 const NUEVOS_PANELES = ['corporativo'];
-const NUEVOS_MENU = ['Compliance corporativo'];
+const NUEVOS_MENU = ['Compliance corporativo', 'Datos del patrón'];
+const NUEVAS_TARJETAS = ['dp-card'];
 
 let fallos = 0, pasaron = 0;
 async function test(nombre, fn) {
@@ -188,8 +190,9 @@ async function abrir(navegador, variante, { sinSesion = false } = {}) {
 }
 
 async function fotoPanel(page) {
-  const foto = await page.evaluate(() => {
+  const foto = await page.evaluate((ocultar) => {
     const app = document.getElementById('portal-app');
+    for (const id of ocultar) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
     const visible = (el) => el && getComputedStyle(el).display !== 'none';
     const canvases = [...document.querySelectorAll('.panel.active canvas')].map((c) => { try { return c.toDataURL().length + ':' + c.toDataURL().slice(-40); } catch (_) { return 'x'; } });
     return {
@@ -198,7 +201,7 @@ async function fotoPanel(page) {
       canvases,
       menu: [...document.querySelectorAll('.nav-item')].map((n) => (n.hidden ? '-' : '+') + n.textContent.trim().replace(/\s+/g, ' ')),
     };
-  });
+  }, NUEVAS_TARJETAS);
   foto.menu = foto.menu.filter((m) => !NUEVOS_MENU.some((n) => m.endsWith(n)));
   return foto;
 }

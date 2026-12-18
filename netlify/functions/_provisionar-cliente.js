@@ -19,6 +19,7 @@
 // nunca debe hacer fallar el cobro que ya se hizo).
 
 const { randomBytes } = require('crypto');
+const { conProtegidas } = require('./_auth-meta');
 const { NOMBRES_PLAN, CUOTAS_PLAN, ES_PAGO_UNICO } = require('./_planes');
 
 // supabase: cliente ya creado con SUPABASE_SERVICE_KEY.
@@ -32,12 +33,12 @@ async function provisionarClientePortal({ supabase, rfc, plan, empresa, email, c
   const passwordPortal = randomBytes(9).toString('base64url').slice(0, 8).toUpperCase()
     + randomBytes(4).toString('base64url').slice(0, 4) + '!';
   try {
-    const { data: newUserData } = await supabase.auth.admin.createUser({
+    const { data: newUserData } = await supabase.auth.admin.createUser(conProtegidas({
       email: emailPortal,
       password: passwordPortal,
       email_confirm: true,
       user_metadata: { rfc, plan: NOMBRES_PLAN[plan].toLowerCase(), empresa, email_contacto: email, stripe_customer_id: customerId, stripe_subscription_id: subscriptionId || null },
-    });
+    }));
     credencialesPortal = { email: emailPortal, password: passwordPortal };
     if (newUserData?.user?.id) {
       await supabase.from('clientes_billing').upsert({
@@ -59,7 +60,7 @@ async function provisionarClientePortal({ supabase, rfc, plan, empresa, email, c
         existente = u || null;
       }
       if (existente) {
-        await supabase.auth.admin.updateUserById(existente.id, {
+        await supabase.auth.admin.updateUserById(existente.id, conProtegidas({
           user_metadata: {
             ...existente.user_metadata,
             rfc,
@@ -70,7 +71,7 @@ async function provisionarClientePortal({ supabase, rfc, plan, empresa, email, c
             stripe_subscription_id: subscriptionId || null,
             suscripcion_activa: true,
           },
-        });
+        }));
         await supabase.from('clientes_billing').upsert({
           rfc: rfc.toUpperCase(), auth_user_id: existente.id,
           stripe_customer_id: customerId, updated_at: new Date().toISOString(),

@@ -10,6 +10,7 @@
 //   SUPABASE_SERVICE_KEY
 
 const Stripe = require('stripe');
+const { conProtegidas } = require('./_auth-meta');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarSesion, puedeAccederRFC, cabecerasCORS } = require('./_admin-auth');
 const { clientIp, errorInterno } = require('./_security');
@@ -74,9 +75,9 @@ exports.handler = async (event) => {
     }
 
     // Actualizar user_metadata en Auth
-    await supabase.auth.admin.updateUserById(userFound.id, {
+    await supabase.auth.admin.updateUserById(userFound.id, conProtegidas({
       user_metadata: { ...userFound.user_metadata, suscripcion_activa: false }
-    });
+    }));
 
     return { statusCode: 200, headers, body: JSON.stringify({ ok: true }) };
   } catch (e) {

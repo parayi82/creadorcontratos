@@ -19,6 +19,7 @@
 // Variables de entorno requeridas: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
 const { handleCors, clientIp, errorInterno } = require('./_security');
+const { conProtegidas } = require('./_auth-meta');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -86,7 +87,7 @@ exports.handler = async (event) => {
         const clientesArr = Array.isArray(clientes) ? clientes : [];
 
         // 1. Crear usuario en Auth
-        const { data: authData, error: authErr } = await supabase.auth.admin.createUser({
+        const { data: authData, error: authErr } = await supabase.auth.admin.createUser(conProtegidas({
           email: email.trim().toLowerCase(),
           password,
           email_confirm: true,
@@ -97,7 +98,7 @@ exports.handler = async (event) => {
             tipo_despacho:   tipo_despacho || 'contador',
             rango_clientes:  rango_clientes || '3-9',
           },
-        });
+        }));
         if (authErr) {
           if (/already/i.test(authErr.message)) return err(409, 'Ya existe un usuario con ese correo.');
           throw authErr;
@@ -189,9 +190,9 @@ exports.handler = async (event) => {
 
         const { data: u } = await supabase.auth.admin.getUserById(desp.auth_user_id);
         if (u?.user) {
-          await supabase.auth.admin.updateUserById(desp.auth_user_id, {
+          await supabase.auth.admin.updateUserById(desp.auth_user_id, conProtegidas({
             user_metadata: { ...(u.user.user_metadata || {}), tipo_despacho: tipo },
-          });
+          }));
         }
         return ok({ ok: true });
       }

@@ -41,7 +41,10 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400, headers, body: JSON.stringify({ error: 'JSON inválido' }) }; }
 
-  const { cliente_rfc, tipo, nombre, generador, metadata, fecha, trabajador_id } = body;
+  const { cliente_rfc, tipo, generador, metadata, fecha, trabajador_id } = body;
+  // documentos_identidad usa nombre_archivo; antes solo se aceptaba `nombre` y
+  // esa llamada siempre respondía 400 (la página caía al INSERT directo).
+  const nombre = body.nombre || body.nombre_archivo;
   if (!cliente_rfc || !tipo || !nombre) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Faltan campos: cliente_rfc, tipo y nombre son obligatorios.' }) };
   }
@@ -53,6 +56,31 @@ exports.handler = async (event) => {
 
   // tabla puede ser 'documentos_expediente' (default) o 'documentos_identidad'
   const tabla = body.tabla === 'documentos_identidad' ? 'documentos_identidad' : 'documentos_expediente';
+
+  // El trabajador tiene que ser de ese cliente, y el archivo estar en su carpeta.
+  // Si no, un documento podía quedar colgado del expediente de otro trabajador.
+  if (tabla === 'documentos_identidad' && (!trabajador_id || !body.storage_path)) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Faltan campos: trabajador_id y storage_path son obligatorios.' }) };
+  }
+  if (trabajador_id) {
+    if (typeof trabajador_id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(trabajador_id)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'trabajador_id no válido.' }) };
+    }
+    const { data: trab, error: tErr } = await sb.from('trabajadores').select('id, cliente_rfc').eq('id', trabajador_id).maybeSingle();
+    if (tErr) {
+      return { statusCode: 500, headers, body: JSON.stringify({ error: errorInterno('guardar-documento-expediente', tErr, 'No se pudo verificar al trabajador.').mensaje }) };
+    }
+    if (!trab || String(trab.cliente_rfc || '').toUpperCase().trim() !== rfcU) {
+      return { statusCode: 403, headers, body: JSON.stringify({ error: 'El trabajador no pertenece a este cliente.' }) };
+    }
+  }
+  if (tabla === 'documentos_identidad') {
+    const prefijo = rfcU + '/' + trabajador_id + '/';
+    const ruta = String(body.storage_path);
+    if (!ruta.startsWith(prefijo) || ruta.split('/').some(p => p === '..' || p === '.' || p === '')) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'La ruta del archivo no corresponde a este trabajador.' }) };
+    }
+  }
 
   let registro;
   if (tabla === 'documentos_identidad') {

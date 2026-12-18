@@ -120,7 +120,12 @@
     # permiso al usuario.
     Permissions-Policy = "camera=(self), microphone=(), geolocation=(self), payment=(self)"
     Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://js.stripe.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://api.stripe.com https://api.resend.com https://www.facebook.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; frame-src https://js.stripe.com https://hooks.stripe.com https://www.youtube.com https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self';"
+    # 'wasm-unsafe-eval' y worker-src blob:: la carga masiva del expediente lee los
+    # escaneos con OCR en el navegador (Tesseract, WebAssembly en un worker) y separa
+    # el PDF con pdf.js (también en un worker). Solo permiten compilar WebAssembly y
+    # crear workers desde blob:, no eval de JavaScript. Sin ellos el OCR no arranca y
+    # hay que asignar cada página a mano.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://js.stripe.com https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://api.stripe.com https://api.resend.com https://www.facebook.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; frame-src https://js.stripe.com https://hooks.stripe.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';"
     Cross-Origin-Opener-Policy = "same-origin-allow-popups"
     Cross-Origin-Resource-Policy = "same-site"
 

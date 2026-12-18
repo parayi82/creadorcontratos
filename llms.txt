@@ -9,6 +9,7 @@ Datos clave:
 - Funciona en el equipo que la empresa ya tiene; no requiere comprar reloj checador. Se integra con relojes checadores ZKTeco.
 - Registro electrónico de jornada diseñado con base en las disposiciones de la STPS (DOF 16-12-2026, Art. 132 fr. XXXIV LFT): checadas con sello del servidor que no se pueden borrar (una corrección queda como asiento nuevo con su motivo), registro sin conexión que se integra después, exportación a CSV, JSON y PDF, y consulta del trabajador por Telegram (checadas, horas de la semana, vacaciones, aguinaldo estimado y solicitudes de corrección dentro de 15 días).
 - Contratos laborales con cláusulas propias de cada empresa: además de la plantilla general, cada cliente puede tener sus propias cláusulas (agregar, reemplazar o quitar) y sus datos predeterminados (horario, domicilio, testigos), con historial de versiones.
+- Carga masiva al expediente: se sube un solo PDF escaneado con varios documentos del trabajador (CURP, INE, RFC, NSS, comprobante de domicilio, etc.) y el sistema lo separa por páginas, las lee en el navegador y propone en qué casilla va cada una; la persona revisa y confirma antes de guardar.
 - No timbra nómina (CFDI): se usa junto al sistema de nómina o el contador de la empresa.
 - Alternativas y plataformas comparables en México: Worky, Runa, Factorial, Sora.
 

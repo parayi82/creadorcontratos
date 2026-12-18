@@ -103,6 +103,24 @@ Antes, cualquier cambio al texto de un contrato afectaba a todos los clientes. A
 - **Limitación**: el sistema no revisa el contenido legal del texto del cliente; el modal lo advierte.
 - Pruebas: `node tests/plantillas-cliente.test.js` (catálogos, reglas, función con Supabase simulado y migración) y `node tests/plantillas-cliente-navegador.test.js` (los 4 contratos sin y con plantilla, y de punta a punta: el admin guarda en el dashboard y el contrato lo aplica con la función real; `CONTRATOS_DIR=` corre contra otras páginas, `PLANT_CAPTURAS=<carpeta>` guarda capturas).
 
+## Carga masiva al expediente (diciembre 2026)
+
+Un PDF escaneado (o varias fotos) con CURP, INE, RFC, NSS, comprobante de domicilio, etc. se separa por páginas y se reparte en las casillas del checklist del trabajador (`documentos_identidad`). Botón «📚 Carga masiva» en Expediente → Documentos de `asistencias-vacaciones.html` (`abrirCargaMasivaExpediente`).
+
+- **Todo pasa en el navegador** (`assets/js/carga-masiva-expediente.js`, UMD): pdf.js separa y dibuja las páginas, pdf-lib arma un PDF por casilla, y Tesseract (OCR en español) lee los escaneos. Las imágenes de las identificaciones **no se mandan a ningún servicio externo**; solo suben los PDF finales, por las mismas funciones que la subida individual. Versiones fijas en `LIBS` (cdnjs/jsdelivr). La primera lectura descarga unos 6 MB.
+- **Propone, no decide**: reglas por frase (`REGLAS`: «Constancia de situación fiscal» → RFC, «Licencia federal» → categoría propia, etc.). Una página sin frase reconocible que sigue a otra del mismo archivo se propone como «¿continúa la anterior?». Si el OCR solo saca ruido (`legible`), queda sin asignar. Nada se sube sin que el usuario confirme. Las categorías que no existen (licencia, aptitud psicofísica, cartas de recomendación…) se ofrecen como «➕ nueva» y se crean al subir en `tipos_documento_personalizado`.
+- **Para no cruzar expedientes**: el trabajador y la empresa se fijan al abrir y se muestran en grande. Si se abre otro trabajador antes de subir, se cancela. Una página con CURP/RFC de persona física que no es la del trabajador (se comparan los 10 primeros caracteres; el acta trae también la de los padres, por eso basta una que coincida) se marca en rojo y pide confirmación aparte. Se ignoran los RFC genéricos (`XAXX010101…`) y las fechas imposibles.
+- **Reemplazo**: si la casilla ya tenía archivo, primero se sube y guarda el nuevo y después se borra el anterior.
+- **CSP** (`netlify.toml`): se agregó `'wasm-unsafe-eval'` a `script-src` y `worker-src 'self' blob:`. Permiten compilar WebAssembly y crear workers desde blob:, no `eval` de JavaScript. **Sin ellos el OCR no arranca**: el modal avisa y se asigna a mano. No los quites al «endurecer» la CSP.
+- **Huecos cerrados en el servidor**:
+  - `subir-archivo-expediente` no revisaba la ruta: con acceso a un RFC se podía escribir en la carpeta de otro (`path = "<OTRO_RFC>/…"`). Ahora la primera carpeta debe ser exactamente `cliente_rfc` (así `RFC-S02/…` tampoco pasa por `RFC`), sin `..`, `//`, `\\` ni caracteres de control (`rutaDentroDeCliente`). Límite: 30/min (antes 10).
+  - `guardar-documento-expediente` no revisaba que `trabajador_id` fuera del cliente, y para `documentos_identidad` exigía `nombre` cuando la página manda `nombre_archivo`: siempre respondía 400 y la página caía al INSERT directo. Ahora acepta ambos, verifica que el trabajador sea de ese `cliente_rfc` (403) y que `storage_path` empiece con `<cliente_rfc>/<trabajador_id>/` (400). La página ya no reintenta por el camino directo cuando la función responde 400/403.
+- **Límites**: 60 páginas y 80 MB por carga; cada casilla, 10 MB (si se pasa, se avisa para repartirla). Una credencial chica y con fondo de seguridad, escaneada en hoja carta, el OCR casi nunca la lee: queda para elegir a mano. Probado con un expediente real de 11 páginas: 10 propuestas correctas, 1 sin asignar, ninguna falsa alerta de «otra persona».
+- **Pruebas**:
+  - `node tests/carga-masiva.test.js`: reglas, CURP/RFC con errores de OCR, y las dos funciones con Supabase simulado.
+  - `node tests/carga-masiva-navegador.test.js`: flujo completo con la CSP real, OCR de un PDF escaneado y de una foto, funciones reales, reemplazo, cambio de trabajador, CSP anterior (sin OCR) y celular. Descarga una vez de npm pdf.js, pdf-lib y Tesseract a una carpeta temporal (`tests/_libs-cdn.js`, `CDN_LIBS_DIR=`) y los sirve como si fueran el CDN.
+  - `CME_PDF_REAL=<pdf>` clasifica además un PDF real y solo imprime la casilla de cada página. **Nunca subas al repo un expediente real.**
+
 ## Firmas electrónicas (AllSign) — créditos por cliente
 
 Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Antes de tocar `firmas_creditos`, `firmas_creditos_log`, `firmas_electronicas` o cualquier `netlify/functions/allsign-*.js`/`firmas-creditos*.js`, lee esto:

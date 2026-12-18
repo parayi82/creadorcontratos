@@ -121,7 +121,7 @@ function ok(c, msg) { if (!c) throw new Error(msg); }
   const errores = [];
   page.on('pageerror', e => errores.push(e.message));
   const llamadas = [];
-  await page.route('**/*', async (route) => {
+  const manejar = async (route) => {
     const req = route.request(), url = new URL(req.url());
     if (/supabase-js/.test(url.href)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: SUPABASE_FALSO });
     if (url.origin === ORIGEN && url.pathname.startsWith('/api/')) {
@@ -134,7 +134,8 @@ function ok(c, msg) { if (!c) throw new Error(msg); }
     if (url.origin === ORIGEN) return route.continue();
     if (/cdnjs|jsdelivr/.test(url.hostname)) return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
     return route.abort();
-  });
+  };
+  await page.route('**/*', manejar);
 
   console.log('\nasistencias: registro de jornada STPS');
   await page.goto(ORIGEN + '/asistencias-vacaciones.html');
@@ -212,6 +213,51 @@ function ok(c, msg) { if (!c) throw new Error(msg); }
       ok(await page.$(id), 'falta ' + id);
     const opciones = await page.$$eval('#trab-modalidad option', o => o.map(x => x.value));
     ok(opciones.join() === 'presencial,teletrabajo,hibrida', opciones.join());
+  });
+
+  // Pendientes del expediente: solo días laborables ya pasados sin registro.
+  // Antes la lista mostraba también los días de descanso y los festivos del
+  // mes, incluso los que no han llegado («No se registró entrada… esperando
+  // justificación» el domingo siguiente o en Navidad), y dejaba fuera el día
+  // de ayer.
+  const page2 = await contexto.newPage();
+  page2.setDefaultTimeout(8000);
+  page2.on('pageerror', e => errores.push(e.message));
+  await page2.clock.setFixedTime(new Date('2026-12-18T16:39:00-06:00')); // viernes
+  await page2.route('**/*', manejar);
+  await page2.goto(ORIGEN + '/asistencias-vacaciones.html');
+  await page2.waitForFunction(() => typeof clienteRFC !== 'undefined' && clienteRFC === 'AAA010101AAA');
+  await page2.waitForTimeout(500);
+  const pendientes = () => page2.evaluate(() => {
+    trabajadorActual = { id: 't9', nombre: 'Prueba', fecha_ingreso: '2026-12-01', dias_descanso: [0] };
+    mesActual = new Date(2026, 11, 1);
+    // Con registro: del 1 al 14; sin registro: 15, 16 y 17 (ayer).
+    asistenciasMes = {};
+    for (let d = 1; d <= 14; d++) {
+      const f = '2026-12-' + String(d).padStart(2, '0');
+      asistenciasMes[f] = { fecha: f, status: 'presente' };
+    }
+    faltasVirtualesMes = detectarFaltasSinRegistro(trabajadorActual);
+    actasPendientes = [];
+    renderPendientes();
+    return [...document.querySelectorAll('#pendientes-list .pendiente-item strong')].map(e => e.textContent);
+  });
+
+  await test('pendientes: sin domingos, festivos ni días que no han llegado', async () => {
+    const l = await pendientes();
+    const txt = l.join(' | ');
+    ok(!/2[0-9] dic/.test(txt.replace(/\b1[5-7] dic/g, '')), 'días futuros o de descanso: ' + txt);
+    ok(!/\b25 dic/.test(txt) && !/\b20 dic/.test(txt) && !/\b27 dic/.test(txt), txt);
+  });
+
+  await test('pendientes: incluye ayer y los días laborables pasados sin registro', async () => {
+    const l = await pendientes();
+    ok(l.length === 3 && /17 dic/.test(l[0]) && /16 dic/.test(l[1]) && /15 dic/.test(l[2]), l.join(' | '));
+  });
+
+  await test('calendario: descanso y festivo siguen marcados', async () => {
+    const v = await page2.evaluate(() => ({ d20: faltasVirtualesMes['2026-12-20']?.status, d25: faltasVirtualesMes['2026-12-25']?.status, d18: faltasVirtualesMes['2026-12-18'] }));
+    ok(v.d20 === 'descanso' && v.d25 === 'festivo' && !v.d18, JSON.stringify(v));
   });
 
   await test('sin errores de JavaScript', async () => {

@@ -1,5 +1,6 @@
 // stripe-webhook.js — Recibe eventos de Stripe y actualiza user_metadata en Supabase Auth
 const { createClient } = require('@supabase/supabase-js');
+const { conProtegidas } = require('./_auth-meta');
 const { reportError, maskRfc, errorInterno } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 const { provisionarClientePortal } = require('./_provisionar-cliente');
@@ -39,9 +40,9 @@ exports.handler = async (event) => {
         const sub  = stripeEvent.data.object;
         const user = await getUserByCustomerId(sub.customer);
         if (user) {
-          await supabase.auth.admin.updateUserById(user.id, {
+          await supabase.auth.admin.updateUserById(user.id, conProtegidas({
             user_metadata: { ...user.user_metadata, suscripcion_activa: false }
-          });
+          }));
           const tel = user.user_metadata?.tel;
           if (tel) {
             await waTexto(tel,
@@ -58,13 +59,13 @@ exports.handler = async (event) => {
         const sub  = stripeEvent.data.object;
         const user = await getUserByCustomerId(sub.customer);
         if (user) {
-          await supabase.auth.admin.updateUserById(user.id, {
+          await supabase.auth.admin.updateUserById(user.id, conProtegidas({
             user_metadata: {
               ...user.user_metadata,
               suscripcion_activa: (sub.status === 'active' || sub.status === 'trialing'),
               stripe_subscription_id: sub.id,
             }
-          });
+          }));
         }
         break;
       }
@@ -106,7 +107,7 @@ exports.handler = async (event) => {
         }
 
         if (!user) break;
-        await supabase.auth.admin.updateUserById(user.id, {
+        await supabase.auth.admin.updateUserById(user.id, conProtegidas({
           user_metadata: {
             ...user.user_metadata,
             suscripcion_activa:    true,
@@ -114,7 +115,7 @@ exports.handler = async (event) => {
             pago_fallido_intentos: 0,
             ultimo_pago_fallido:   null,
           }
-        });
+        }));
         console.log(`✅ Pago exitoso para ${maskRfc(user.user_metadata?.rfc)} — $${inv.amount_paid/100}`);
         break;
       }
@@ -143,7 +144,7 @@ exports.handler = async (event) => {
           console.warn(`🔴 Cuenta ${maskRfc(rfc)} suspendida tras ${intentos} pagos fallidos`);
         }
 
-        await supabase.auth.admin.updateUserById(user.id, { user_metadata: metaUpdate });
+        await supabase.auth.admin.updateUserById(user.id, conProtegidas({ user_metadata: metaUpdate }));
 
         // Notificar al cliente por WhatsApp en cada fallo
         const telCliente = user.user_metadata?.tel;

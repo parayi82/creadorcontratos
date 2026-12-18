@@ -9,6 +9,7 @@
 // Variables de entorno requeridas: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
 const { handleCors, clientIp, errorInterno } = require('./_security');
+const { conProtegidas } = require('./_auth-meta');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 
@@ -44,11 +45,11 @@ exports.handler = async (event) => {
     }
 
     // 1. Crear el usuario en Supabase Auth, confirmado de inmediato (sin esperar email)
-    const { data: authData, error: authError } = await supabase.auth.admin.createUser({
+    const { data: authData, error: authError } = await supabase.auth.admin.createUser(conProtegidas({
       email, password,
       email_confirm: true,
       user_metadata: { role: 'referidor', codigo_referidor: codigo },
-    });
+    }));
     if (authError) throw authError;
 
     // 2. Insertar el registro en la tabla referidores (service_role, sin RLS de por medio)

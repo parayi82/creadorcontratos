@@ -126,8 +126,9 @@ header h1{font-size:15px;font-weight:600;}
   .cl-nav-logo{display:flex;align-items:center;font-size:15px;font-weight:800;color:#fff;letter-spacing:-.01em;line-height:1;text-decoration:none;}
   .cl-nav-logo .cl-laboral{color:#5eead4;font-weight:400;}
 </style>
-<script src="membrete.js?v=3.8"></script>
-<script src="expediente-helper.js?v=3.8"></script>
+<script src="membrete.js?v=3.9"></script>
+<script src="expediente-helper.js?v=3.9"></script>
+<script src="assets/js/prestaciones-calc.js?v=20261218"></script>
 </head>
 <body>
 <div id="auth-gate-loading">Verificando acceso…</div>
@@ -188,7 +189,7 @@ header h1{font-size:15px;font-weight:600;}
       <div class="field"><label>Empresa / Razón social</label><input type="text" id="f-empresa" oninput="render()" placeholder="Empresa S.A. de C.V."></div>
       <div class="field-row">
         <div class="field"><label>RFC</label><input type="text" id="f-rfc" oninput="render()" placeholder="EMP010101AAA"></div>
-        <div class="field"><label>Registro IMSS</label><input type="text" id="f-imss" oninput="render()" placeholder="00 00000 00 0"></div>
+        <div class="field"><label>Registro patronal IMSS</label><input type="text" id="f-imss" oninput="render()" placeholder="Y5412345101"></div>
       </div>
       <div class="field"><label>Domicilio fiscal</label><input type="text" id="f-domicilio" oninput="render()" placeholder="Calle, No., Col., Ciudad, Estado, C.P."></div>
       <div class="field-row">
@@ -196,6 +197,7 @@ header h1{font-size:15px;font-weight:600;}
         <div class="field"><label>Email</label><input type="text" id="mem-email" oninput="render()" placeholder="contacto@empresa.mx"></div>
       </div>
       <div class="field"><label>Sitio web (opcional)</label><input type="text" id="mem-web" oninput="render()" placeholder="www.empresa.mx"></div>
+      <div class="hint" id="dp-aviso" style="display:none;margin-top:4px;"></div>
       <!-- Campo de logo con zona de arrastre -->
     </div>
 
@@ -232,6 +234,8 @@ let empleados = []; // para nómina
 let conceptos = []; // para recibos individuales
 
 function v(id){ return (document.getElementById(id)||{}).value||''; }
+// Texto del formulario o de la base: siempre escapado antes de ir al HTML
+function h(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function b(val,fb){ return val&&val.trim()?`<span class="blank">${val}</span>`:`<span class="blank empty">${fb||'_________'}</span>`; }
 function mxn(n){ const num=parseFloat(n)||0; return '$'+num.toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function fmtFecha(f){ if(!f)return'___________'; const d=new Date(f+'T12:00:00'); return d.toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}); }
@@ -272,7 +276,7 @@ function getEmpleados(){
   })).filter(e=>e.nombre);
 }
 
-function addEmpleado(){
+function addEmpleado(datos){
   const wrap=document.getElementById('emp-wrap');
   const div=document.createElement('div');
   div.className='emp-row';
@@ -283,8 +287,26 @@ function addEmpleado(){
 <input class="e-dias" type="number" placeholder="Días" value="15" style="padding:6px 8px;border:1px solid var(--border);border-radius:4px;font-size:11px;" oninput="render()">
 <input class="e-deduc" type="number" placeholder="Deduc." value="0" style="padding:6px 8px;border:1px solid var(--border);border-radius:4px;font-size:11px;" oninput="render()">
 <button class="btn-remove" onclick="this.parentElement.remove();render()">✕</button>`;
+  if(datos){
+    div.querySelector('.e-nombre').value=datos.nombre||'';
+    div.querySelector('.e-puesto').value=datos.puesto||'';
+    if(datos.sdi) div.querySelector('.e-sdi').value=datos.sdi;
+  }
   wrap.appendChild(div);
   render();
+}
+
+// Llena la lista con los trabajadores activos del expediente (nombre, puesto y
+// salario diario registrado). El SDI se puede corregir a mano.
+function cargarNominaDesdeExpediente(){
+  const lista=(window.ExpedienteHelper&&ExpedienteHelper.roster)?ExpedienteHelper.roster():[];
+  if(!lista.length){ alert('No hay trabajadores activos en el expediente de esta empresa (o aún se están cargando).'); return; }
+  const wrap=document.getElementById('emp-wrap');
+  const vacias=[...wrap.querySelectorAll('.emp-row')].filter(r=>!r.querySelector('.e-nombre').value.trim());
+  vacias.forEach(r=>r.remove());
+  const ya=new Set(getEmpleados().map(e=>e.nombre.toLowerCase()));
+  lista.filter(t=>!ya.has(String(t.nombre||'').toLowerCase()))
+    .forEach(t=>addEmpleado({ nombre:t.nombre, puesto:t.puesto, sdi:t.salario_diario }));
 }
 
 // ══════════════════════════════════════════════
@@ -350,12 +372,13 @@ function renderCampos(){
         </div>
         <div id="emp-wrap"></div>
         <button class="btn-add" onclick="addEmpleado()">+ Agregar trabajador</button>
+        <button class="btn-add" onclick="cargarNominaDesdeExpediente()" style="margin-left:6px;">⬇ Cargar trabajadores activos</button>
         <div class="hint" style="margin-top:8px;">SDI = Salario Diario Integrado · Días trabajados en el período · Deducciones (IMSS, ISR, otros)</div>
       </div>`;
     addEmpleado();
   } else {
     const configs={
-      aguinaldo:{titulo:'Recibo de Aguinaldo',icon:'🎄',art:'Art. 87 LFT',labels:['Nombre del trabajador','Puesto','Salario diario','Días de aguinaldo','Período',null,'RFC trabajador'],fields:['wk-nombre','wk-puesto','wk-salario','wk-dias','wk-periodo','','wk-rfc-trab'],placeholders:['Nombre completo','Puesto que desempeña','500.00','15','2025','','ABCD810101XYZ']},
+      aguinaldo:{titulo:'Recibo de Aguinaldo',icon:'🎄',art:'Art. 87 LFT',labels:['Nombre del trabajador','Puesto','Salario diario','Días de aguinaldo','Año','Días de aguinaldo por año completo (mín. 15)','RFC trabajador'],fields:['wk-nombre','wk-puesto','wk-salario','wk-dias','wk-periodo','wk-dias-anual','wk-rfc-trab'],placeholders:['Nombre completo','Puesto que desempeña','500.00','15',String(new Date().getFullYear()),'15','ABCD810101XYZ']},
       ptu:{titulo:'Recibo de PTU',icon:'💰',art:'Art. 117-131 LFT',labels:['Nombre del trabajador','Puesto','Días trabajados en el ejercicio','Factor de PTU (monto por día)','Ejercicio fiscal',null,'RFC trabajador'],fields:['wk-nombre','wk-puesto','wk-dias','wk-factor','wk-ejercicio','','wk-rfc-trab'],placeholders:['Nombre completo','Puesto','365','250.00','2024','','ABCD810101XYZ']},
       vacaciones:{titulo:'Recibo de Pago de Vacaciones',icon:'🏖',art:'Arts. 76-81 LFT',labels:['Nombre del trabajador','Puesto','Salario diario','Días de vacaciones','Prima vacacional (%)','Período de vacaciones','RFC trabajador'],fields:['wk-nombre','wk-puesto','wk-salario','wk-dias','wk-prima','wk-periodo','wk-rfc-trab'],placeholders:['Nombre completo','Puesto','500.00','12','25','Del 1 al 12 de enero 2025','ABCD810101XYZ']},
     };
@@ -372,7 +395,12 @@ function renderCampos(){
           <div class="field"><label>NSS (IMSS)</label><input type="text" id="wk-nss" oninput="render()" placeholder="00000000000"></div>
           <div class="field"><label>Fecha de pago</label><input type="date" id="wk-fecha-pago" oninput="render()"></div>
         </div>
+        <div class="field-row">
+          <div class="field"><label>CURP</label><input type="text" id="wk-curp" oninput="render()" maxlength="18" placeholder="ABCD810101HJCXXX09"></div>
+          <div class="field"><label>Fecha de ingreso</label><input type="date" id="wk-ingreso" oninput="recalcularDias()"></div>
+        </div>
         ${fieldsHtml}
+        <div class="hint" id="wk-calc-hint"></div>
       </div>
       <div class="section-label">Conceptos adicionales</div>
       <div class="form-inner">
@@ -385,7 +413,83 @@ function renderCampos(){
         <div id="con-wrap-${docTab}"></div>
         <button class="btn-add" onclick="addConcepto('${docTab}')">+ Agregar concepto</button>
       </div>`;
+    prepararCamposTrabajador();
   }
+}
+
+// ══════════════════════════════════════════════
+// LLENADO AUTOMÁTICO DEL TRABAJADOR (dic 2026)
+// ══════════════════════════════════════════════
+const hoyISO = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+let trabajadorElegido = null;
+
+function prepararCamposTrabajador(){
+  const anio=new Date().getFullYear();
+  const pon=(id,val)=>{ const el=document.getElementById(id); if(el&&!el.value) el.value=val; };
+  if(docTab==='aguinaldo'){ pon('wk-periodo', String(anio)); pon('wk-dias-anual','15'); }
+  if(docTab==='ptu') pon('wk-ejercicio', String(anio-1));
+  if(docTab==='vacaciones') pon('wk-prima','25');
+  // Si se escriben los días a mano, ya no se recalculan solos
+  const dias=document.getElementById('wk-dias');
+  if(dias) dias.addEventListener('input',()=>{ dias.dataset.manual='1'; });
+  ['wk-periodo','wk-dias-anual','wk-ejercicio'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.addEventListener('input',()=>recalcularDias());
+  });
+  if(window.ExpedienteHelper&&ExpedienteHelper.reinyectar) ExpedienteHelper.reinyectar();
+  if(trabajadorElegido) llenarTrabajador(trabajadorElegido);
+}
+
+// Al elegir un trabajador del expediente: puesto, NSS, CURP, ingreso y salario
+// diario salen de su ficha. Los días se calculan según la pestaña.
+function llenarTrabajador(t){
+  trabajadorElegido=t||null;
+  const dias=document.getElementById('wk-dias'); if(dias) delete dias.dataset.manual;
+  if(!t){ recalcularDias(); return; }
+  const pon=(id,val)=>{ const el=document.getElementById(id); if(el) el.value=(val==null?'':val); };
+  pon('wk-nombre', t.nombre);
+  pon('wk-puesto', t.puesto);
+  pon('wk-nss', t.nss);
+  pon('wk-curp', t.curp);
+  pon('wk-ingreso', t.fecha_ingreso);
+  if(t.salario_diario!=null) pon('wk-salario', t.salario_diario);
+  recalcularDias();
+}
+
+function recalcularDias(){
+  const hint=document.getElementById('wk-calc-hint');
+  const dias=document.getElementById('wk-dias');
+  const ingreso=v('wk-ingreso');
+  const baja=trabajadorElegido&&trabajadorElegido.fecha_baja||null;
+  const P=window.PrestacionesCalc;
+  let txt='';
+  if(P&&dias){
+    const manual=dias.dataset.manual==='1';
+    if(docTab==='aguinaldo'){
+      const anio=parseInt(v('wk-periodo'),10)||new Date().getFullYear();
+      const r=P.diasAguinaldo(ingreso||null, anio, v('wk-dias-anual'), baja);
+      if(r){
+        if(!manual) dias.value=r.dias;
+        txt = r.completo
+          ? `Año ${anio} completo: ${r.base} días (Art. 87 LFT).`
+          : `Proporcional (Art. 87 LFT): ${r.base} × ${r.dias_trabajados} ÷ ${r.dias_anio} días trabajados en ${anio} = ${r.dias} días.`;
+        if(!ingreso) txt += ' Sin fecha de ingreso se toma el año completo.';
+      }
+    } else if(docTab==='ptu'){
+      const anio=parseInt(v('wk-ejercicio'),10)||new Date().getFullYear()-1;
+      const d=P.diasTrabajadosEnAnio(ingreso||null, anio, baja);
+      if(d!=null){
+        if(!manual) dias.value=d;
+        txt=`${d} días dentro de la relación laboral en ${anio}. Reste las faltas que no cuenten como días trabajados (Art. 123 LFT).`;
+      }
+    } else if(docTab==='vacaciones' && ingreso){
+      const anios=P.aniosCumplidos(ingreso, hoyISO());
+      const d=P.diasVacacionesPorAnio(anios);
+      if(!manual && anios>=1) dias.value=d;
+      txt = anios>=1 ? `${anios} año(s) de antigüedad: ${d} días de vacaciones (Art. 76 LFT).` : 'Aún no cumple el primer año: 12 días al cumplirlo (Art. 76 LFT).';
+    }
+  }
+  if(hint) hint.textContent=txt;
+  render();
 }
 
 // ══════════════════════════════════════════════
@@ -394,6 +498,7 @@ function renderCampos(){
 function render(){
   const empresa=v('f-empresa'), rfc=v('f-rfc'), imss=v('f-imss'), dom=v('f-domicilio');
   const tel=v('mem-tel'), email=v('mem-email'), web=v('mem-web');
+  const repLegal=(window._datosPatron&&window._datosPatron.representante_legal)||'';
   const folio = docTab==='nomina' ? v('nom-num') : '';
   const logoBar = generarMembrete({
     empresa, rfc, domicilio:dom, tel, emailEmp:email, web, folio,
@@ -418,6 +523,7 @@ function render(){
         <div><strong>Período:</strong> ${ini?fmtFecha(ini):' ___'} al ${fin?fmtFecha(fin):'___'}</div>
         <div><strong>Fecha de pago:</strong> ${pago?fmtFecha(pago):'___________'}</div>
       </div>
+      <div style="font-family:var(--font-ui);font-size:9.5pt;color:#444;margin:-8px 0 12px;"><strong>Registro patronal IMSS:</strong> ${imss?h(imss):'___________'}</div>
       <table class="tabla-nomina">
         <thead><tr>
           <th>#</th><th>Nombre del Trabajador</th><th>Puesto</th>
@@ -428,7 +534,7 @@ function render(){
         <tbody>
           ${emps.length?emps.map((e,i)=>{
             const bruto=e.sdi*e.dias,neto=bruto-e.deduc;
-            return `<tr><td>${i+1}</td><td style="font-weight:500;">${e.nombre}</td><td>${e.puesto}</td>
+            return `<tr><td>${i+1}</td><td style="font-weight:500;">${h(e.nombre)}</td><td>${h(e.puesto)}</td>
               <td class="num">${mxn(e.sdi)}</td><td class="num">${e.dias}</td>
               <td class="num">${mxn(bruto)}</td><td class="num" style="color:#c0392b;">${mxn(e.deduc)}</td>
               <td class="num" style="font-weight:bold;">${mxn(neto)}</td>
@@ -460,10 +566,12 @@ function render(){
     vacaciones:{titulo:'RECIBO DE PAGO DE VACACIONES',art:'Arts. 76-81 LFT',folio:'VAC'},
   };
   const cfg=configs[docTab];
-  const nombre=v('wk-nombre'), puesto=v('wk-puesto'), nss=v('wk-nss');
+  const nombre=h(v('wk-nombre')), puesto=h(v('wk-puesto')), nss=h(v('wk-nss'));
+  const curp=h(v('wk-curp').toUpperCase()), rfcTrab=h(v('wk-rfc-trab').toUpperCase()), ingresoTrab=v('wk-ingreso');
   const salario=parseFloat(v('wk-salario'))||0;
   const dias=parseFloat(v('wk-dias'))||0;
   const fechaPago=v('wk-fecha-pago');
+  const periodoTxt=h(docTab==='ptu'?v('wk-ejercicio'):v('wk-periodo'));
 
   let percepcionBase=0, detalleBase='';
   if(docTab==='aguinaldo'){
@@ -497,14 +605,20 @@ function render(){
       <div><div class="lbl">NSS (IMSS)</div><div class="val">${nss||b('','_______________')}</div></div>
       <div><div class="lbl">Puesto</div><div class="val">${puesto||b('','_______________')}</div></div>
       <div><div class="lbl">Fecha de pago</div><div class="val">${fechaPago?fmtFecha(fechaPago):b('','_______________')}</div></div>
+      ${curp?`<div><div class="lbl">CURP</div><div class="val">${curp}</div></div>`:''}
+      ${rfcTrab?`<div><div class="lbl">RFC del trabajador</div><div class="val">${rfcTrab}</div></div>`:''}
+      ${ingresoTrab?`<div><div class="lbl">Fecha de ingreso</div><div class="val">${fmtFecha(ingresoTrab)}</div></div>`:''}
+      ${periodoTxt?`<div><div class="lbl">${docTab==='ptu'?'Ejercicio':'Periodo'}</div><div class="val">${periodoTxt}</div></div>`:''}
+      <div><div class="lbl">Registro patronal IMSS</div><div class="val">${imss?h(imss):b('','_______________')}</div></div>
+      <div><div class="lbl">RFC del patrón</div><div class="val">${rfc?h(rfc):b('','_______________')}</div></div>
     </div>
     <table class="concepto-table">
       <thead><tr><th>Concepto</th><th class="num">Monto</th></tr></thead>
       <tbody>
         <tr><td>${detalleBase||'Concepto base'}</td><td class="num">${mxn(percepcionBase)}</td></tr>
-        ${percepciones.map(c=>`<tr><td>${c.desc}</td><td class="num">${mxn(c.monto)}</td></tr>`).join('')}
+        ${percepciones.map(c=>`<tr><td>${h(c.desc)}</td><td class="num">${mxn(c.monto)}</td></tr>`).join('')}
         <tr class="subtotal"><td style="font-weight:600;">TOTAL PERCEPCIONES</td><td class="num" style="font-weight:600;">${mxn(totalPerc)}</td></tr>
-        ${deducciones.map(c=>`<tr class="deduccion"><td>${c.desc}</td><td class="num">-${mxn(c.monto)}</td></tr>`).join('')}
+        ${deducciones.map(c=>`<tr class="deduccion"><td>${h(c.desc)}</td><td class="num">-${mxn(c.monto)}</td></tr>`).join('')}
         ${deducciones.length?`<tr class="subtotal deduccion"><td style="font-weight:600;">TOTAL DEDUCCIONES</td><td class="num" style="font-weight:600;">-${mxn(totalDed)}</td></tr>`:''}
         <tr class="total-row"><td>NETO A PAGAR</td><td class="num">${mxn(totalNeto)}</td></tr>
       </tbody>
@@ -515,7 +629,7 @@ function render(){
     </div>
     <div class="firma-grid-2">
       <div class="firma-box"><br><br><strong>${nombre||'Trabajador'}</strong>Firma de recibido conforme</div>
-      <div class="firma-box"><br><br><strong>Representante del Patrón</strong>${empresa||'[Empresa]'}</div>
+      <div class="firma-box"><br><br><strong>${repLegal?h(repLegal):'Representante del Patrón'}</strong>${empresa?h(empresa):'[Empresa]'}</div>
     </div>
     ${footerCliente}`;
 }
@@ -534,10 +648,22 @@ renderPanelMembrete('mem-logo-container');
   }catch(e){}
 })();
 setTab('nomina');
+// Aviso de datos del patrón que faltan (vienen de Configuración del portal)
+window.addEventListener('datosPatronListos', e => {
+  const d=e.detail||{}, falta=d.faltan_recibo||[], el=document.getElementById('dp-aviso');
+  if(!el) return;
+  if(!falta.length && d.guardado){ el.style.display='none'; return; }
+  el.style.display='block';
+  el.innerHTML = (falta.length ? '⚠️ Faltan datos del patrón: <strong>'+h(falta.join(', '))+'</strong>. ' : '')
+    + (d.guardado ? '' : 'Algunos datos se tomaron de otros registros. ')
+    + 'Captúrelos una sola vez en <a href="portal-cliente.html" target="_blank" rel="noopener">Portal → Configuración → Datos del patrón</a> y se llenarán solos en todos los documentos.';
+});
 // ── Expediente del trabajador ──
 if (window.ExpedienteHelper) {
   ExpedienteHelper.init({
     inputNombreId: 'wk-nombre',
+    columnas: 'nss,curp,salario_diario,fecha_ingreso,fecha_baja',
+    alSeleccionar: llenarTrabajador,
     tipoDocumento: 'recibo_pago',
     nombreDocumentoFn: () => ({ nomina:'Lista de nómina', aguinaldo:'Recibo de aguinaldo', ptu:'Reparto de PTU', vacaciones:'Constancia de vacaciones' }[docTab] || 'Recibo de pago'),
   });

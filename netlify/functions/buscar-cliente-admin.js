@@ -23,6 +23,7 @@
 // Variables de entorno: SUPABASE_URL, SUPABASE_SERVICE_KEY
 
 const { handleCors, clientIp, errorInterno } = require('./_security');
+const { conProtegidas } = require('./_auth-meta');
 const { checkRateLimit, rateLimitResponse } = require('./_rate-limiter');
 const { createClient } = require('@supabase/supabase-js');
 const { verificarAdmin } = require('./_admin-auth');
@@ -161,9 +162,9 @@ exports.handler = async (event) => {
 
         // Se conservan todas las llaves existentes (RFC, Stripe, empresa…):
         // solo cambian las de este formulario. No se toca ninguna tabla de datos.
-        const { data: upd, error: updErr } = await supabase.auth.admin.updateUserById(userId, {
+        const { data: upd, error: updErr } = await supabase.auth.admin.updateUserById(userId, conProtegidas({
           user_metadata: { ...meta, ...cambios },
-        });
+        }));
         if (updErr) throw updErr;
         return responder(200, { ok: true, user: upd?.user || null });
       }

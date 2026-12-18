@@ -17,6 +17,14 @@
   let roster = [];
   let config = {};
 
+  const COLS_BASE = 'id,nombre,puesto';
+  // Columnas extra que pide la página (p. ej. recibos: NSS, salario, ingreso).
+  // Solo se aceptan nombres simples de columna.
+  function columnasRoster() {
+    const extra = String(config.columnas || '').split(',').map(c => c.trim()).filter(c => /^[a-z_][a-z0-9_]*$/.test(c));
+    return [...new Set(COLS_BASE.split(',').concat(extra))].join(',');
+  }
+
   function getClient() {
     if (!sb) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     return sb;
@@ -43,13 +51,15 @@
           // Por páginas de 1,000 (el proxy acepta offset): antes el selector solo
           // mostraba los primeros 1,000 trabajadores de la empresa
           const _todos = [];
+          let _cols = columnasRoster();
           for (let _off = 0; _off < 100000; _off += 1000) {
             const _resp = await fetch('/api/mutar-datos-cliente', {
               method:'POST',
               headers:{'Content-Type':'application/json','Authorization':'Bearer '+_tok},
               body: JSON.stringify({ tabla:'trabajadores', accion:'select', cliente_rfc: rfcCliente,
-                columnas:'id,nombre,puesto', filtros:{ activo:true }, order:{ campo:'nombre', asc:true }, limit: 1000, offset: _off }),
+                columnas: _cols, filtros:{ activo:true }, order:{ campo:'nombre', asc:true }, limit: 1000, offset: _off }),
             });
+            if (!_resp.ok && _cols !== COLS_BASE && _off === 0) { _cols = COLS_BASE; _off -= 1000; continue; }
             if (!_resp.ok) throw new Error('HTTP ' + _resp.status);
             const _r = await _resp.json();
             if (!_r.ok) throw new Error(_r.error || 'proxy');
@@ -66,11 +76,14 @@
         return roster;
       }
       const trabajadores = [];
+      let cols = columnasRoster();
       for (let desde = 0; desde < 100000; desde += 1000) {
         const { data, error } = await getClient()
-          .from('trabajadores').select('id,nombre,puesto')
+          .from('trabajadores').select(cols)
           .eq('cliente_rfc', rfcCliente).eq('activo', true).order('nombre').order('id')
           .range(desde, desde + 999);
+        // Columna que no existe en esta base: reintentar con las de siempre
+        if (error && cols !== COLS_BASE && desde === 0) { cols = COLS_BASE; desde -= 1000; continue; }
         if (error) throw error;
         trabajadores.push(...(data || []));
         if (!data || data.length < 1000) break;
@@ -115,12 +128,17 @@
       select.appendChild(opt);
     });
 
+    if (trabajadorSeleccionadoId && roster.some(r => r.id === trabajadorSeleccionadoId)) select.value = trabajadorSeleccionadoId;
     select.addEventListener('change', () => {
       trabajadorSeleccionadoId = select.value || null;
       const t = roster.find(r => r.id === select.value);
+      const input = document.getElementById(inputNombreId) || inputNombre;
       if (t) {
-        inputNombre.value = t.nombre;
-        inputNombre.dispatchEvent(new Event('input', { bubbles: true }));
+        input.value = t.nombre;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (typeof config.alSeleccionar === 'function') {
+        try { config.alSeleccionar(t || null); } catch (e) { console.error('ExpedienteHelper alSeleccionar:', e); }
       }
     });
   }
@@ -259,6 +277,17 @@
     inyectarBotones();
   }
 
-  global.ExpedienteHelper = { init, guardar };
+  // Para páginas que vuelven a dibujar el formulario (pestañas): pone otra vez
+  // el selector junto al campo del nombre, conservando al trabajador elegido.
+  function reinyectar() {
+    const viejo = document.getElementById('expediente-selector-wrap');
+    if (viejo) viejo.remove();
+    if (config.inputNombreId) inyectarSelector(config.inputNombreId);
+  }
+  function trabajadorSeleccionado() {
+    return roster.find(r => r.id === trabajadorSeleccionadoId) || null;
+  }
+
+  global.ExpedienteHelper = { init, guardar, reinyectar, trabajadorSeleccionado, roster: () => roster.slice() };
 })(window);
 

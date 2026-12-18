@@ -110,6 +110,7 @@ function goPanel(id){
   if(id==='nom035') renderNom035();
   if(id==='nomtransporte') renderNomTransporte();
   if(id==='corporativo') renderCorporativo();
+  if(id==='configuracion') dpCargar();
   if(id==='historial') renderHistorial();
   if(id==='firmas') { cargarMisFirmas(); cargarCreditosFirma(); }
   cerrarSidebarMobile();

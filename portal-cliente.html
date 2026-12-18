@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="faq-data.js?v=20260807"></script>
 <script src="lft-glosario.js?v=20260807"></script>
+<script src="assets/js/datos-patron.js?v=20261218"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -173,6 +174,16 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
 
 /* Two-col */
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.dp-grupo{margin-top:12px;}
+.dp-grupo-titulo{font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px;}
+.dp-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 14px;}
+.dp-origen{font-size:11px;color:#b45309;margin-top:3px;}
+.dp-msg{font-size:12px;color:var(--ink3);}
+.dp-msg-error{color:#b91c1c;}
+.dp-msg-ok{color:#047857;}
+.dp-seguridad{font-size:11px;color:var(--ink3);background:var(--bg,#f6f7f9);border-radius:8px;padding:8px 10px;margin:4px 0 12px;}
+#dp-historial{margin-top:12px;font-size:12px;max-height:260px;overflow-y:auto;border-top:1px solid var(--border);padding-top:8px;}
+.dp-hist-item{padding:6px 0;border-bottom:1px solid var(--border);}
 .form-input{width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:var(--r-sm);font-size:13px;font-family:var(--font);color:var(--ink);background:var(--white);outline:none;}
 .form-input:focus{border-color:var(--navy2);box-shadow:0 0 0 3px var(--sky);}
 .calc-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.1);font-size:13px;}
@@ -1158,6 +1169,23 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
             <div id="notif-prefs"></div>
           </div>
         </div>
+        <div class="card" id="dp-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+            <div>
+              <div class="card-title">🏢 Datos del patrón</div>
+              <div style="font-size:12px;color:var(--ink3);">RFC <span id="dp-clave"></span> · Se usan para llenar recibos, contratos y documentos.</div>
+            </div>
+            <button class="btn btn-sm" type="button" onclick="dpHistorial()" style="background:var(--white);border:1px solid var(--border2);">🕘 Historial</button>
+          </div>
+          <div id="dp-faltan" style="font-size:12px;margin:8px 0 4px;"></div>
+          <div class="solicitud-form" id="dp-campos"></div>
+          <div class="dp-seguridad">🔒 Solo los pueden ver y cambiar esta empresa, su despacho o matriz y ClickLaboral. No se guardan en el navegador y cada cambio queda registrado con fecha y usuario.</div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="dp-guardar" type="button" onclick="dpGuardar()">Guardar datos del patrón</button>
+            <span class="dp-msg" id="dp-msg"></span>
+          </div>
+          <div id="dp-historial" style="display:none;"></div>
+        </div>
       </div>
 
     </div><!-- /content -->
@@ -1286,21 +1314,22 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal/base.js?v=20261217"></script>
-<script src="assets/js/portal/navegacion.js?v=20261217"></script>
-<script src="assets/js/portal/inicio-cumplimiento.js?v=20261217"></script>
-<script src="assets/js/portal/graficas.js?v=20261217"></script>
-<script src="assets/js/portal/reportes.js?v=20261217"></script>
-<script src="assets/js/portal/calculadoras.js?v=20261217"></script>
-<script src="assets/js/portal/documentos.js?v=20261217"></script>
-<script src="assets/js/portal/trabajadores.js?v=20261217"></script>
-<script src="assets/js/portal/asistente.js?v=20261217"></script>
-<script src="assets/js/portal/suscripcion.js?v=20261217"></script>
-<script src="assets/js/portal/solicitudes.js?v=20261217"></script>
-<script src="assets/js/portal/firmas.js?v=20261217"></script>
-<script src="assets/js/portal/corporativo-reglas.js?v=20261217"></script>
-<script src="assets/js/portal/corporativo.js?v=20261217"></script>
-<script src="assets/js/portal-app.js?v=20261217"></script>
+<script src="assets/js/portal/base.js?v=20261218"></script>
+<script src="assets/js/portal/navegacion.js?v=20261218"></script>
+<script src="assets/js/portal/inicio-cumplimiento.js?v=20261218"></script>
+<script src="assets/js/portal/graficas.js?v=20261218"></script>
+<script src="assets/js/portal/reportes.js?v=20261218"></script>
+<script src="assets/js/portal/calculadoras.js?v=20261218"></script>
+<script src="assets/js/portal/documentos.js?v=20261218"></script>
+<script src="assets/js/portal/trabajadores.js?v=20261218"></script>
+<script src="assets/js/portal/asistente.js?v=20261218"></script>
+<script src="assets/js/portal/suscripcion.js?v=20261218"></script>
+<script src="assets/js/portal/solicitudes.js?v=20261218"></script>
+<script src="assets/js/portal/firmas.js?v=20261218"></script>
+<script src="assets/js/portal/corporativo-reglas.js?v=20261218"></script>
+<script src="assets/js/portal/corporativo.js?v=20261218"></script>
+<script src="assets/js/portal/datos-patron-panel.js?v=20261218"></script>
+<script src="assets/js/portal-app.js?v=20261218"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

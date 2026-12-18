@@ -235,41 +235,73 @@ window.getDatosMembrete = function() {
   };
 };
 
+// Datos del patrón guardados en Configuración del portal (/api/datos-patron).
+// Llena solo los campos vacíos. Deja el resultado en window._datosPatron y
+// avisa con el evento 'datosPatronListos' (los recibos lo usan).
+function _domicilioPatronTexto(d) {
+  const calle = [d.calle, d.num_ext].filter(Boolean).join(' ') + (d.num_int ? ' int. ' + d.num_int : '');
+  return [calle.trim(), d.colonia ? 'Col. ' + d.colonia : '', d.cp ? 'C.P. ' + d.cp : '', d.municipio || '', d.estado || '']
+    .filter(Boolean).join(', ');
+}
+
+async function _leerDatosPatron(sb, clave) {
+  try {
+    const { data } = await sb.auth.getSession();
+    const token = data && data.session && data.session.access_token;
+    if (!token || !clave) return null;
+    const r = await fetch('/api/datos-patron?rfc=' + encodeURIComponent(clave), { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return (j && j.datos) ? j : null;
+  } catch (_) { return null; }
+}
+
 window.precargarMembreteDesdePortal = async function(sb) {
   try {
     const {data} = await sb.auth.getUser();
     const meta = data?.user?.user_metadata || {};
-    // En modo despacho: cargar los datos del cliente en gestión, no los del despacho
-    if (meta.tipo === 'despacho') {
-      let _g = null;
-      try { _g = JSON.parse(sessionStorage.getItem('cl_gestion')||'null'); } catch(_) {}
-      if (_g?.rfc) {
-        // Obtener datos del cliente desde Supabase
-        try {
-          const { data: usrs } = await sb.from('trabajadores').select('cliente_rfc').eq('cliente_rfc', _g.rfc).limit(1);
-          // Pre-llenar con los datos del cl_gestion (empresa + RFC)
-          ['empresa','f-empresa','mem-empresa'].forEach(id => {
-            const el = document.getElementById(id); if(el && !el.value) el.value = _g.empresa || '';
-          });
-          ['rfc_patron','rfc_emp','f-rfc','mem-rfc'].forEach(id => {
-            // RFC fiscal: en sucursales que comparten RFC, _g.rfc es una clave interna 'RFC-S02'
-            const el = document.getElementById(id); if(el && !el.value) el.value = _g.rfc_fiscal || String(_g.rfc || '').replace(/-S\d{2,3}$/,'');
-          });
-          if(typeof render === 'function') render();
-        } catch(_) {}
-      }
-      return; // no pre-llenar con datos del despacho
-    }
-    const cfg  = meta.config_despacho || {};
     const set  = (id, val) => {
       const el = document.getElementById(id);
       if(el && val && !el.value) el.value = val;
     };
+    // Despacho, matriz o admin dentro de una empresa: los datos son de esa
+    // empresa (cl_gestion), nunca los de la cuenta que inició sesión.
+    let _g = null;
+    try { _g = JSON.parse(sessionStorage.getItem('cl_gestion')||'null'); } catch(_) {}
+    const enGestion = (meta.tipo === 'despacho' || meta.role === 'admin') && !!(_g && _g.rfc);
+    const clave = enGestion ? String(_g.rfc).toUpperCase() : String(meta.rfc || '').toUpperCase();
+
+    const dp = await _leerDatosPatron(sb, clave);
+    if (dp) {
+      const d = dp.datos;
+      const dom = _domicilioPatronTexto(d);
+      ['empresa','f-empresa','mem-empresa'].forEach(id => set(id, d.razon_social));
+      ['rfc_patron','rfc_emp','f-rfc','mem-rfc'].forEach(id => set(id, d.rfc));
+      ['domicilio_empresa','domicilio_emp','f-domicilio','mem-domicilio'].forEach(id => set(id, dom));
+      ['f-imss','imss_patron'].forEach(id => set(id, d.registro_patronal));
+      ['rep_legal','representante'].forEach(id => set(id, d.representante_legal));
+      set('mem-tel',   d.telefono);
+      set('mem-email', d.email);
+      set('mem-web',   d.sitio_web);
+      window._datosPatron = { ...d, domicilio: dom, faltan_recibo: dp.faltan_recibo || [], guardado: !!dp.guardado };
+      try { window.dispatchEvent(new CustomEvent('datosPatronListos', { detail: window._datosPatron })); } catch(_) {}
+    }
+
+    if (enGestion) {
+      // Respaldo: empresa + RFC fiscal de la sesión de gestión
+      ['empresa','f-empresa','mem-empresa'].forEach(id => set(id, _g.empresa || ''));
+      // RFC fiscal: en sucursales que comparten RFC, _g.rfc es una clave interna 'RFC-S02'
+      ['rfc_patron','rfc_emp','f-rfc','mem-rfc'].forEach(id => set(id, _g.rfc_fiscal || String(_g.rfc || '').replace(/-S\d{2,3}$/,'')));
+      if(typeof render === 'function') render();
+      return; // no pre-llenar con datos del despacho ni del admin
+    }
+    if (meta.tipo === 'despacho') { if(typeof render === 'function') render(); return; }
+    const cfg  = meta.config_despacho || {};
     const nombre   = cfg.nombre    || meta.empresa || '';
-    const rfcVal   = cfg.rfc       || meta.rfc     || '';
-    const telVal   = cfg.tel       || '';
+    const rfcVal   = cfg.rfc       || String(meta.rfc || '').replace(/-S\d{2,3}$/,'');
+    const telVal   = cfg.tel       || meta.tel || '';
     const domVal   = cfg.domicilio || '';
-    const emailVal = cfg.email     || '';
+    const emailVal = cfg.email     || meta.email_contacto || '';
     // Pre-llenar todos los campos posibles de empresa
     ['empresa','f-empresa','mem-empresa'].forEach(id => set(id, nombre));
     ['rfc_patron','rfc_emp','f-rfc','mem-rfc'].forEach(id => set(id, rfcVal));

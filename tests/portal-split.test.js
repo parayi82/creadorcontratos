@@ -55,12 +55,14 @@ const MANIFIESTO = [
 const NUEVOS = [
   'assets/js/portal/corporativo-reglas.js',   // módulo Compliance corporativo (dic 2026)
   'assets/js/portal/corporativo.js',
+  'assets/js/portal/datos-patron-panel.js',     // Configuración → datos del patrón (dic 2026)
 ];
 // Líneas agregadas a propósito a archivos de la división; se quitan antes de comparar.
 const AGREGADAS = {
   'assets/js/portal/navegacion.js': [
     "  corporativo:'Compliance corporativo — sociedad, asambleas y escrituras',",
     "  if(id==='corporativo') renderCorporativo();",
+    "  if(id==='configuracion') dpCargar();",
   ],
   // Las alertas programadas a futuro no se muestran antes de su día (dic 2026)
   'assets/js/portal-app.js': [

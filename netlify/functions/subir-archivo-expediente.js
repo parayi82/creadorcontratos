@@ -24,7 +24,8 @@ exports.handler = async (event) => {
   if (corsResult.body !== undefined) return corsResult;
   const headers = corsResult._corsHeaders;
   if (event.httpMethod !== 'POST')    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Método no permitido' }) };
-  const rl = await checkRateLimit(clientIp(event), 'subir-archivo', 10, 60);
+  // 30/min: la carga masiva del expediente sube un PDF por casilla (hasta ~15 seguidos).
+  const rl = await checkRateLimit(clientIp(event), 'subir-archivo', 30, 60);
   if (rl.limited) return rateLimitResponse(headers, rl.resetAt);
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) {
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'Faltan variables de entorno.' }) };
@@ -59,6 +60,13 @@ exports.handler = async (event) => {
     return { statusCode: 403, headers, body: JSON.stringify({ error: 'No autorizado para este cliente.' }) };
   }
 
+  // La ruta tiene que quedar dentro de la carpeta del cliente autorizado. Antes
+  // solo se revisaba cliente_rfc: quien tenía acceso a un RFC podía escribir en
+  // la carpeta de otro mandando path = "<OTRO_RFC>/...".
+  if (!rutaDentroDeCliente(path, clienteRfc)) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'La ruta del archivo no corresponde a este cliente.' }) };
+  }
+
   const fileContentType = filePart.contentType || 'application/octet-stream';
   const { error: upErr } = await sb.storage.from('expedientes').upload(path, filePart.data, {
     contentType: fileContentType,
@@ -72,6 +80,18 @@ exports.handler = async (event) => {
 
   return { statusCode: 200, headers, body: JSON.stringify({ ok: true, path }) };
 };
+
+// "<RFC>/<algo>": sin "..", sin "//", sin "\\", sin caracteres de control y con el
+// RFC exacto como primera carpeta (así "ABC-S02/..." no pasa por "ABC").
+function rutaDentroDeCliente(path, clienteRfc) {
+  if (typeof path !== 'string' || !clienteRfc) return false;
+  if (path.length > 512 || path.includes('\\')) return false;
+  for (let i = 0; i < path.length; i++) if (path.charCodeAt(i) < 32) return false;
+  const partes = path.split('/');
+  if (partes.length < 2 || partes.some(p => p === '' || p === '.' || p === '..')) return false;
+  return partes[0] === clienteRfc;
+}
+exports.rutaDentroDeCliente = rutaDentroDeCliente;
 
 // ── Parser de multipart/form-data sin dependencias externas ──
 function parseMultipart(buffer, boundary) {

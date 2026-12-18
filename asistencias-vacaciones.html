@@ -9,6 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="assets/js/jornada-stps.js?v=20261217"></script>
+<script src="assets/js/carga-masiva-expediente.js?v=20261218"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -344,7 +345,10 @@ body.modo-apartar .tablero-tabla tbody td:hover{outline:1px solid #f97316;outlin
             <div class="stat-box"><div class="stat-num" id="exp-puesto" style="font-size:13px;">—</div><div class="stat-lbl">Puesto</div></div>
           </div>
 
-          <div class="card-title" style="font-size:13px;margin-bottom:4px;">📋 Checklist de documentos de identidad</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+            <div class="card-title" style="font-size:13px;margin-bottom:0;">📋 Checklist de documentos de identidad</div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-carga-masiva" onclick="abrirCargaMasivaExpediente()" title="Sube un PDF que trae varios documentos juntos: se separa por páginas y se reparte en las casillas">📚 Carga masiva (un PDF con varios documentos)</button>
+          </div>
           <div style="font-size:11px;color:var(--ink3);margin-bottom:10px;">Sube las copias escaneadas o fotos de cada documento. Formatos aceptados: PDF, JPG, PNG (máx. 10 MB c/u).</div>
           <div id="exp-checklist-identidad" style="margin-bottom:8px;"></div>
           <button class="btn btn-outline btn-sm" onclick="abrirModalTipoPersonalizado()" style="margin-bottom:20px;">+ Agregar tipo de documento (según mi giro)</button>
@@ -1814,6 +1818,54 @@ function renderChecklistIdentidad(){
   if (!todos.length) {
     cont.innerHTML = '<div style="text-align:center;padding:16px;color:var(--ink3);font-size:12px;">Sin categorías de documento todavía.</div>';
   }
+}
+
+// Carga masiva: un PDF con varios documentos se separa por páginas y se
+// reparte en las casillas (assets/js/carga-masiva-expediente.js). El trabajador
+// y la empresa se fijan aquí, al abrir; la subida usa las mismas funciones que
+// la subida individual.
+async function abrirCargaMasivaExpediente(){
+  if (!trabajadorActual) { alert('Abre primero el expediente de un trabajador.'); return; }
+  if (!window.CargaMasivaExpediente) { alert('No se pudo cargar la carga masiva. Recarga la página.'); return; }
+  const trab = trabajadorActual;
+  const rfc = clienteRFC;
+  let curp = trab.curp || '';
+  if (!curp) {
+    try {
+      const { data } = await sb.from('trabajadores').select('curp').eq('id', trab.id).eq('cliente_rfc', rfc).maybeSingle();
+      curp = (data && data.curp) || '';
+    } catch(_) { curp = ''; }
+  }
+  if (trabajadorActual !== trab) return;
+  CargaMasivaExpediente.abrir({
+    trabajador: { id: trab.id, nombre: trab.nombre, curp },
+    clienteRfc: rfc,
+    empresaImpresa: (clienteEmpresa ? clienteEmpresa + ' · ' : '') + rfcImpreso(),
+    tipos: [
+      ...TIPOS_DOC_IDENTIDAD.map(t => ({ tipo: t.tipo, label: t.label, icono: t.icono })),
+      ...tiposPersonalizados.map(tp => ({ tipo: 'custom_' + tp.id, label: tp.label, icono: '📎', personalizado: true })),
+    ],
+    existentes: docsIdentidadActuales.map(d => ({ id: d.id, tipo: d.tipo, nombre_archivo: d.nombre_archivo, storage_path: d.storage_path })),
+    trabajadorVigente: () => trabajadorActual && trabajadorActual.id,
+    subir: (path, blob, contentType) => subirArchivoExpediente(path, blob, contentType, rfc),
+    insertar: (payload) => insertarDocumentoExpediente(payload),
+    reemplazar: async (doc) => {
+      await removerArchivo(doc.storage_path);
+      const { error } = await sb.from('documentos_identidad').delete().eq('id', doc.id).eq('trabajador_id', trab.id);
+      if (error) throw error;
+    },
+    crearTipo: async (label) => {
+      const { data, error } = await sb.from('tipos_documento_personalizado').insert({ cliente_rfc: rfc, label }).select('id').single();
+      if (error) throw error;
+      return data && data.id;
+    },
+    alTerminar: async () => {
+      if (trabajadorActual && trabajadorActual.id === trab.id) {
+        await cargarChecklistIdentidad();
+        if (typeof cargarExpediente === 'function') { try { await cargarExpediente(); } catch(_) {} }
+      }
+    },
+  });
 }
 
 function iniciarSubidaIdentidad(tipo){
@@ -5382,8 +5434,10 @@ async function subirArchivoExpediente(path, blob, contentType, clienteRfc){
       const resp = await fetch('/api/subir-archivo-expediente', {
         method:'POST', headers:{'Authorization':'Bearer '+token}, body: form,
       });
-      const result = await resp.json();
+      const result = await resp.json().catch(() => ({}));
       if(resp.ok) return { error: null };
+      // 400/403 = el servidor rechazó la ruta o el cliente: no se reintenta por otro camino.
+      if(resp.status === 400 || resp.status === 403) return { error: new Error(result.error || 'No autorizado.') };
       console.warn('Función subir falló:', result.error);
     }
   } catch(e){ console.warn('Función subir error:', e.message); }
@@ -5403,8 +5457,10 @@ async function insertarDocumentoExpediente(payload){
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
         body: JSON.stringify({ ...payload, tabla:'documentos_identidad' }),
       });
-      const result = await resp.json();
+      const result = await resp.json().catch(() => ({}));
       if(resp.ok) return { error: null };
+      // 400/403 = trabajador de otro cliente o ruta ajena: no se reintenta por otro camino.
+      if(resp.status === 400 || resp.status === 403) return { error: new Error(result.error || 'No autorizado.') };
       // Si la función falla, caer al INSERT directo
       console.warn('Función guardar-documento falló:', result.error);
     }

@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Thu, 17 Dec 2026 18:46:22 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 18 Dec 2026 15:41:46 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Reinstalación de trabajador por laudo: derechos del patrón y opciones legales</title>
+      <link>https://clicklaboral.mx/blog/reinstalacion-de-trabajador-por-laudo-derechos-del-patron-y-opciones-legales-2026-12-18.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/reinstalacion-de-trabajador-por-laudo-derechos-del-patron-y-opciones-legales-2026-12-18.html</guid>
+      <pubDate>Fri, 18 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Terminación laboral</category>
+      <description>Cuando un laudo laboral ordena la reinstalación de un trabajador, muchos patrones sienten que no tienen salida. La realidad es distinta: la Ley Federal del Trabajo reconoce opciones concretas para su…</description>
+    </item>
     <item>
       <title>Tip: cómo documentar una baja voluntaria para que sea irrefutable en juicio</title>
       <link>https://clicklaboral.mx/blog/noticia-tip-como-documentar-una-baja-voluntaria-para-que-s-2026-12-17.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Mon, 30 Nov 2026 12:00:00 GMT</pubDate>
       <category>Contratos</category>
       <description>Un contrato laboral mal redactado en el apartado de puesto y funciones puede costarle a su empresa desde una demanda por despido injustificado hasta multas del IMSS por diferencias en salario integrad…</description>
-    </item>
-    <item>
-      <title>Tip: cómo evitar que las horas extra no documentadas se conviertan en una deuda millonaria</title>
-      <link>https://clicklaboral.mx/blog/noticia-tip-como-evitar-que-las-horas-extra-no-documentada-2026-11-29.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-como-evitar-que-las-horas-extra-no-documentada-2026-11-29.html</guid>
-      <pubDate>Sun, 29 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Tip RH</category>
-      <description>Registre por escrito cada hora extra desde el primer día: sin ese respaldo, el patrón queda en posición de desventaja absoluta ante cualquier reclamación laboral, pues la carga de la prueba recae sobr…</description>
     </item>
   </channel>
 </rss>

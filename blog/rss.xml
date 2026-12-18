@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Fri, 18 Dec 2026 15:41:46 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 18 Dec 2026 18:32:30 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Criterio: trabajador de confianza degradado a puesto de base puede rescindir sin responsabilidad</title>
+      <link>https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-18.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-18.html</guid>
+      <pubDate>Fri, 18 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Jurisprudencia</category>
+      <description>Si su empresa degrada a un trabajador de confianza a un puesto de base sin su consentimiento, ese colaborador puede rescindir el contrato sin responsabilidad y exigir el pago de una indemnización cons…</description>
+    </item>
     <item>
       <title>Reinstalación de trabajador por laudo: derechos del patrón y opciones legales</title>
       <link>https://clicklaboral.mx/blog/reinstalacion-de-trabajador-por-laudo-derechos-del-patron-y-opciones-legales-2026-12-18.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Tue, 01 Dec 2026 12:00:00 GMT</pubDate>
       <category>Tip RH</category>
       <description>Antes de que el trabajador cumpla 90 días en su empresa, el expediente laboral debe estar completo: un expediente incompleto es el principal factor que debilita la defensa del patrón ante una demanda…</description>
-    </item>
-    <item>
-      <title>Cómo redactar correctamente el puesto y las funciones en un contrato laboral</title>
-      <link>https://clicklaboral.mx/blog/como-redactar-correctamente-el-puesto-y-las-funciones-en-un-contrato-laboral-2026-11-30.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/como-redactar-correctamente-el-puesto-y-las-funciones-en-un-contrato-laboral-2026-11-30.html</guid>
-      <pubDate>Mon, 30 Nov 2026 12:00:00 GMT</pubDate>
-      <category>Contratos</category>
-      <description>Un contrato laboral mal redactado en el apartado de puesto y funciones puede costarle a su empresa desde una demanda por despido injustificado hasta multas del IMSS por diferencias en salario integrad…</description>
     </item>
   </channel>
 </rss>

@@ -121,7 +121,7 @@ Un PDF escaneado (o varias fotos) con CURP, INE, RFC, NSS, comprobante de domici
   - `node tests/carga-masiva-navegador.test.js`: flujo completo con la CSP real, OCR de un PDF escaneado y de una foto, funciones reales, reemplazo, cambio de trabajador, CSP anterior (sin OCR) y celular. Descarga una vez de npm pdf.js, pdf-lib y Tesseract a una carpeta temporal (`tests/_libs-cdn.js`, `CDN_LIBS_DIR=`) y los sirve como si fueran el CDN.
   - `CME_PDF_REAL=<pdf>` clasifica además un PDF real y solo imprime la casilla de cada página. **Nunca subas al repo un expediente real.**
 
-## Rol, RFC y plan de la cuenta: protegidos (diciembre 2026, migración `20261218100000_proteger_metadata_auth.sql`; confirmar que se aplicó en producción)
+## Rol, RFC y plan de la cuenta: protegidos (diciembre 2026, migración `20261218100000_proteger_metadata_auth.sql`, aplicada en producción el 18 dic 2026; falta revisar aquí el resultado de la consulta de verificación: trigger = 1, desincronizadas = 0 y la lista de admins)
 
 **Hueco encontrado**:
 - Supabase deja que cualquier usuario con sesión edite su propio `user_metadata` desde el navegador con la llave pública: `supabase.auth.updateUser({ data: { role: 'admin' } })`.
@@ -135,12 +135,12 @@ Un PDF escaneado (o varias fotos) con CURP, INE, RFC, NSS, comprobante de domici
 - Las demás llaves (tel, contacto, tolerancia, `config_despacho`) siguen siendo editables.
 - **Toda función que escriba alguna llave protegida usa `conProtegidas({ user_metadata })`**, que la manda también a `app_metadata`. Si no, el trigger regresa el valor anterior (por ejemplo, un cambio de plan del admin no se guardaría). La prueba revisa todas las llamadas a `createUser`/`updateUserById`.
 - `verificarSesion` regresa `user_metadata` ya corregido con `metaSegura(user)`. En una cuenta que tiene alguna llave en `app_metadata`, una protegida que solo está en `user_metadata` no cuenta.
-- **Despliega el código antes o junto con la migración.**
+- **Despliega el código antes o junto con la migración.** En producción se hizo así: deploy del PR #140, luego `datos_patron` y después esta.
 - **Para crear un admin**: `UPDATE auth.users SET raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}' WHERE email = '...';` (poner `role` en `user_metadata` ya no sirve).
 - Si agregas una llave protegida: `_auth-meta.js` y los dos arreglos de la migración (la prueba compara).
 - Probada en PostgreSQL 16 con un `auth.users` simulado y el rol `supabase_auth_admin`: aplica dos veces, 8 casos (escalar a admin, cambiar RFC, registro con `role`, alta y cambio de plan del admin en cualquier orden, quitar una llave, metadata nula o no-objeto, `authenticated` no puede llamar la función).
 
-## Datos del patrón y recibos de pago (diciembre 2026, migración `20261218110000_datos_patron.sql`; confirmar que se aplicó en producción)
+## Datos del patrón y recibos de pago (diciembre 2026, migración `20261218110000_datos_patron.sql`, aplicada en producción el 18 dic 2026; falta revisar aquí el resultado de la consulta de verificación: `true | true | 0 | 6`)
 
 **Problema reportado**: en los recibos de aguinaldo de un cliente no se llenaban el registro patronal ni el domicilio, y tampoco los datos del trabajador.
 - No había dónde guardar esos datos del patrón: el registro patronal solo vivía en `checador_config` (registro STPS) y el domicilio en metadata editable.

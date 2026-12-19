@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Fri, 18 Dec 2026 18:32:30 GMT</lastBuildDate>
+    <lastBuildDate>Sat, 19 Dec 2026 17:59:40 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Tip: cómo calcular correctamente la prima vacacional proporcional al momento de una renuncia</title>
+      <link>https://clicklaboral.mx/blog/noticia-tip-como-calcular-correctamente-la-prima-vacaciona-2026-12-19.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-como-calcular-correctamente-la-prima-vacaciona-2026-12-19.html</guid>
+      <pubDate>Sat, 19 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Tip RH</category>
+      <description>Al recibir una renuncia voluntaria, el patrón debe liquidar la prima vacacional de forma proporcional a los días de vacaciones que el trabajador haya generado en el período en curso, aunque no haya co…</description>
+    </item>
     <item>
       <title>Criterio: trabajador de confianza degradado a puesto de base puede rescindir sin responsabilidad</title>
       <link>https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-18.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Wed, 02 Dec 2026 12:00:00 GMT</pubDate>
       <category>Tip RH</category>
       <description>Al momento de una renuncia voluntaria, el trabajador tiene derecho a recibir la prima vacacional proporcional al tiempo laborado en el año en curso, calculada con base en los días de vacaciones que le…</description>
-    </item>
-    <item>
-      <title>Tip: los 5 documentos que todo expediente laboral debe tener antes del mes 3</title>
-      <link>https://clicklaboral.mx/blog/noticia-tip-los-5-documentos-que-todo-expediente-laboral-d-2026-12-01.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-tip-los-5-documentos-que-todo-expediente-laboral-d-2026-12-01.html</guid>
-      <pubDate>Tue, 01 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Tip RH</category>
-      <description>Antes de que el trabajador cumpla 90 días en su empresa, el expediente laboral debe estar completo: un expediente incompleto es el principal factor que debilita la defensa del patrón ante una demanda…</description>
     </item>
   </channel>
 </rss>

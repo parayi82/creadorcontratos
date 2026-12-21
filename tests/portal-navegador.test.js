@@ -35,10 +35,11 @@ const git = (p) => execFileSync('git', ['show', `${REF}:${p}`], { cwd: RAIZ, enc
 
 // Agregados a propósito después de la división: no existen en el original y se
 // excluyen de la comparación (tienen su propia prueba: tests/corporativo-navegador.test.js
-// y, la tarjeta «Datos del patrón» de Configuración, tests/recibos-navegador.test.js).
-const NUEVOS_PANELES = ['corporativo'];
-const NUEVOS_MENU = ['Compliance corporativo', 'Datos del patrón'];
-const NUEVAS_TARJETAS = ['dp-card'];
+// y, la tarjeta «Datos del patrón» de Configuración, tests/recibos-navegador.test.js;
+// la firma en pantalla: tests/firma-simple-navegador.test.js).
+const NUEVOS_PANELES = ['corporativo', 'firma_simple'];
+const NUEVOS_MENU = ['Compliance corporativo', 'Datos del patrón', 'Firma en pantalla'];
+const NUEVAS_TARJETAS = ['dp-card', 'fs-atajo', 'nav-firma-simple'];
 
 let fallos = 0, pasaron = 0;
 async function test(nombre, fn) {

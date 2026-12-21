@@ -10,6 +10,7 @@
 <script src="faq-data.js?v=20260807"></script>
 <script src="lft-glosario.js?v=20260807"></script>
 <script src="assets/js/datos-patron.js?v=20261218"></script>
+<script src="assets/js/firma-simple.js?v=20261221"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -542,6 +543,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
       <div class="sb-sec">Documentos</div>
 
       <div class="nav-item" data-modulo="generadores" onclick="goPanel('generadores')"><span class="nav-icon">✏️</span> Generar nuevo</div>
+      <div class="nav-item" data-modulo="firma_simple" id="nav-firma-simple" onclick="goPanel('firma_simple')"><span class="nav-icon">🖊️</span> Firma en pantalla</div>
       <div class="nav-item" data-modulo="solicitudes" onclick="goPanel('solicitudes')"><span class="nav-icon">📨</span> Solicitar asesoría</div>
 
       <div class="sb-sec">Personal</div>
@@ -828,7 +830,7 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <div>
               <div class="card-title">Mis firmas electrónicas</div>
-              <div style="font-size:12px;color:var(--ink3);margin-top:2px;">Documentos enviados a firma electrónica vía AllSign</div>
+              <div style="font-size:12px;color:var(--ink3);margin-top:2px;">Documentos enviados a firma electrónica vía AllSign<span id="fs-atajo"> · ¿Firma sin costo y sin NOM-151? Use <a href="#" onclick="goPanel('firma_simple');return false;" style="color:var(--navy2);font-weight:600;">🖊️ Firma en pantalla</a></span></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button onclick="abrirModalAllSign('upload')" class="btn btn-outline" style="font-size:12px;border-color:#6366f1;color:#6366f1;">📂 Subir PDF para firma</button>
@@ -837,6 +839,64 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
           </div>
         </div>
         <div id="firmas-lista"><div style="text-align:center;padding:48px;color:var(--ink3);">Cargando…</div></div>
+      </div>
+
+      <!-- ── FIRMA EN PANTALLA (firma electrónica simple, sin NOM-151 ni créditos) ── -->
+      <div class="panel" id="panel-firma_simple">
+        <style>
+          .fs-firmante{display:grid;grid-template-columns:1.4fr 1fr .9fr 1.1fr auto;gap:6px;margin-bottom:6px;}
+          .fs-liga{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);font-size:13px;}
+          .fs-liga > div:first-child{flex:1;min-width:220px;}
+          @media (max-width:760px){.fs-firmante{grid-template-columns:1fr 1fr;}.fs-firmante input:first-child{grid-column:1 / -1;}}
+        </style>
+        <div class="card" style="margin-bottom:14px;border-left:4px solid var(--navy2);">
+          <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;">
+            <div style="flex:1;min-width:240px;">
+              <div class="card-title">🖊️ Firma en pantalla</div>
+              <div class="card-sub" style="margin-bottom:0;">Suba un PDF (contrato, recibo, política, acta…) y mande a cada persona su liga personal por WhatsApp o correo, o ábrala aquí para que firme en esta pantalla. Al firmar todos, descargue el PDF con la hoja de constancia: firmas, fecha y hora del servidor, IP, aparato y huella SHA-256 del documento. <strong>Sin costo y sin créditos.</strong> Es firma electrónica simple: no incluye NOM-151 ni e.firma (para eso use «✍️ Mis firmas»).</div>
+            </div>
+            <button class="btn btn-primary" onclick="fsAbrirNuevo()">➕ Nuevo documento para firma</button>
+          </div>
+        </div>
+        <div id="fs-falta-migracion" class="card" style="display:none;margin-bottom:14px;color:var(--amber);font-size:13px;">La firma en pantalla todavía no está activa en la base de datos (falta la migración 20261221000000_firma_simple.sql).</div>
+
+        <div id="fs-nuevo" class="card" style="display:none;margin-bottom:14px;">
+          <div class="card-title">Nuevo documento para firma</div>
+          <div class="card-sub">PDF de hasta 4 MB. El archivo no se puede cambiar después: si hay un error, cancele y suba uno nuevo.</div>
+          <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px;">Archivo PDF *</label>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+            <label class="btn btn-ghost" style="cursor:pointer;">📂 Elegir PDF<input type="file" id="fs-nuevo-archivo" accept="application/pdf,.pdf" style="display:none;" onchange="fsArchivo(this)"></label>
+            <span id="fs-nuevo-archivo-nombre" style="font-size:12px;color:var(--ink3);">Ningún archivo seleccionado</span>
+          </div>
+          <label for="fs-nuevo-titulo" style="font-size:12px;font-weight:600;display:block;margin-bottom:4px;">Nombre del documento *</label>
+          <input id="fs-nuevo-titulo" class="form-input" maxlength="200" placeholder="Ej. Contrato individual de trabajo — Juan Pérez" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:600;">¿Quién firma? *</span>
+            <select id="fs-roster" class="form-input" style="max-width:320px;display:none;" onchange="fsAgregarDelRoster(this)"></select>
+          </div>
+          <div id="fs-firmantes"></div>
+          <button class="btn btn-ghost btn-sm" onclick="fsAgregarFirmante()">➕ Otra persona</button>
+          <div id="fs-nuevo-msg" style="display:none;font-size:12.5px;margin-top:10px;"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap;">
+            <button class="btn btn-ghost" onclick="fsCerrarNuevo()">Cancelar</button>
+            <button class="btn btn-primary" onclick="fsCrear(this)">Crear y obtener ligas</button>
+          </div>
+        </div>
+
+        <div id="fs-resultado" style="display:none;"></div>
+
+        <div class="card" style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;">
+            <div><div class="card-title">Documentos enviados</div><div class="card-sub" id="fs-resumen" style="margin-bottom:0;"></div></div>
+            <div id="fs-filtros" style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn btn-ghost btn-sm btn-primary" data-f="todos" onclick="fsFiltrar('todos')">Todos</button>
+              <button class="btn btn-ghost btn-sm" data-f="pendiente" onclick="fsFiltrar('pendiente')">Pendientes</button>
+              <button class="btn btn-ghost btn-sm" data-f="completo" onclick="fsFiltrar('completo')">Firmados</button>
+              <button class="btn btn-ghost btn-sm" onclick="fsCargar(true)">↻ Actualizar</button>
+            </div>
+          </div>
+        </div>
+        <div id="fs-lista"></div>
       </div>
 
       <!-- ── CALCULADORA LABORAL ── -->
@@ -1314,22 +1374,23 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal/base.js?v=20261218"></script>
-<script src="assets/js/portal/navegacion.js?v=20261218"></script>
-<script src="assets/js/portal/inicio-cumplimiento.js?v=20261218"></script>
-<script src="assets/js/portal/graficas.js?v=20261218"></script>
-<script src="assets/js/portal/reportes.js?v=20261218"></script>
-<script src="assets/js/portal/calculadoras.js?v=20261218"></script>
-<script src="assets/js/portal/documentos.js?v=20261218"></script>
-<script src="assets/js/portal/trabajadores.js?v=20261218"></script>
-<script src="assets/js/portal/asistente.js?v=20261218"></script>
-<script src="assets/js/portal/suscripcion.js?v=20261218"></script>
-<script src="assets/js/portal/solicitudes.js?v=20261218"></script>
-<script src="assets/js/portal/firmas.js?v=20261218"></script>
-<script src="assets/js/portal/corporativo-reglas.js?v=20261218"></script>
-<script src="assets/js/portal/corporativo.js?v=20261218"></script>
-<script src="assets/js/portal/datos-patron-panel.js?v=20261218"></script>
-<script src="assets/js/portal-app.js?v=20261218"></script>
+<script src="assets/js/portal/base.js?v=20261221"></script>
+<script src="assets/js/portal/navegacion.js?v=20261221"></script>
+<script src="assets/js/portal/inicio-cumplimiento.js?v=20261221"></script>
+<script src="assets/js/portal/graficas.js?v=20261221"></script>
+<script src="assets/js/portal/reportes.js?v=20261221"></script>
+<script src="assets/js/portal/calculadoras.js?v=20261221"></script>
+<script src="assets/js/portal/documentos.js?v=20261221"></script>
+<script src="assets/js/portal/trabajadores.js?v=20261221"></script>
+<script src="assets/js/portal/asistente.js?v=20261221"></script>
+<script src="assets/js/portal/suscripcion.js?v=20261221"></script>
+<script src="assets/js/portal/solicitudes.js?v=20261221"></script>
+<script src="assets/js/portal/firmas.js?v=20261221"></script>
+<script src="assets/js/portal/corporativo-reglas.js?v=20261221"></script>
+<script src="assets/js/portal/corporativo.js?v=20261221"></script>
+<script src="assets/js/portal/datos-patron-panel.js?v=20261221"></script>
+<script src="assets/js/portal/firma-simple-panel.js?v=20261221"></script>
+<script src="assets/js/portal-app.js?v=20261221"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

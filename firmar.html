@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Firmar documento | ClickLaboral.mx</title>
+<meta name="description" content="Revise y firme en pantalla el documento que le enviaron con su liga personal.">
+<meta name="robots" content="noindex, nofollow">
+<!-- La liga trae el token en la URL: no se manda a ningún otro sitio. -->
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--navy:#0b1220;--teal:#0d9488;--teal2:#2dd4bf;--ink:#1d1d1f;--ink3:#5b6472;--line:#e5e7eb;--bg:#f3f5f8;--rojo:#b91c1c;--verde:#15803d}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+header{background:var(--navy);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+header .marca{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:800;font-size:17px}
+header .marca img{width:28px;height:28px;background:#fff;border-radius:7px;padding:2px}
+header .marca span{color:var(--teal2)}
+header .seguro{color:rgba(255,255,255,.7);font-size:12px}
+main{max-width:860px;margin:0 auto;padding:16px 16px 48px}
+.tarjeta{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+h1{font-size:20px;line-height:1.3;color:var(--navy);margin-bottom:6px}
+.sub{color:var(--ink3);font-size:14px;line-height:1.5}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:#e6f6f4;color:var(--teal)}
+.chip.gris{background:#eef0f3;color:var(--ink3)}
+#visor{background:#525659;border-radius:10px;max-height:70vh;overflow:auto;padding:10px;-webkit-overflow-scrolling:touch}
+#visor canvas{display:block;width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#visor .cargando{color:#fff;text-align:center;padding:40px 10px;font-size:14px}
+.aviso-leer{font-size:13px;color:var(--ink3);margin-top:8px}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px;color:var(--navy)}
+input[type=text],textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px}
+textarea{min-height:90px;resize:vertical}
+.acepto{display:flex;gap:10px;align-items:flex-start;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:12px;font-size:13.5px;line-height:1.55;color:#334155}
+.acepto input{width:22px;height:22px;flex:0 0 auto;margin-top:2px;accent-color:var(--teal)}
+#lienzo{display:block;width:100%;height:190px;border:2px dashed #94a3b8;border-radius:10px;background:#fff;touch-action:none;cursor:crosshair}
+.fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-weight:700;font-size:16px;padding:13px 20px;border-radius:10px;border:0;cursor:pointer;text-decoration:none}
+.btn-1{background:var(--teal);color:#fff;width:100%;margin-top:16px}
+.btn-1:disabled{background:#94a3b8;cursor:not-allowed}
+.btn-2{background:#fff;color:var(--navy);border:1px solid var(--line);font-size:14px;padding:9px 14px}
+.btn-rojo{background:var(--rojo);color:#fff;width:100%;margin-top:10px}
+.enlace{background:none;border:0;color:var(--ink3);text-decoration:underline;font:inherit;font-size:14px;cursor:pointer;padding:6px 0}
+.msg{border-radius:8px;padding:10px 12px;font-size:14px;margin-top:12px;display:none}
+.msg.error{display:block;background:#fef2f2;color:var(--rojo);border:1px solid #fecaca}
+.estado{text-align:center;padding:36px 16px}
+.estado .icono{font-size:46px;margin-bottom:8px}
+.estado h2{font-size:21px;color:var(--navy);margin-bottom:8px}
+.estado p{color:var(--ink3);line-height:1.55;font-size:15px}
+.estado .btn{margin-top:18px}
+.huella{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;color:var(--ink3);word-break:break-all;margin-top:10px}
+footer{text-align:center;color:var(--ink3);font-size:12px;padding:0 16px 24px;line-height:1.6}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca"><img src="/favicon.svg" alt="" width="28" height="28"><b>Click<span>Laboral</span></b></div>
+  <div class="seguro">🔒 Liga personal</div>
+</header>
+<main>
+  <div id="vista-cargando" class="tarjeta estado"><div class="icono">⏳</div><h2>Abriendo el documento…</h2></div>
+
+  <div id="vista-estado" class="tarjeta estado" hidden>
+    <div class="icono" id="est-icono"></div>
+    <h2 id="est-titulo"></h2>
+    <p id="est-texto"></p>
+    <a id="est-descarga" class="btn btn-2" hidden target="_blank" rel="noopener">⬇ Descargar documento firmado</a>
+  </div>
+
+  <div id="vista-firma" hidden>
+    <div class="tarjeta">
+      <div class="sub" id="doc-empresa"></div>
+      <h1 id="doc-titulo"></h1>
+      <div class="sub">Para: <strong id="doc-firmante"></strong></div>
+      <div style="margin-top:8px"><span class="chip gris" id="doc-avance"></span></div>
+    </div>
+
+    <div class="tarjeta">
+      <div class="fila" style="margin:0 0 10px">
+        <strong style="color:var(--navy)">1. Revise el documento</strong>
+        <a id="doc-abrir" class="btn btn-2" target="_blank" rel="noopener">Abrir en otra pestaña</a>
+      </div>
+      <div id="visor"><div class="cargando">Cargando páginas…</div></div>
+      <div class="aviso-leer" id="aviso-leer">Recorra el documento hasta el final para poder firmar.</div>
+    </div>
+
+    <div class="tarjeta" id="caja-firma">
+      <strong style="color:var(--navy)">2. Firme</strong>
+      <label for="nombre">Escriba su nombre completo</label>
+      <input type="text" id="nombre" autocomplete="name" autocapitalize="words">
+      <div class="sub" style="font-size:12.5px;margin-top:4px">Tal como aparece: <strong id="nombre-esperado"></strong></div>
+
+      <label>Dibuje su firma con el dedo o el mouse</label>
+      <canvas id="lienzo" aria-label="Espacio para dibujar su firma"></canvas>
+      <div class="fila"><span class="sub" style="font-size:12.5px">Firme dentro del recuadro</span><button type="button" class="btn btn-2" id="btn-limpiar">Borrar firma</button></div>
+
+      <div class="acepto"><input type="checkbox" id="acepto"><span id="texto-conformidad"></span></div>
+
+      <div class="msg" id="msg"></div>
+      <button type="button" class="btn btn-1" id="btn-firmar" disabled>✍️ Firmar documento</button>
+      <div style="text-align:center;margin-top:10px"><button type="button" class="enlace" id="btn-mostrar-rechazo">No estoy de acuerdo, no voy a firmar</button></div>
+
+      <div id="caja-rechazo" hidden>
+        <label for="motivo">¿Por qué no firma?</label>
+        <textarea id="motivo" maxlength="500" placeholder="Explique brevemente el motivo. Quien le envió el documento lo verá."></textarea>
+        <button type="button" class="btn btn-rojo" id="btn-rechazar">Rechazar documento</button>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>
+  Firma electrónica simple. Se registran la fecha y hora del servidor, su dirección IP, su aparato y la huella digital del documento.<br>
+  ClickLaboral.mx · <a href="/aviso-de-privacidad.html" style="color:inherit">Aviso de privacidad</a>
+</footer>
+
+<script src="/assets/js/firma-simple.js?v=20261221"></script>
+<script>
+(function () {
+  'use strict';
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  var PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var datos = null, leido = false, trazo = 0;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function mostrar(vista) {
+    ['vista-cargando', 'vista-estado', 'vista-firma'].forEach(function (v) { $(v).hidden = v !== vista; });
+  }
+  function estado(icono, titulo, texto, descarga) {
+    $('est-icono').textContent = icono; $('est-titulo').textContent = titulo; $('est-texto').textContent = texto;
+    var a = $('est-descarga');
+    if (descarga) { a.href = descarga; a.hidden = false; } else { a.hidden = true; }
+    mostrar('vista-estado');
+    window.scrollTo(0, 0);
+  }
+  function error(t) { var m = $('msg'); m.textContent = t; m.className = 'msg error'; }
+  function limpiarError() { $('msg').className = 'msg'; }
+  function fecha(iso) {
+    try { return new Intl.DateTimeFormat('es-MX', { timeZone: 'America/Mexico_City', dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso)); } catch (e) { return iso || ''; }
+  }
+
+  function revisarListo() {
+    $('btn-firmar').disabled = !(leido && trazo > 80 && $('acepto').checked && $('nombre').value.trim().length > 1);
+  }
+  function marcarLeido() {
+    if (leido) return;
+    leido = true;
+    $('aviso-leer').textContent = '✔ Documento revisado.';
+    revisarListo();
+  }
+
+  // ── Visor del PDF (pdf.js); si falla, basta con abrirlo en otra pestaña ──
+  function cargarScript(url) {
+    return new Promise(function (ok, mal) {
+      var s = document.createElement('script');
+      s.src = url; s.async = true; s.crossOrigin = 'anonymous'; s.referrerPolicy = 'no-referrer';
+      s.onload = ok; s.onerror = function () { mal(new Error('No se pudo cargar el visor')); };
+      document.head.appendChild(s);
+    });
+  }
+  function visorFallido() {
+    $('visor').innerHTML = '<div class="cargando">No se pudo mostrar aquí. Use «Abrir en otra pestaña» para leerlo.</div>';
+    $('aviso-leer').textContent = 'Abra el documento en otra pestaña y léalo completo para poder firmar.';
+    $('doc-abrir').addEventListener('click', marcarLeido);
+  }
+  function pintarPdf(url) {
+    cargarScript(PDFJS).then(function () {
+      var lib = window.pdfjsLib;
+      lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+      return lib.getDocument({ url: url }).promise;
+    }).then(function (pdf) {
+      var visor = $('visor');
+      visor.innerHTML = '';
+      var ancho = Math.min(visor.clientWidth - 20, 820) || 320;
+      var cadena = Promise.resolve();
+      for (var i = 1; i <= pdf.numPages; i++) {
+        (function (n) {
+          cadena = cadena.then(function () { return pdf.getPage(n); }).then(function (pag) {
+            var base = pag.getViewport({ scale: 1 });
+            var escala = (ancho / base.width) * Math.min(window.devicePixelRatio || 1, 2);
+            var vp = pag.getViewport({ scale: escala });
+            var c = document.createElement('canvas');
+            c.width = vp.width; c.height = vp.height;
+            c.setAttribute('aria-label', 'Página ' + n + ' de ' + pdf.numPages);
+            visor.appendChild(c);
+            return pag.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+          });
+        })(i);
+      }
+      return cadena.then(function () {
+        var ultima = visor.lastElementChild;
+        var revisar = function () {
+          var cerca = visor.scrollTop + visor.clientHeight >= visor.scrollHeight - 40;
+          if (cerca) marcarLeido();
+        };
+        if ('IntersectionObserver' in window && ultima) {
+          new IntersectionObserver(function (es) { if (es[0] && es[0].isIntersecting) marcarLeido(); }, { root: visor, threshold: 0.6 }).observe(ultima);
+        }
+        visor.addEventListener('scroll', revisar, { passive: true });
+        revisar();
+      });
+    }).catch(visorFallido);
+  }
+
+  // ── Lienzo de firma ──
+  function prepararLienzo() {
+    var c = $('lienzo'), ctx = c.getContext('2d'), dibujando = false, ult = null;
+    function ajustar() {
+      var r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0b1f4d';
+      trazo = 0; revisarListo();
+    }
+    function punto(e) { var r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    c.addEventListener('pointerdown', function (e) { e.preventDefault(); dibujando = true; ult = punto(e); c.setPointerCapture && c.setPointerCapture(e.pointerId); });
+    c.addEventListener('pointermove', function (e) {
+      if (!dibujando) return;
+      var p = punto(e);
+      ctx.beginPath(); ctx.moveTo(ult.x, ult.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      trazo += Math.hypot(p.x - ult.x, p.y - ult.y); ult = p; revisarListo();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { c.addEventListener(ev, function () { dibujando = false; }); });
+    $('btn-limpiar').addEventListener('click', function () { ctx.clearRect(0, 0, c.width, c.height); trazo = 0; revisarListo(); });
+    var anchoPrevio = 0;
+    window.addEventListener('resize', function () { var w = c.getBoundingClientRect().width; if (Math.abs(w - anchoPrevio) > 2) { anchoPrevio = w; ajustar(); } });
+    anchoPrevio = c.getBoundingClientRect().width;
+    ajustar();
+  }
+
+  function enviar(cuerpo, boton) {
+    limpiarError();
+    boton.disabled = true;
+    var txt = boton.textContent; boton.textContent = 'Enviando…';
+    return fetch('/api/firma-simple-publico', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ t: token }, cuerpo)),
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) {
+        boton.textContent = txt;
+        if (!r.ok) { boton.disabled = false; error(r.j.error || 'No se pudo registrar. Intente de nuevo.'); return null; }
+        return r.j;
+      })
+      .catch(function () { boton.textContent = txt; boton.disabled = false; error('Sin conexión. Revise su internet e intente de nuevo.'); return null; });
+  }
+
+  function iniciarFirma() {
+    var d = datos;
+    $('doc-empresa').textContent = d.empresa || '';
+    $('doc-titulo').textContent = d.documento.titulo;
+    $('doc-firmante').textContent = d.firmante.nombre + (d.firmante.rol ? ' · ' + d.firmante.rol : '');
+    $('doc-avance').textContent = d.avance.firmados + ' de ' + d.avance.total + ' firmas';
+    $('doc-abrir').href = d.pdf_url;
+    $('nombre-esperado').textContent = d.firmante.nombre;
+    $('texto-conformidad').textContent = d.texto;
+    mostrar('vista-firma');
+    prepararLienzo();
+    pintarPdf(d.pdf_url);
+    ['input', 'change'].forEach(function (ev) {
+      $('nombre').addEventListener(ev, revisarListo); $('acepto').addEventListener(ev, revisarListo);
+    });
+    $('btn-firmar').addEventListener('click', function () {
+      if (window.FirmaSimple && FirmaSimple.normalizarNombre($('nombre').value) !== FirmaSimple.normalizarNombre(d.firmante.nombre)) {
+        error('Escriba su nombre tal como aparece: ' + d.firmante.nombre + '.'); return;
+      }
+      enviar({ accion: 'firmar', nombre_escrito: $('nombre').value, acepta: $('acepto').checked, firma_png: $('lienzo').toDataURL('image/png') }, $('btn-firmar'))
+        .then(function (r) {
+          if (!r) return;
+          if (r.completo) estado('✅', 'Documento firmado', 'Usted firmó y ya firmaron todos. Puede descargar el documento con la constancia de firmas.', r.firmado_url);
+          else estado('✅', 'Su firma quedó registrada', 'Gracias. Cuando firmen las demás personas, quien le envió el documento tendrá la versión final con la constancia de firmas.');
+        });
+    });
+    $('btn-mostrar-rechazo').addEventListener('click', function () { $('caja-rechazo').hidden = !$('caja-rechazo').hidden; });
+    $('btn-rechazar').addEventListener('click', function () {
+      if ($('motivo').value.trim().length < 5) { error('Escriba por qué no firma.'); return; }
+      if (!confirm('¿Seguro que no va a firmar? Esto no se puede deshacer.')) return;
+      enviar({ accion: 'rechazar', motivo: $('motivo').value }, $('btn-rechazar')).then(function (r) {
+        if (r) estado('📝', 'Rechazo registrado', 'Se avisó a quien le envió el documento, con el motivo que escribió.');
+      });
+    });
+  }
+
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    estado('🔗', 'Liga no válida', 'Revise que copió la liga completa o pida una nueva a quien se la envió.');
+    return;
+  }
+  fetch('/api/firma-simple-publico?t=' + encodeURIComponent(token))
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (r) {
+      if (!r.ok) { estado('🔗', 'No se pudo abrir', r.j.error || 'La liga no es válida.'); return; }
+      datos = r.j;
+      var f = datos.firmante, d = datos.documento;
+      if (f.estado === 'firmado') {
+        estado('✅', 'Usted ya firmó', 'Firmó «' + d.titulo + '» el ' + fecha(f.firmado_en) + '.' + (d.estado === 'completo' ? ' Ya firmaron todos.' : ' Faltan otras firmas.'), datos.firmado_url);
+      } else if (f.estado === 'rechazado') {
+        estado('📝', 'Usted rechazó este documento', 'Si cambió de opinión, pida a quien se lo envió un documento nuevo.');
+      } else if (d.estado === 'cancelado') {
+        estado('⛔', 'Documento cancelado', 'Quien le envió «' + d.titulo + '» lo canceló. No tiene que firmar nada.');
+      } else if (d.estado === 'rechazado') {
+        estado('⛔', 'Documento detenido', 'Otra persona rechazó «' + d.titulo + '», así que ya no se puede firmar. Quien se lo envió le avisará si hay uno nuevo.');
+      } else if (datos.vencida) {
+        estado('⌛', 'La liga venció', 'Pida una liga nueva a quien le envió el documento.');
+      } else {
+        iniciarFirma();
+      }
+    })
+    .catch(function () { estado('📶', 'Sin conexión', 'Revise su internet y vuelva a abrir la liga.'); });
+})();
+</script>
+</body>
+</html>

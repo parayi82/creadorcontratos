@@ -191,6 +191,31 @@ Al guardar también se actualiza `checador_config.razon_social`/`registro_patron
 - `node tests/recibos-navegador.test.js`: recibos de punta a punta con la función real, sucursal en gestión y el panel de Configuración. Con `RECIBOS_PATH=` corre contra otra versión (la anterior falla); con `RECIBOS_CAPTURAS=<carpeta>` guarda una captura del panel.
 - `tests/portal-navegador.test.js` excluye la tarjeta y la entrada de menú nuevas.
 
+## Firma en pantalla — firma electrónica simple (diciembre 2026, migración `20261221000000_firma_simple.sql`; confirmar que se aplicó en producción: la verificación espera `true | true | true | 0 | 7 | 1 | false`)
+
+Firma sin costo, **sin NOM-151 y sin AllSign**: el cliente sube un PDF, agrega quién firma y cada persona recibe una liga personal. Con la liga lee el documento, dibuja su firma con el dedo o el ratón, escribe su nombre y acepta el texto de conformidad. Cuando firman todos, se descarga el PDF original con una hoja de constancia al final.
+- **Antes no existía.** Lo único que había era AllSign («✍️ Mis firmas», con créditos) y la constancia del día en Expedientes (`abrirFirmaDia`). Las clases `.firma-canvas`/`.constancia-firma` de `contrato-indeterminado.html` son CSS huérfano desde el primer commit: nunca tuvieron JavaScript.
+- **Dónde**: Portal → sección «Documentos» → «🖊️ Firma en pantalla» (debajo de «✏️ Generar nuevo»), con un atajo desde «✍️ Mis firmas». Módulo `firma_simple` (encendido por omisión).
+- **Archivos**:
+  - `assets/js/firma-simple.js` (UMD): reglas compartidas (firmantes, texto de conformidad `TEXTO_VERSION`, WhatsApp/correo). Si cambias el texto, **sube la versión**.
+  - `assets/js/portal/firma-simple-panel.js` (`fs*`, en `NUEVOS` de `portal-split`).
+  - `firmar.html`: la página pública de la liga. Lleva `noindex` y `referrer no-referrer` para que el token no se filtre. Usa pdf.js 3.11.174 de cdnjs. Para firmar hay que recorrer el documento hasta el final; si el visor no carga, basta con abrirlo en otra pestaña.
+  - `netlify/functions/firma-simple.js` (`/api/firma-simple`: sesión + `puedeAccederRFC`; `crear`, `listar`, `detalle`, `nueva_liga`, `cancelar`, `descargar`).
+  - `firma-simple-publico.js` (`/api/firma-simple-publico`, por token).
+  - `_firma-simple-core.js` y `_firma-simple-pdf.js` (pdf-lib, dependencia en `package.json`).
+- **Liga**: 256 bits aleatorios; en la base **solo se guarda su SHA-256**. El panel la muestra una sola vez, en la sesión en que se crea. Después, «🔄 Generar liga» crea otra y la anterior deja de servir. Vence a los 30 días.
+- **Qué queda como evidencia** (por firma, en `firma_simple_eventos`): hora del servidor, IP, aparato, nombre escrito, texto aceptado y su versión, huella del original y huella del PNG de la firma. Antes de cada firma se vuelve a calcular la huella del original: si cambió, no se firma (409). El nombre escrito debe coincidir con el registrado (sin acentos ni mayúsculas). También quedan «abrió la liga», rechazo con motivo y cancelación con motivo.
+- **Base**: `firma_simple_documentos`, `firma_simple_firmantes` y `firma_simple_eventos` tienen RLS sin políticas y `REVOKE` a `anon`/`authenticated`; solo `service_role`.
+  - Los eventos son solo-agregar, incluso para el dueño de la base.
+  - Documentos y firmantes no se borran. Un firmante que ya firmó o rechazó y un documento cerrado quedan congelados. El PDF final solo se fija una vez.
+  - La firma y el cierre pasan por `firma_simple_registrar` (`SECURITY DEFINER`, una transacción, solo `service_role`). Un rechazo detiene el documento.
+  - Bucket privado `firma-simple` (PDF/PNG, 10 MB), rutas `<cliente_rfc>/<documento>/…`.
+  - Probada en PostgreSQL 16 (aplica dos veces).
+- **Límites**: PDF de hasta 4 MB, 10 firmantes, 300 documentos en la lista. Es firma electrónica simple (consentimiento por medios electrónicos, Art. 1803 CCF; firma electrónica, Art. 89 CCom). La constancia aclara que no es e.firma ni constancia NOM-151; para eso sigue AllSign.
+- **Pruebas**:
+  - `node tests/firma-simple.test.js`: reglas, PDF con constancia, las dos funciones con Supabase simulado (`tests/_firma-simple-backend.js`) y la migración.
+  - `node tests/firma-simple-navegador.test.js`: `firmar.html` con la CSP real en celular y escritorio, rechazo, liga inválida, cancelado, sin visor, y el panel del portal de punta a punta. `FS_CAPTURAS=<carpeta>` guarda capturas.
+
 ## Firmas electrónicas (AllSign) — créditos por cliente
 
 Auditado y verificado contra producción (septiembre 2026, PR #114 y #115). Antes de tocar `firmas_creditos`, `firmas_creditos_log`, `firmas_electronicas` o cualquier `netlify/functions/allsign-*.js`/`firmas-creditos*.js`, lee esto:

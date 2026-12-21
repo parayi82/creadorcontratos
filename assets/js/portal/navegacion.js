@@ -82,6 +82,7 @@ const panelTitles = {
   corporativo:'Compliance corporativo — sociedad, asambleas y escrituras',
   historial:'Historial de movimientos de plantilla',
   firmas:'Mis firmas electrónicas',
+  firma_simple:'Firma en pantalla — firma electrónica simple sin costo',
   suscripcion:'Mi suscripción', configuracion:'Configuración'
 };
 
@@ -111,6 +112,7 @@ function goPanel(id){
   if(id==='nomtransporte') renderNomTransporte();
   if(id==='corporativo') renderCorporativo();
   if(id==='configuracion') dpCargar();
+  if(id==='firma_simple') fsCargar();
   if(id==='historial') renderHistorial();
   if(id==='firmas') { cargarMisFirmas(); cargarCreditosFirma(); }
   cerrarSidebarMobile();

@@ -10,7 +10,7 @@
 <script src="faq-data.js?v=20260807"></script>
 <script src="lft-glosario.js?v=20260807"></script>
 <script src="assets/js/datos-patron.js?v=20261218"></script>
-<script src="assets/js/firma-simple.js?v=20261221"></script>
+<script src="assets/js/firma-simple.js?v=20261222b"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -847,6 +847,13 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
           .fs-firmante{display:grid;grid-template-columns:1.4fr 1fr .9fr 1.1fr auto;gap:6px;margin-bottom:6px;}
           .fs-liga{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);font-size:13px;}
           .fs-liga > div:first-child{flex:1;min-width:220px;}
+          .fs-nivel{font-size:11px;font-weight:700;background:#eef6ff;color:#1e3a5f;border:1px solid #c7ddf7;border-radius:20px;padding:1px 8px;white-space:nowrap;}
+.fs-expediente{font-size:12px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:8px 10px;margin-top:10px;line-height:1.5;}
+                    .fs-identidad{font-size:12px;padding:4px 0 8px 2px;}
+          .fs-fotos{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;}
+          .fs-fotos figure{margin:0;width:150px;font-size:11px;color:var(--ink3);text-align:center;}
+          .fs-fotos img{width:150px;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:var(--surface);}
+          .fs-fotos-nota{flex-basis:100%;font-size:11.5px;color:var(--ink3);}
           @media (max-width:760px){.fs-firmante{grid-template-columns:1fr 1fr;}.fs-firmante input:first-child{grid-column:1 / -1;}}
         </style>
         <div class="card" style="margin-bottom:14px;border-left:4px solid var(--navy2);">
@@ -855,13 +862,17 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
               <div class="card-title">🖊️ Firma en pantalla</div>
               <div class="card-sub" style="margin-bottom:0;">Suba un PDF (contrato, recibo, política, acta…) y mande a cada persona su liga personal por WhatsApp o correo, o ábrala aquí para que firme en esta pantalla. Al firmar todos, descargue el PDF con la hoja de constancia: firmas, fecha y hora del servidor, IP, aparato y huella SHA-256 del documento. <strong>Sin costo y sin créditos.</strong> Es firma electrónica simple: no incluye NOM-151 ni e.firma (para eso use «✍️ Mis firmas»).</div>
             </div>
-            <button class="btn btn-primary" onclick="fsAbrirNuevo()">➕ Nuevo documento para firma</button>
+            <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch;">
+              <button class="btn btn-primary" onclick="fsAbrirNuevo()">➕ Nuevo documento para firma</button>
+              <button class="btn btn-ghost" id="fs-btn-identidad" onclick="fsAbrirNuevo('identidad')" title="Además de firmar, cada persona toma foto de su identificación y una selfie">🪪 Nuevo con identificación y selfie</button>
+            </div>
           </div>
         </div>
         <div id="fs-falta-migracion" class="card" style="display:none;margin-bottom:14px;color:var(--amber);font-size:13px;">La firma en pantalla todavía no está activa en la base de datos (falta la migración 20261221000000_firma_simple.sql).</div>
 
         <div id="fs-nuevo" class="card" style="display:none;margin-bottom:14px;">
-          <div class="card-title">Nuevo documento para firma</div>
+          <div class="card-title" id="fs-nuevo-encabezado">Nuevo documento para firma</div>
+          <div id="fs-nuevo-nivel" style="display:none;font-size:12.5px;background:#eef6ff;border:1px solid #c7ddf7;border-radius:8px;padding:8px 10px;margin:4px 0 8px;color:#1e3a5f;">🪪 <strong>Con identificación y selfie.</strong> Antes de firmar, cada persona toma con su celular o computadora una foto de su identificación oficial (frente y, si tiene, reverso) y una selfie. Usted las ve en «🔎 Ver detalle». El sistema no compara caras: revíselas usted. El PDF firmado lleva la huella de cada foto, no las fotos.</div>
           <div class="card-sub">PDF de hasta 4 MB. El archivo no se puede cambiar después: si hay un error, cancele y suba uno nuevo.</div>
           <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px;">Archivo PDF *</label>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
@@ -1374,23 +1385,23 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal/base.js?v=20261221"></script>
-<script src="assets/js/portal/navegacion.js?v=20261221"></script>
-<script src="assets/js/portal/inicio-cumplimiento.js?v=20261221"></script>
-<script src="assets/js/portal/graficas.js?v=20261221"></script>
-<script src="assets/js/portal/reportes.js?v=20261221"></script>
-<script src="assets/js/portal/calculadoras.js?v=20261221"></script>
-<script src="assets/js/portal/documentos.js?v=20261221"></script>
-<script src="assets/js/portal/trabajadores.js?v=20261221"></script>
-<script src="assets/js/portal/asistente.js?v=20261221"></script>
-<script src="assets/js/portal/suscripcion.js?v=20261221"></script>
-<script src="assets/js/portal/solicitudes.js?v=20261221"></script>
-<script src="assets/js/portal/firmas.js?v=20261221"></script>
-<script src="assets/js/portal/corporativo-reglas.js?v=20261221"></script>
-<script src="assets/js/portal/corporativo.js?v=20261221"></script>
-<script src="assets/js/portal/datos-patron-panel.js?v=20261221"></script>
-<script src="assets/js/portal/firma-simple-panel.js?v=20261221"></script>
-<script src="assets/js/portal-app.js?v=20261221"></script>
+<script src="assets/js/portal/base.js?v=20261222b"></script>
+<script src="assets/js/portal/navegacion.js?v=20261222b"></script>
+<script src="assets/js/portal/inicio-cumplimiento.js?v=20261222b"></script>
+<script src="assets/js/portal/graficas.js?v=20261222b"></script>
+<script src="assets/js/portal/reportes.js?v=20261222b"></script>
+<script src="assets/js/portal/calculadoras.js?v=20261222b"></script>
+<script src="assets/js/portal/documentos.js?v=20261222b"></script>
+<script src="assets/js/portal/trabajadores.js?v=20261222b"></script>
+<script src="assets/js/portal/asistente.js?v=20261222b"></script>
+<script src="assets/js/portal/suscripcion.js?v=20261222b"></script>
+<script src="assets/js/portal/solicitudes.js?v=20261222b"></script>
+<script src="assets/js/portal/firmas.js?v=20261222b"></script>
+<script src="assets/js/portal/corporativo-reglas.js?v=20261222b"></script>
+<script src="assets/js/portal/corporativo.js?v=20261222b"></script>
+<script src="assets/js/portal/datos-patron-panel.js?v=20261222b"></script>
+<script src="assets/js/portal/firma-simple-panel.js?v=20261222b"></script>
+<script src="assets/js/portal-app.js?v=20261222b"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

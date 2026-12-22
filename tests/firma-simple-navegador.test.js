@@ -12,8 +12,11 @@
 //      descarga el PDF con la constancia.
 //   3. Rechazo con motivo; liga inválida; documento cancelado.
 //   4. Sin visor (el CDN no responde): se abre en otra pestaña y se puede firmar.
-//   5. Panel del portal: sube el PDF, toma un trabajador de la plantilla, da las
-//      ligas (WhatsApp con 52 + celular), lista, detalle y descarga del firmado.
+//   5. Con identificación y selfie: cámara simulada de Chromium para la selfie,
+//      fotos de la identificación por archivo, en celular y escritorio.
+//   6. Panel del portal: sube el PDF, toma un trabajador de la plantilla, da las
+//      ligas (WhatsApp con 52 + celular), lista, detalle y descarga del firmado;
+//      botón «🪪 Nuevo con identificación y selfie» y «👁 Ver fotos».
 // FS_CAPTURAS=<carpeta> guarda capturas.
 
 'use strict';
@@ -83,7 +86,7 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
 
   // Contexto con todas las rutas: funciones reales, Storage simulado y CDN local
   async function contexto(opts = {}) {
-    const ctx = await navegador.newContext(opts.movil
+    const ctx = await (opts.navegador || navegador).newContext(opts.movil
       ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Prueba' }
       : { viewport: { width: 1280, height: 900 } });
     ctx.referers = []; ctx.cdnCaido = !!opts.sinCdn;
@@ -100,7 +103,7 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
         const m = url.pathname.match(/^\/storage\/v1\/object\/sign\/firma-simple\/(.+)$/);
         const p = m && m[1].split('/').map(decodeURIComponent).join('/');
         if (!p || !B.STORAGE.has(p)) return route.fulfill({ status: 404, headers: cors, body: 'no' });
-        return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': p.endsWith('.png') ? 'image/png' : 'application/pdf' }, body: B.STORAGE.get(p) });
+        return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': p.endsWith('.png') ? 'image/png' : p.endsWith('.jpg') ? 'image/jpeg' : 'application/pdf' }, body: B.STORAGE.get(p) });
       }
       if (url.origin === ORIGEN && url.pathname === '/api/firma-simple-publico') {
         const h = { origin: ORIGEN, 'x-forwarded-for': opts.ip || '189.10.20.30', 'user-agent': req.headers()['user-agent'] };
@@ -280,9 +283,105 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
     await ctx.close();
   }
 
-  // ── 5. Panel del portal ──
+  // Fotos «de la identificación»: una captura JPEG real, para que el navegador la pueda leer
+  const fotoIne = await (async () => { const c = await navegador.newPage({ viewport: { width: 900, height: 560 } }); await c.setContent('<body style="margin:0;background:#cde"><h1 style="font:bold 60px sans-serif;padding:40px">CREDENCIAL DE PRUEBA</h1></body>'); const b = await c.screenshot({ type: 'jpeg', quality: 80 }); await c.close(); return b; })();
+
+  // ── 5. Con identificación y selfie ──
+  console.log('\nCon identificación y selfie (cámara simulada)');
+  {
+    const args = ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'];
+    const conCamara = await chromium.launch({ args }).catch(() =>
+      chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--headless', '--no-sandbox', ...args] }));
+    const r = await B.llamarPrivado(RH, { accion: 'crear', rfc: RFC, titulo: 'Contrato con INE', nivel: 'identidad', pdf_base64: (await pdfDePrueba(1)).toString('base64'),
+      firmantes: [{ nombre: 'Luis Gómez', rol: 'Trabajador' }, { nombre: 'Rosa Díaz' }] });
+    const [tLuis, tRosa] = r.body.firmantes.map((f) => f.token);
+    const docId = r.body.documento.id;
+
+    // Luis en celular: identificación por archivo y selfie con la cámara
+    const ctx = await contexto({ movil: true, navegador: conCamara });
+    await ctx.grantPermissions(['camera'], { origin: ORIGEN });
+    const page = await pagina(ctx);
+    await page.goto(ORIGEN + '/firmar.html?t=' + tLuis);
+    await page.waitForFunction(() => document.querySelectorAll('#visor canvas').length === 1, null, { timeout: 15000 }).catch(() => {});
+    ok(await visible(page, '#caja-identidad'), 'muestra el paso «Verifique su identidad»');
+    ok(/3\. Firme/.test(await texto(page, '#titulo-firma')), 'la firma pasa a ser el paso 3');
+    ok(/identificación oficial que fotografío es mía/.test(await texto(page, '#texto-conformidad')), 'texto de conformidad con la autorización de las fotos');
+    ok(await page.$eval('#in-identificacion_frente', (i) => i.getAttribute('capture') === 'environment' && i.accept === 'image/*'), 'la identificación abre la cámara trasera del celular');
+    await page.$eval('#visor', (v) => { v.scrollTop = v.scrollHeight; v.dispatchEvent(new Event('scroll')); });
+    await dibujar(page);
+    await page.fill('#nombre', 'Luis Gómez');
+    await page.check('#acepto');
+    ok(await page.$eval('#btn-firmar', (b) => b.disabled), 'sin fotos no deja firmar');
+    ok(/Falta: el frente de su identificación y la selfie/.test(await texto(page, '#faltan-fotos')), 'dice qué falta');
+    await page.setInputFiles('#in-identificacion_frente', { name: 'ine.jpg', mimeType: 'image/jpeg', buffer: fotoIne });
+    await page.waitForSelector('#vista-identificacion_frente img', { timeout: 5000 }).catch(() => {});
+    ok(!!(await page.$('#vista-identificacion_frente img')), 'vista previa del frente');
+    ok(await page.$eval('#btn-firmar', (b) => b.disabled), 'con el frente y sin selfie todavía no');
+    await page.click('#btn-selfie');
+    await page.waitForFunction(() => { const v = document.getElementById('video'); return v && v.videoWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+    ok(await visible(page, '#camara'), 'abre la cámara en vivo');
+    await page.click('#btn-capturar');
+    await page.waitForSelector('#vista-selfie img', { timeout: 5000 }).catch(() => {});
+    ok(!!(await page.$('#vista-selfie img')) && !(await visible(page, '#camara')), 'captura la selfie y cierra la cámara');
+    ok(await page.evaluate(() => !document.getElementById('video').srcObject), 'apaga la cámara después de capturar');
+    ok(/Fotos listas/.test(await texto(page, '#faltan-fotos')) && !(await page.$eval('#btn-firmar', (b) => b.disabled)), 'con identificación y selfie se habilita');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'celular: sin desborde horizontal');
+    if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'firmar-identidad-celular.png'), fullPage: true });
+    await page.click('#btn-firmar');
+    await esperarEstado(page, /Su firma quedó registrada/);
+    ok(/Su firma quedó registrada/.test(await texto(page, '#est-titulo')), 'firma registrada');
+    const evLuis = B.DB.firma_simple_evidencias.filter((e) => e.documento_id === docId);
+    ok(evLuis.length === 2 && evLuis.find((e) => e.tipo === 'selfie').origen === 'camara', 'se guardaron identificación y selfie (de la cámara)');
+    const fotoGuardada = B.STORAGE.get(evLuis.find((e) => e.tipo === 'identificacion_frente').path);
+    ok(fotoGuardada && fotoGuardada.subarray(0, 3).toString('hex') === 'ffd8ff' && fotoGuardada.length < 750 * 1024, `la foto se reduce a JPEG en el aparato (${fotoGuardada ? Math.round(fotoGuardada.length / 1024) : 0} KB)`);
+    ok(page.errores.length === 0, 'sin errores de JavaScript' + (page.errores.length ? ': ' + page.errores.join(' | ') : ''));
+    ok(page.csp.length === 0, 'la CSP real no bloquea la cámara ni las vistas previas' + (page.csp.length ? ': ' + page.csp[0] : ''));
+    await ctx.close();
+
+    // Rosa en escritorio: la cámara no se abre, sube la selfie como foto
+    const ctx2 = await contexto({ navegador: conCamara });
+    const p2 = await pagina(ctx2);
+    await p2.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error('NotAllowedError')); });
+    await p2.goto(ORIGEN + '/firmar.html?t=' + tRosa);
+    await p2.waitForFunction(() => document.querySelectorAll('#visor canvas').length === 1, null, { timeout: 15000 }).catch(() => {});
+    await p2.$eval('#visor', (v) => { v.scrollTop = v.scrollHeight; v.dispatchEvent(new Event('scroll')); });
+    await p2.click('#btn-selfie');
+    await p2.waitForFunction(() => /No se pudo abrir la cámara/.test(document.getElementById('msg').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/No se pudo abrir la cámara/.test(await texto(p2, '#msg')) && /Subir una foto/.test(await texto(p2, '#msg')), 'sin permiso de cámara: ofrece subir una foto');
+    await p2.setInputFiles('#in-identificacion_frente', { name: 'ine.jpg', mimeType: 'image/jpeg', buffer: fotoIne });
+    await p2.setInputFiles('#in-identificacion_reverso', { name: 'reverso.jpg', mimeType: 'image/jpeg', buffer: fotoIne });
+    await p2.setInputFiles('#in-selfie', { name: 'yo.jpg', mimeType: 'image/jpeg', buffer: fotoIne });
+    await p2.setInputFiles('#in-identificacion_frente', { name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('hola') });
+    await p2.waitForFunction(() => /Elija una foto/.test(document.getElementById('msg').textContent), null, { timeout: 3000 }).catch(() => {});
+    ok(/Elija una foto/.test(await texto(p2, '#msg')), 'un archivo que no es imagen se rechaza en el navegador');
+    await p2.waitForSelector('#vista-selfie img', { timeout: 5000 }).catch(() => {});
+    await dibujar(p2); await p2.fill('#nombre', 'Rosa Díaz'); await p2.check('#acepto');
+    await p2.click('#btn-firmar');
+    await esperarEstado(p2, /Documento firmado/);
+    ok(/Documento firmado/.test(await texto(p2, '#est-titulo')), 'último firmante: documento firmado');
+    const idRosa = B.DB.firma_simple_firmantes.find((f) => f.documento_id === docId && f.nombre === 'Rosa Díaz').id;
+    const evRosa = B.DB.firma_simple_evidencias.filter((e) => e.firmante_id === idRosa);
+    ok(evRosa.length === 3 && evRosa.find((e) => e.tipo === 'selfie').origen === 'archivo', 'Rosa: frente, reverso y selfie subida (origen «archivo»)');
+    const dFin = B.DB.firma_simple_documentos.find((x) => x.id === docId);
+    ok(dFin.final_path && !B.STORAGE.get(dFin.final_path).includes(Buffer.from('/DCTDecode')), 'el PDF final no lleva las fotos');
+    ok(p2.errores.length === 0 && p2.csp.length === 0, 'sin errores ni bloqueos de CSP' + (p2.errores.concat(p2.csp).length ? ': ' + p2.errores.concat(p2.csp).join(' | ') : ''));
+    await ctx2.close();
+
+    // Un documento simple no pide fotos
+    const sim = await B.llamarPrivado(RH, { accion: 'crear', rfc: RFC, titulo: 'Aviso simple', pdf_base64: (await pdfDePrueba(1)).toString('base64'), firmantes: [{ nombre: 'Luis Gómez' }] });
+    const ctx3 = await contexto({ navegador: conCamara });
+    const p3 = await pagina(ctx3);
+    await p3.goto(ORIGEN + '/firmar.html?t=' + sim.body.firmantes[0].token);
+    await p3.waitForSelector('#caja-firma', { state: 'visible', timeout: 10000 }).catch(() => {});
+    ok(!(await visible(p3, '#caja-identidad')) && /2\. Firme/.test(await texto(p3, '#titulo-firma')), 'documento simple: sin paso de identidad');
+    await ctx3.close();
+    await conCamara.close();
+  }
+
+  // ── 6. Panel del portal ──
   console.log('\nPortal → Documentos → Firma en pantalla');
   B.reiniciar();
+  B.DB.trabajadores.push(...ROSTER);
   {
     const ctx = await contexto();
     const page = await pagina(ctx);
@@ -329,6 +428,7 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
     ok(ligas.length === 2 && ligas[0] !== ligas[1], 'una liga personal por firmante (firmar en esta pantalla)');
     const doc = B.DB.firma_simple_documentos[0];
     ok(doc && doc.titulo === 'Contrato Jose Nunez' && B.DB.firma_simple_firmantes.length === 2 && B.DB.firma_simple_firmantes[0].telefono === '33 1234 5678', 'se guardó con los firmantes del formulario');
+    ok(B.DB.firma_simple_firmantes[0].trabajador_id === 't1' && B.DB.firma_simple_firmantes[1].trabajador_id === null, 'el trabajador de la plantilla queda ligado; la representante escrita a mano no');
     await page.waitForFunction(() => document.querySelectorAll('#fs-lista .fs-doc').length === 1, null, { timeout: 5000 }).catch(() => {});
     ok(/0 de 2 firmas/.test(await texto(page, '#fs-lista')) && /Pendiente/.test(await texto(page, '#fs-lista')), 'aparece en la lista como pendiente');
     if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'panel-ligas.png'), fullPage: true });
@@ -348,6 +448,14 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
     await page.waitForFunction(() => /Bitácora/.test(document.getElementById('fs-resultado').textContent), null, { timeout: 5000 }).catch(() => {});
     const det = await texto(page, '#fs-resultado');
     ok(/Bitácora \(4\)/.test(det) && /Huella SHA-256 del original/.test(det) && /Firmó · José Núñez/.test(det), 'detalle con huella y bitácora (creado, 2 firmas, completado)' + (/Bitácora \(4\)/.test(det) ? '' : ': ' + det.slice(0, 300)));
+    ok(/Guardado en el expediente de: José Núñez/.test(det) && /Sin expediente.*Ana López/.test(det), 'el detalle dice en qué expediente quedó y quién no tiene');
+    ok(B.EXPEDIENTES.has(RFC + '/t1/firma-' + doc.id + '.pdf') && B.DB.documentos_identidad.some((d) => d.trabajador_id === 't1' && d.tipo === 'documento_firmado'), 'el PDF firmado está en el expediente de José');
+    await page.click('text=↻ Actualizar');
+    await page.waitForFunction(() => /📁/.test(document.getElementById('fs-lista').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/José Núñez 📁/.test(await texto(page, '#fs-lista')), 'la lista marca con 📁 a quien ya lo tiene en su expediente');
+    await page.click('#fs-lista >> text=📁 Guardar en expedientes');
+    await page.waitForTimeout(300);
+    ok(B.DB.documentos_identidad.filter((d) => d.trabajador_id === 't1').length === 1, '«📁 Guardar en expedientes» no duplica');
 
     // Liga perdida: se genera una nueva
     await B.llamarPrivado(RH, { accion: 'crear', rfc: RFC, titulo: 'Anexo', pdf_base64: (await pdfDePrueba(1)).toString('base64'), firmantes: [{ nombre: 'Rosa Díaz' }] });
@@ -362,6 +470,45 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
     await page.click('#fs-lista >> text=Cancelar');
     await page.waitForFunction(() => /Cancelado/.test(document.getElementById('fs-lista').textContent), null, { timeout: 5000 }).catch(() => {});
     ok(B.DB.firma_simple_documentos[1].estado === 'cancelado' && B.DB.firma_simple_documentos[1].motivo_cierre === 'Se cambió el salario acordado', 'cancelar pide el motivo y lo guarda');
+
+    // Con identificación y selfie: botón debajo del de siempre
+    const botones = await page.$$eval('#panel-firma_simple button', (bs) => bs.map((b) => b.textContent.trim()));
+    const iSimple = botones.indexOf('➕ Nuevo documento para firma'), iId = botones.indexOf('🪪 Nuevo con identificación y selfie');
+    ok(iSimple >= 0 && iId === iSimple + 1, 'el botón «🪪 Nuevo con identificación y selfie» va justo después del de siempre');
+    const [cajaA, cajaB] = await Promise.all([page.$eval('text=➕ Nuevo documento para firma', (b) => b.getBoundingClientRect().top), page.$eval('#fs-btn-identidad', (b) => b.getBoundingClientRect().top)]);
+    ok(cajaB > cajaA, 'y queda debajo');
+    await page.click('#fs-btn-identidad');
+    ok(/con identificación y selfie/.test(await texto(page, '#fs-nuevo-encabezado')) && await visible(page, '#fs-nuevo-nivel'), 'el formulario dice que es con identificación y selfie');
+    await page.setInputFiles('#fs-nuevo-archivo', { name: 'Contrato_INE.pdf', mimeType: 'application/pdf', buffer: await pdfDePrueba(1) });
+    await page.selectOption('#fs-roster', 't1');
+    await page.click('text=Crear y obtener ligas');
+    await page.waitForFunction(() => /listo para firma/.test(document.getElementById('fs-resultado').textContent), null, { timeout: 8000 }).catch(() => {});
+    const docId = B.DB.firma_simple_documentos[2] && B.DB.firma_simple_documentos[2].id;
+    ok(docId && B.DB.firma_simple_documentos[2].nivel === 'identidad', 'se crea con nivel «identidad»');
+    await page.waitForFunction(() => /Con identificación/.test(document.getElementById('fs-lista').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/🪪 Con identificación/.test(await texto(page, '#fs-lista')), 'la lista lo marca «🪪 Con identificación»');
+    await page.click('text=➕ Nuevo documento para firma');
+    ok(!(await visible(page, '#fs-nuevo-nivel')) && /^Nuevo documento para firma$/.test(await texto(page, '#fs-nuevo-encabezado')), 'el botón de siempre vuelve al nivel simple');
+    await page.click('text=Cancelar >> nth=0').catch(() => {});
+    const tId = (await page.evaluate(() => Object.values(FS_LIGAS))).pop();
+    const jpg = 'data:image/jpeg;base64,' + fotoIne.toString('base64');
+    const firmo = await B.llamarPublico('POST', { t: tId, body: { accion: 'firmar', nombre_escrito: 'José Núñez', acepta: true, firma_png: png, evidencias: { identificacion_frente: jpg, selfie: jpg, selfie_origen: 'camara' } } });
+    ok(firmo.status === 200, 'el trabajador firma con sus fotos' + (firmo.status === 200 ? '' : ': ' + JSON.stringify(firmo.body)));
+    await page.click('text=↻ Actualizar');
+    await page.waitForFunction(() => document.querySelectorAll('#fs-lista .fs-doc').length === 3 && /Firmado con constancia/.test(document.querySelector('#fs-lista .fs-doc').textContent), null, { timeout: 5000 }).catch(() => {});
+    await page.click('#fs-lista .fs-doc >> nth=0 >> text=🔎 Ver detalle');
+    await page.waitForSelector('#fs-resultado >> text=👁 Ver fotos', { timeout: 5000 }).catch(() => {});
+    ok(/Identificación \(frente\) · Selfie \(cámara en vivo\)/.test(await texto(page, '#fs-resultado')), 'el detalle dice qué fotos tomó y de dónde salió la selfie');
+    ok(!(await page.$('#fs-resultado .fs-fotos img')), 'las fotos no se cargan hasta pedirlas');
+    await page.click('#fs-resultado >> text=👁 Ver fotos');
+    await page.waitForSelector('#fs-resultado .fs-fotos img', { timeout: 5000 }).catch(() => {});
+    const srcs = await page.$$eval('#fs-resultado .fs-fotos img', (is) => is.map((i) => i.src));
+    await page.waitForFunction(() => [...document.querySelectorAll('#fs-resultado .fs-fotos img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 5000 }).catch(() => {});
+    ok(await page.$$eval('#fs-resultado .fs-fotos img', (is) => is.length === 2 && is.every((i) => i.naturalWidth > 0)), 'las miniaturas cargan (CSP img-src)');
+    ok(srcs.length === 2 && srcs.every((u) => /^https:\/\/prueba\.supabase\.co\/storage\/v1\/object\/sign\/firma-simple\/.*\/identidad\//.test(u)), '«👁 Ver fotos» muestra identificación y selfie');
+    ok(/no reconoce caras/.test(await texto(page, '#fs-resultado')), 'recuerda que la comparación la hace una persona');
+    ok(B.DB.firma_simple_eventos.some((e) => e.tipo === 'identidad_consultada' && e.documento_id === docId && e.hecho_por === RH.id), 'la consulta de las fotos queda en la bitácora');
+    if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'panel-identidad.png'), fullPage: true });
 
     await page.setViewportSize({ width: 390, height: 800 });
     await page.click('text=➕ Nuevo documento para firma');

@@ -209,6 +209,13 @@ exports.handler = async (event) => {
         // El PDF firmado se puede volver a generar desde el portal; la firma ya quedó registrada.
         errorInterno('firma-simple-publico', e, undefined, { documento: doc.id, paso: 'pdf_final' });
       }
+      // Copia al expediente de cada trabajador que firmó (si falla, se repite al abrir el detalle en el portal)
+      try {
+        const ex = await C.archivarEnExpedientes(sb, doc.id);
+        if (ex.errores.length) errorInterno('firma-simple-publico', ex.errores[0].error, undefined, { documento: doc.id, paso: 'expediente' });
+      } catch (e) {
+        errorInterno('firma-simple-publico', e, undefined, { documento: doc.id, paso: 'expediente' });
+      }
     }
     return responder(200, { ok: true, estado: params.p_tipo, completo: !!r.completo, firmado_url: firmadoUrl });
   } catch (err) {

@@ -5,8 +5,12 @@
 
 const crypto = require('crypto');
 const { generarPdfFirmado } = require('./_firma-simple-pdf');
+const { leerTodo } = require('./_paginar');
+const FS = require('../../assets/js/firma-simple');
 
 const BUCKET = 'firma-simple';
+const BUCKET_EXPEDIENTES = 'expedientes';
+const TIPO_EXPEDIENTE = 'documento_firmado';
 const FALTA_MIGRACION = 'Falta aplicar la migración 20261221000000_firma_simple.sql en Supabase.';
 const TOKEN_VALIDO = /^[A-Za-z0-9_-]{43}$/;
 
@@ -106,6 +110,76 @@ async function ligaFirmada(sb, path, segundos, nombreDescarga) {
   return data.signedUrl;
 }
 
+// ── Copia al expediente de cada trabajador que firmó ───────────────────
+// Cuando el documento queda firmado por todos, el PDF con la constancia se
+// copia al bucket «expedientes» (<rfc>/<trabajador>/firma-<documento>.pdf) y
+// se registra en documentos_identidad, que es lo que muestra la pestaña
+// Documentos del expediente. Se puede llamar las veces que sea: la ruta es
+// fija por documento y trabajador, y no se duplica.
+//
+// A qué trabajador va: el que se eligió de la plantilla al crear el documento
+// (firma_simple_firmantes.trabajador_id) o, si se escribió a mano, el único
+// trabajador de esa empresa con el mismo nombre (sin acentos ni mayúsculas).
+// Si hay dos con el mismo nombre o ninguno, no se adivina: queda en
+// «sin_trabajador». Un representante legal que no está en la plantilla
+// simplemente no tiene expediente.
+async function archivarEnExpedientes(sb, documentoId) {
+  const salida = { guardados: [], ya_estaban: [], sin_trabajador: [], errores: [] };
+  const { data: doc, error } = await sb.from('firma_simple_documentos').select('*').eq('id', documentoId).single();
+  if (error) throw error;
+  if (doc.estado !== 'completo' || !doc.final_path) return salida;
+
+  const { data: firmantes, error: eF } = await sb.from('firma_simple_firmantes').select('*').eq('documento_id', doc.id).order('orden');
+  if (eF) throw eF;
+  const firmaron = (firmantes || []).filter((f) => f.estado === 'firmado');
+  if (!firmaron.length) return salida;
+
+  const trabajadores = await leerTodo(() => sb.from('trabajadores').select('id, nombre').eq('cliente_rfc', doc.cliente_rfc).order('id'));
+  const porId = new Map(trabajadores.map((t) => [String(t.id), t]));
+  const porNombre = new Map();
+  for (const t of trabajadores) {
+    const k = FS.normalizarNombre(t.nombre);
+    if (k) porNombre.set(k, porNombre.has(k) ? null : t); // null = nombre repetido
+  }
+
+  let pdf = null;
+  const nombre = nombreArchivo(doc.titulo, 'firmado');
+  for (const f of firmaron) {
+    const t = (f.trabajador_id && porId.get(String(f.trabajador_id))) || porNombre.get(FS.normalizarNombre(f.nombre)) || null;
+    if (!t) { salida.sin_trabajador.push({ firmante_id: f.id, nombre: f.nombre }); continue; }
+    const ruta = [doc.cliente_rfc, t.id, 'firma-' + doc.id + '.pdf'].join('/');
+    const item = { firmante_id: f.id, nombre: f.nombre, trabajador_id: t.id };
+    try {
+      const { data: ya, error: eYa } = await sb.from('documentos_identidad').select('id').eq('storage_path', ruta).limit(1);
+      if (eYa) throw eYa;
+      if (ya && ya.length) {
+        salida.ya_estaban.push(item);
+      } else {
+        if (!pdf) {
+          pdf = await descargar(sb, doc.final_path);
+          if (doc.final_sha256 && sha256(pdf) !== doc.final_sha256) throw new Error('La huella del PDF firmado no coincide');
+        }
+        const up = await sb.storage.from(BUCKET_EXPEDIENTES).upload(ruta, pdf, { contentType: 'application/pdf', upsert: false });
+        // Si el archivo ya estaba (un intento anterior que no alcanzó a registrarse), se registra
+        if (up.error && !/exist|duplicate|409/i.test((up.error.message || '') + ' ' + (up.error.statusCode || ''))) throw up.error;
+        const { error: eIns } = await sb.from('documentos_identidad').insert({
+          trabajador_id: t.id, cliente_rfc: doc.cliente_rfc, tipo: TIPO_EXPEDIENTE, nombre_archivo: nombre, storage_path: ruta,
+        });
+        if (eIns) throw eIns;
+        salida.guardados.push(item);
+      }
+      // Para la lista del panel; sin la migración 20261222 la columna no existe y no pasa nada
+      if (!f.expediente_path || !f.trabajador_id) {
+        await sb.from('firma_simple_firmantes').update({ expediente_path: ruta, trabajador_id: t.id })
+          .eq('id', f.id).is('expediente_path', null).then(() => null, () => null);
+      }
+    } catch (e) {
+      salida.errores.push({ ...item, error: e });
+    }
+  }
+  return salida;
+}
+
 function nombreArchivo(titulo, sufijo) {
   const base = String(titulo || 'documento').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'documento';
@@ -113,6 +187,7 @@ function nombreArchivo(titulo, sufijo) {
 }
 
 module.exports = {
-  BUCKET, FALTA_MIGRACION, TOKEN_VALIDO,
+  BUCKET, BUCKET_EXPEDIENTES, TIPO_EXPEDIENTE, FALTA_MIGRACION, TOKEN_VALIDO,
   sha256, nuevoToken, hashToken, tablaFaltante, baseDe, datosEmpresa, descargar, generarFinal, ligaFirmada, nombreArchivo,
+  archivarEnExpedientes,
 };

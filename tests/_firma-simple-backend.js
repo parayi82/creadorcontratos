@@ -14,8 +14,9 @@
 const Module = require('module');
 const crypto = require('crypto');
 
-const DB = { firma_simple_documentos: [], firma_simple_firmantes: [], firma_simple_eventos: [], firma_simple_evidencias: [], cliente_datos_patron: [], despacho_clientes: [], clientes: [], despachos: [] };
-const STORAGE = new Map(); // path → Buffer
+const DB = { firma_simple_documentos: [], firma_simple_firmantes: [], firma_simple_eventos: [], firma_simple_evidencias: [], cliente_datos_patron: [], despacho_clientes: [], clientes: [], despachos: [], trabajadores: [], documentos_identidad: [] };
+const STORAGE = new Map(); // path → Buffer (bucket firma-simple)
+const EXPEDIENTES = new Map(); // path → Buffer (bucket expedientes)
 const estado = { usuario: null, sinTabla: false, sinIdentidad: false, reloj: null };
 let seqEvento = 0;
 const ahora = () => (estado.reloj ? new Date(estado.reloj) : new Date()).toISOString();
@@ -34,6 +35,10 @@ function guardDocumento(viejo, nuevo) {
 }
 function guardFirmante(viejo, nuevo) {
   for (const c of ['id', 'documento_id', 'nombre']) if (nuevo[c] !== viejo[c]) return err('No se puede cambiar el documento ni el nombre de un firmante');
+  if (estado.sinIdentidad && ('trabajador_id' in nuevo || 'expediente_path' in nuevo)) return err("Could not find the 'trabajador_id' column of 'firma_simple_firmantes' in the schema cache", 'PGRST204');
+  if ((viejo.trabajador_id && nuevo.trabajador_id !== viejo.trabajador_id) || (viejo.expediente_path && nuevo.expediente_path !== viejo.expediente_path)) {
+    return err('El trabajador y la copia en su expediente no se cambian');
+  }
   if (viejo.estado !== 'pendiente' && (nuevo.estado !== viejo.estado || nuevo.token_sha256 !== viejo.token_sha256 || nuevo.firmado_en !== viejo.firmado_en)) {
     return err('Este firmante ya quedó como ' + viejo.estado + ' y no se puede cambiar');
   }
@@ -50,7 +55,11 @@ function insertar(tabla, fila) {
     Object.assign(f, { id: f.id || crypto.randomUUID(), estado: 'pendiente', creado_en: ahora(), cerrado_en: null, motivo_cierre: null, final_path: null, final_sha256: null }, estado.sinIdentidad ? {} : { nivel: 'simple' }, fila);
   } else if (tabla === 'firma_simple_firmantes') {
     if (DB.firma_simple_firmantes.some((x) => x.token_sha256 === f.token_sha256)) return err('duplicate key', '23505');
-    Object.assign(f, { id: f.id || crypto.randomUUID(), estado: 'pendiente', firmado_en: null }, fila);
+    if (estado.sinIdentidad && 'trabajador_id' in f) return err("Could not find the 'trabajador_id' column of 'firma_simple_firmantes' in the schema cache", 'PGRST204');
+    Object.assign(f, { id: f.id || crypto.randomUUID(), estado: 'pendiente', firmado_en: null }, estado.sinIdentidad ? {} : { trabajador_id: null, expediente_path: null }, fila);
+  } else if (tabla === 'documentos_identidad') {
+    if (estado.fallaExpediente) return err('falla simulada al guardar en el expediente', '500');
+    Object.assign(f, { id: crypto.randomUUID(), created_at: ahora() });
   } else if (tabla === 'firma_simple_eventos') {
     Object.assign(f, { id: ++seqEvento, ts: ahora() }); // la hora la pone el servidor
   } else if (tabla === 'firma_simple_evidencias') {
@@ -63,7 +72,7 @@ function insertar(tabla, fila) {
 }
 
 function q(tabla) {
-  const filtros = []; let op = 'select', valores = null, unico = false, estricto = false, limite = Infinity, orden = [], devolver = false, columnas = null;
+  const filtros = []; let op = 'select', valores = null, unico = false, estricto = false, limite = Infinity, orden = [], devolver = false, columnas = null, desde = 0;
   const o = {
     select(cols) {
       if (op !== 'select') devolver = true;
@@ -71,6 +80,7 @@ function q(tabla) {
       return o;
     },
     order(c, opts) { orden.push([c, !(opts && opts.ascending === false)]); return o; }, limit(n) { limite = n; return o; },
+    range(a, b) { desde = a; limite = b - a + 1; return o; },
     eq(c, v) { filtros.push((r) => r[c] === v); return o; },
     is(c, v) { filtros.push((r) => (r[c] == null) === (v === null)); return o; },
     in(c, v) { filtros.push((r) => v.includes(r[c])); return o; },
@@ -105,7 +115,7 @@ function q(tabla) {
         if (!devolver) return fin(null);
       }
       for (const [c, asc] of orden.slice().reverse()) filas = filas.slice().sort((a, b) => (a[c] > b[c] ? 1 : a[c] < b[c] ? -1 : 0) * (asc ? 1 : -1));
-      filas = filas.slice(0, limite).map(recortar);
+      filas = filas.slice(desde, desde + limite).map(recortar);
       if (unico) {
         if (estricto && filas.length !== 1) return fin(null, { code: 'PGRST116', message: 'no rows' });
         return fin(filas[0] || null);
@@ -158,7 +168,14 @@ function registrar(p) {
 }
 
 const storage = {
-  from: (bucket) => ({
+  from: (bucket) => (bucket === 'expedientes' ? {
+    upload: async (path, buf, opts) => {
+      if (estado.fallaExpediente) return { error: { message: 'falla simulada' } };
+      if (EXPEDIENTES.has(path) && !(opts && opts.upsert)) return { error: { message: 'The resource already exists', statusCode: '409' } };
+      EXPEDIENTES.set(path, Buffer.from(buf));
+      return { data: { path }, error: null };
+    },
+  } : {
     upload: async (path, buf, opts) => {
       if (bucket !== 'firma-simple') return { error: { message: 'Bucket not found' } };
       if (STORAGE.has(path) && !(opts && opts.upsert)) return { error: { message: 'The resource already exists' } };
@@ -203,7 +220,8 @@ Module._load = origLoad;
 
 function reiniciar() {
   for (const k of Object.keys(DB)) DB[k].length = 0;
-  STORAGE.clear();
+  STORAGE.clear(); EXPEDIENTES.clear();
+  estado.fallaExpediente = false;
   estado.usuario = null; estado.sinTabla = false; estado.sinIdentidad = false; estado.reloj = null; estado.llamadasRpc = [];
 }
 
@@ -230,4 +248,4 @@ async function llamarPublico(metodo, { t, body, ip = '200.1.2.3', ua = 'Mozilla/
   return { status: r.statusCode, body: JSON.parse(r.body) };
 }
 
-module.exports = { DB, STORAGE, estado, reiniciar, llamarPrivado, llamarPublico, privado, publico };
+module.exports = { DB, STORAGE, EXPEDIENTES, estado, reiniciar, llamarPrivado, llamarPublico, privado, publico };

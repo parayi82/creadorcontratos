@@ -212,7 +212,13 @@ Firma sin costo, **sin NOM-151 y sin AllSign**: el cliente sube un PDF, agrega q
   - Bucket privado `firma-simple` (PDF/PNG, 10 MB), rutas `<cliente_rfc>/<documento>/…`.
   - Probada en PostgreSQL 16 (aplica dos veces).
 - **Límites**: PDF de hasta 4 MB, 10 firmantes, 300 documentos en la lista. Es firma electrónica simple (consentimiento por medios electrónicos, Art. 1803 CCF; firma electrónica, Art. 89 CCom). La constancia aclara que no es e.firma ni constancia NOM-151; para eso sigue AllSign.
-- **Nivel «con identificación y selfie»** (migración `20261222000000_firma_simple_identidad.sql`; confirmar que se aplicó: la verificación espera `true | 0 | 10 | 1 | 1 | true | false`):
+- **Copia en el expediente del trabajador** (diciembre 2026): antes el PDF firmado solo vivía en «Firma en pantalla» y no aparecía en el expediente.
+  - Ahora, cuando firman todos, `archivarEnExpedientes` (`_firma-simple-core.js`) copia el PDF con la constancia al bucket `expedientes` en `<rfc>/<trabajador>/firma-<documento>.pdf` y lo registra en `documentos_identidad` con `tipo = 'documento_firmado'`. Se ve en Expedientes de trabajadores → Documentos (la lista de abajo, no el checklist).
+  - Para saber a qué trabajador va: `firma_simple_firmantes.trabajador_id`, que se llena cuando se eligió de la plantilla al crear (se valida que sea de ese RFC). Si se escribió a mano, se busca el único trabajador de esa clave con el mismo nombre (sin acentos ni mayúsculas). Con dos homónimos o con ninguno no se adivina: queda como «sin expediente». A un representante que no está en la plantilla no le toca expediente.
+  - Corre al completarse la firma, al abrir «🔎 Ver detalle» de un documento firmado y con el botón «📁 Guardar en expedientes». Así se recuperan los documentos firmados antes de este cambio y cualquier intento fallido. Si falla, la firma queda igual.
+  - Es idempotente: la ruta es fija por documento y trabajador, y no inserta si ya está registrada. `expediente_path` marca a quien ya la tiene (📁 en la lista). `trabajador_id` y `expediente_path` se fijan una sola vez (trigger) y no tienen FK a `trabajadores`, a propósito.
+  - Sin la migración también funciona: se busca por nombre y la lista no muestra el 📁.
+- **Nivel «con identificación y selfie»** (migración `20261222000000_firma_simple_identidad.sql`, que también trae las columnas del expediente; confirmar que se aplicó: la verificación espera `true | 0 | 10 | 1 | 2 | 1 | true | false`):
   - Botón «🪪 Nuevo con identificación y selfie», debajo de «➕ Nuevo documento para firma». `firma_simple_documentos.nivel` (`simple` | `identidad`) se fija al crear y no cambia (trigger).
   - En `firmar.html` aparece el paso «2. Verifique su identidad». La identificación (frente obligatorio, reverso opcional) se toma con `<input capture="environment">`. La selfie se toma con la cámara en vivo (`getUserMedia`); si no hay permiso, se puede subir una foto. Todo se reduce a JPEG de 1280 px y unos 700 KB en el aparato.
   - **Sin reconocimiento facial**: la empresa compara la selfie con la identificación a mano en «🔎 Ver detalle» → «👁 Ver fotos» (acción `ver_identidad`, ligas de 5 minutos). Cada consulta deja el evento `identidad_consultada` con quién las vio. El detalle solo dice qué fotos hay, sin ligas ni rutas.
@@ -225,7 +231,7 @@ Firma sin costo, **sin NOM-151 y sin AllSign**: el cliente sube un PDF, agrega q
 - **Pruebas**:
   - `node tests/firma-simple.test.js`: reglas, PDF con constancia, las dos funciones con Supabase simulado (`tests/_firma-simple-backend.js`, que con `estado.sinIdentidad` simula la base sin la segunda migración), nivel «identidad» y las dos migraciones.
   - `node tests/firma-simple-navegador.test.js`: `firmar.html` con la CSP real en celular y escritorio, rechazo, liga inválida, cancelado, sin visor, identificación y selfie con la cámara simulada de Chromium (`--use-fake-device-for-media-stream`), y el panel del portal de punta a punta. `FS_CAPTURAS=<carpeta>` guarda capturas.
-  - Ambas migraciones se probaron en PostgreSQL 16 aplicándolas dos veces, con 14 casos: falta la selfie, ruta de otro documento, foto repetida, fotos en un documento simple, llamada con 11 parámetros, inmutabilidad incluso para el dueño de la base, y `authenticated` sin acceso.
+  - Ambas migraciones se probaron en PostgreSQL 16 aplicándolas dos veces, con 14 casos de identidad y 3 del expediente: falta la selfie, ruta de otro documento, foto repetida, fotos en un documento simple, llamada con 11 parámetros, inmutabilidad incluso para el dueño de la base, y `authenticated` sin acceso.
 
 ## Firmas electrónicas (AllSign) — créditos por cliente
 

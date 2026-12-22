@@ -449,7 +449,104 @@ test('migración identidad: solo-agregar, RPC única con p_evidencias, nivel fij
   assert.ok(/NOT LIKE v_rfc \|\| '\/' \|\| v_doc::text \|\| '\/identidad\/%'/.test(sql), 'las fotos en la carpeta del documento');
   assert.ok(/'identidad_consultada'/.test(sql));
   assert.ok(/ARRAY\['application\/pdf', 'image\/png', 'image\/jpeg'\]/.test(sql));
-  assert.ok(/Espera: true \| 0 \| 10 \| 1 \| 1 \| true \| false/.test(sql), 'consulta de verificación');
+  assert.ok(/Espera: true \| 0 \| 10 \| 1 \| 2 \| 1 \| true \| false/.test(sql), 'consulta de verificación');
+  assert.ok(/ADD COLUMN IF NOT EXISTS trabajador_id uuid/.test(sql) && /ADD COLUMN IF NOT EXISTS expediente_path text/.test(sql));
+  assert.ok(!/trabajador_id uuid\s+REFERENCES/.test(sql), 'sin FK a trabajadores');
+  assert.ok(/El trabajador y la copia en su expediente no se cambian/.test(sql), 'se fijan una sola vez');
+});
+
+// ── 3c. Copia al expediente del trabajador ──────────────────────────────
+const firmarTodos = async (firmantes) => { let r; for (const f of firmantes) r = await firmar(f.token, f.nombre); return r; };
+const crearCon = async (firmantes, titulo = 'Recibo de aguinaldo') => {
+  const r = await B.llamarPrivado(CLIENTE, { accion: 'crear', rfc: RFC, titulo, pdf_base64: (await pdfDePrueba(1)).toString('base64'), firmantes });
+  return r;
+};
+
+test('expediente: al firmar todos, el PDF firmado queda en el expediente de cada trabajador (no del representante) y no se duplica', async () => {
+  B.reiniciar();
+  B.DB.trabajadores.push(
+    { id: 't-jose', nombre: 'JOSE NUÑEZ', cliente_rfc: RFC },
+    { id: 't-ajeno', nombre: 'José Núñez', cliente_rfc: 'BBB010101BBB' }, // mismo nombre, otra empresa
+  );
+  const { documento, firmantes } = await crearDoc(); // José (escrito a mano) y Ana López (representante)
+  const r = await firmarTodos(firmantes);
+  assert.strictEqual(r.body.completo, true);
+  const doc = B.DB.firma_simple_documentos.find((d) => d.id === documento.id);
+  const ruta = RFC + '/t-jose/firma-' + documento.id + '.pdf';
+  assert.ok(B.EXPEDIENTES.has(ruta), 'copia en el bucket expedientes, en la carpeta del trabajador');
+  assert.ok(B.EXPEDIENTES.get(ruta).equals(B.STORAGE.get(doc.final_path)), 'es el PDF firmado con la constancia');
+  assert.strictEqual(B.EXPEDIENTES.size, 1, 'solo José: el de la otra empresa y la representante no');
+  assert.strictEqual(B.DB.documentos_identidad.length, 1);
+  const reg = B.DB.documentos_identidad[0];
+  assert.deepStrictEqual({ t: reg.trabajador_id, r: reg.cliente_rfc, tipo: reg.tipo, p: reg.storage_path, n: reg.nombre_archivo },
+    { t: 't-jose', r: RFC, tipo: 'documento_firmado', p: ruta, n: 'Contrato-Jose-firmado.pdf' });
+  const fJose = B.DB.firma_simple_firmantes.find((f) => f.id === firmantes[0].id);
+  assert.strictEqual(fJose.trabajador_id, 't-jose'); assert.strictEqual(fJose.expediente_path, ruta);
+
+  const det = await B.llamarPrivado(CLIENTE, { accion: 'detalle', rfc: RFC, id: documento.id });
+  assert.deepStrictEqual(det.body.expediente, { guardados: [], ya_estaban: ['José Núñez'], sin_trabajador: ['Ana López'], errores: [] });
+  assert.strictEqual(det.body.firmantes[0].en_expediente, true); assert.strictEqual(det.body.firmantes[1].en_expediente, false);
+  assert.ok(!JSON.stringify(det.body).includes('token_sha256') && !JSON.stringify(det.body).includes('expediente_path'));
+  const a = await B.llamarPrivado(CLIENTE, { accion: 'archivar_expediente', rfc: RFC, id: documento.id });
+  assert.strictEqual(a.status, 200); assert.deepStrictEqual(a.body.expediente.ya_estaban, ['José Núñez']);
+  assert.strictEqual(B.DB.documentos_identidad.length, 1, 'no se duplica');
+  const l = await B.llamarPrivado(CLIENTE, { accion: 'listar', rfc: RFC });
+  assert.strictEqual(l.body.documentos[0].firmantes[0].en_expediente, true);
+  assert.ok(!JSON.stringify(l.body).includes('token_sha256'));
+  assert.strictEqual((await B.llamarPrivado(OTRO, { accion: 'archivar_expediente', rfc: RFC, id: documento.id })).status, 403);
+});
+
+test('expediente: trabajador de la plantilla gana; homónimos no se adivinan; otro RFC 403; si falla, la firma queda y el botón lo recupera', async () => {
+  B.reiniciar();
+  B.DB.trabajadores.push(
+    { id: 't-l1', nombre: 'Luis Gómez', cliente_rfc: RFC },
+    { id: 't-l2', nombre: 'Luis Gomez', cliente_rfc: RFC },
+    { id: 't-rosa', nombre: 'Rosa Díaz', cliente_rfc: RFC },
+    { id: 't-fuera', nombre: 'Pedro Ruiz', cliente_rfc: 'BBB010101BBB' },
+  );
+  // De la plantilla: va a ese trabajador aunque haya otro con el mismo nombre
+  let c = await crearCon([{ nombre: 'Luis Gómez', trabajador_id: 't-l2' }]);
+  assert.strictEqual(c.status, 200, JSON.stringify(c.body));
+  assert.strictEqual(B.DB.firma_simple_firmantes[0].trabajador_id, 't-l2');
+  await firmarTodos(c.body.firmantes);
+  assert.ok(B.EXPEDIENTES.has(RFC + '/t-l2/firma-' + c.body.documento.id + '.pdf'));
+  // Escrito a mano con dos homónimos: no se adivina
+  c = await crearCon([{ nombre: 'Luis Gómez' }], 'Otro');
+  await firmarTodos(c.body.firmantes);
+  const det = await B.llamarPrivado(CLIENTE, { accion: 'detalle', rfc: RFC, id: c.body.documento.id });
+  assert.deepStrictEqual(det.body.expediente.sin_trabajador, ['Luis Gómez']);
+  assert.strictEqual(B.EXPEDIENTES.size, 1);
+  // Trabajador de otra empresa o id inventado
+  assert.strictEqual((await crearCon([{ nombre: 'Pedro Ruiz', trabajador_id: 't-fuera' }])).status, 403);
+  assert.strictEqual((await crearCon([{ nombre: 'Pedro Ruiz', trabajador_id: '../x' }])).status, 400);
+  // Si falla el guardado, la firma igual queda; el botón lo recupera
+  c = await crearCon([{ nombre: 'Rosa Díaz' }], 'Recibo Rosa');
+  B.estado.fallaExpediente = true;
+  const r = await firmarTodos(c.body.firmantes);
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.completo, true);
+  assert.ok(!B.EXPEDIENTES.has(RFC + '/t-rosa/firma-' + c.body.documento.id + '.pdf'));
+  B.estado.fallaExpediente = false;
+  const a = await B.llamarPrivado(CLIENTE, { accion: 'archivar_expediente', rfc: RFC, id: c.body.documento.id });
+  assert.deepStrictEqual(a.body.expediente.guardados, ['Rosa Díaz']);
+  assert.ok(B.EXPEDIENTES.has(RFC + '/t-rosa/firma-' + c.body.documento.id + '.pdf'));
+  // Pendiente: todavía no
+  c = await crearCon([{ nombre: 'Rosa Díaz' }, { nombre: 'Ana López' }], 'Pendiente');
+  assert.strictEqual((await B.llamarPrivado(CLIENTE, { accion: 'archivar_expediente', rfc: RFC, id: c.body.documento.id })).status, 409);
+});
+
+test('expediente: sin la migración 20261222 se guarda igual (por nombre) y crear con trabajador de la plantilla no falla', async () => {
+  B.reiniciar();
+  B.estado.sinIdentidad = true;
+  B.DB.trabajadores.push({ id: 't-andrea', nombre: 'Andrea Yasari Chavez Sotelo', cliente_rfc: RFC });
+  const c = await crearCon([{ nombre: 'Andrea Yasari Chávez Sotelo', trabajador_id: 't-andrea' }]);
+  assert.strictEqual(c.status, 200, JSON.stringify(c.body));
+  assert.ok(!('trabajador_id' in B.DB.firma_simple_firmantes[0]));
+  const r = await firmarTodos(c.body.firmantes);
+  assert.strictEqual(r.body.completo, true);
+  assert.ok(B.EXPEDIENTES.has(RFC + '/t-andrea/firma-' + c.body.documento.id + '.pdf'));
+  assert.strictEqual(B.DB.documentos_identidad.length, 1);
+  await B.llamarPrivado(CLIENTE, { accion: 'archivar_expediente', rfc: RFC, id: c.body.documento.id });
+  assert.strictEqual(B.DB.documentos_identidad.length, 1, 'sin la columna tampoco se duplica (se revisa la ruta)');
 });
 
 // ── 4. Migración y configuración ────────────────────────────────────────

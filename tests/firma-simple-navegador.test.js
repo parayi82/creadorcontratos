@@ -381,6 +381,7 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
   // ── 6. Panel del portal ──
   console.log('\nPortal → Documentos → Firma en pantalla');
   B.reiniciar();
+  B.DB.trabajadores.push(...ROSTER);
   {
     const ctx = await contexto();
     const page = await pagina(ctx);
@@ -427,6 +428,7 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
     ok(ligas.length === 2 && ligas[0] !== ligas[1], 'una liga personal por firmante (firmar en esta pantalla)');
     const doc = B.DB.firma_simple_documentos[0];
     ok(doc && doc.titulo === 'Contrato Jose Nunez' && B.DB.firma_simple_firmantes.length === 2 && B.DB.firma_simple_firmantes[0].telefono === '33 1234 5678', 'se guardó con los firmantes del formulario');
+    ok(B.DB.firma_simple_firmantes[0].trabajador_id === 't1' && B.DB.firma_simple_firmantes[1].trabajador_id === null, 'el trabajador de la plantilla queda ligado; la representante escrita a mano no');
     await page.waitForFunction(() => document.querySelectorAll('#fs-lista .fs-doc').length === 1, null, { timeout: 5000 }).catch(() => {});
     ok(/0 de 2 firmas/.test(await texto(page, '#fs-lista')) && /Pendiente/.test(await texto(page, '#fs-lista')), 'aparece en la lista como pendiente');
     if (CAPTURAS) await page.screenshot({ path: path.join(CAPTURAS, 'panel-ligas.png'), fullPage: true });
@@ -446,6 +448,14 @@ function ok(cond, msg) { total++; if (cond) console.log('  ✓ ' + msg); else { 
     await page.waitForFunction(() => /Bitácora/.test(document.getElementById('fs-resultado').textContent), null, { timeout: 5000 }).catch(() => {});
     const det = await texto(page, '#fs-resultado');
     ok(/Bitácora \(4\)/.test(det) && /Huella SHA-256 del original/.test(det) && /Firmó · José Núñez/.test(det), 'detalle con huella y bitácora (creado, 2 firmas, completado)' + (/Bitácora \(4\)/.test(det) ? '' : ': ' + det.slice(0, 300)));
+    ok(/Guardado en el expediente de: José Núñez/.test(det) && /Sin expediente.*Ana López/.test(det), 'el detalle dice en qué expediente quedó y quién no tiene');
+    ok(B.EXPEDIENTES.has(RFC + '/t1/firma-' + doc.id + '.pdf') && B.DB.documentos_identidad.some((d) => d.trabajador_id === 't1' && d.tipo === 'documento_firmado'), 'el PDF firmado está en el expediente de José');
+    await page.click('text=↻ Actualizar');
+    await page.waitForFunction(() => /📁/.test(document.getElementById('fs-lista').textContent), null, { timeout: 5000 }).catch(() => {});
+    ok(/José Núñez 📁/.test(await texto(page, '#fs-lista')), 'la lista marca con 📁 a quien ya lo tiene en su expediente');
+    await page.click('#fs-lista >> text=📁 Guardar en expedientes');
+    await page.waitForTimeout(300);
+    ok(B.DB.documentos_identidad.filter((d) => d.trabajador_id === 't1').length === 1, '«📁 Guardar en expedientes» no duplica');
 
     // Liga perdida: se genera una nueva
     await B.llamarPrivado(RH, { accion: 'crear', rfc: RFC, titulo: 'Anexo', pdf_base64: (await pdfDePrueba(1)).toString('base64'), firmantes: [{ nombre: 'Rosa Díaz' }] });

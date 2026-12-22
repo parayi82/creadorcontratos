@@ -12,6 +12,9 @@
 //   nueva_liga  { id, firmante_id } → { token } (la anterior deja de servir)
 //   cancelar    { id, motivo } → { documento }
 //   descargar   { id, cual:'original'|'firmado' } → { url } (5 minutos)
+//   archivar_expediente { id } → { expediente:{guardados, ya_estaban, sin_trabajador, errores} }
+//               Copia el PDF firmado al expediente de cada trabajador que firmó
+//               (también se hace solo al completarse y al abrir el detalle).
 //   ver_identidad { id, firmante_id } → { fotos:[{tipo, origen, sha256, ts, url}] } (ligas de 5 minutos;
 //               deja el evento «identidad_consultada» con quién las vio)
 //
@@ -30,10 +33,20 @@ const C = require('./_firma-simple-core');
 
 const RFC_VALIDO = /^[A-ZÑ&0-9-]{10,20}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ESCRITURAS = new Set(['crear', 'nueva_liga', 'cancelar', 'ver_identidad']);
+const ESCRITURAS = new Set(['crear', 'nueva_liga', 'cancelar', 'ver_identidad', 'archivar_expediente']);
+const UUID_O_ID = /^[A-Za-z0-9-]{1,64}$/;
+// Resumen del archivado para el navegador (sin errores internos ni rutas)
+const resumenExpediente = (ex) => ({
+  guardados: ex.guardados.map((x) => x.nombre),
+  ya_estaban: ex.ya_estaban.map((x) => x.nombre),
+  sin_trabajador: ex.sin_trabajador.map((x) => x.nombre),
+  errores: ex.errores.map((x) => x.nombre),
+});
 const FALTA_IDENTIDAD = 'Falta aplicar la migración 20261222000000_firma_simple_identidad.sql en Supabase.';
 const columnaFaltante = (e) => /42703|PGRST204|column/i.test(`${(e && e.code) || ''} ${(e && e.message) || ''}`);
 // Lo que nunca sale al navegador
+// Firmante para el navegador: sin la huella de la liga ni la ruta del archivo
+const publicoFirmante = ({ token_sha256: _h, expediente_path, ...f }) => ({ ...f, en_expediente: !!expediente_path });
 const sinRutas = ({ final_path, archivo_path: _ruta, creado_por: _quien, ...d }) => ({ ...d, nivel: d.nivel || 'simple', tiene_final: !!final_path });
 
 function decodificarPdf(b64) {
@@ -104,6 +117,21 @@ exports.handler = async (event) => {
       const errs = [errTitulo, errNivel, ...errores, pdf.error].filter(Boolean);
       if (errs.length) return responder(400, { error: errs.join(' '), errores: errs });
 
+      // Trabajadores elegidos de la plantilla: deben ser de esta empresa
+      const entrada = Array.isArray(body.firmantes) ? body.firmantes : [];
+      const tids = firmantes.map((f, i) => {
+        const v = entrada[i] && entrada[i].trabajador_id;
+        return v === null || v === undefined || v === '' ? null : String(v);
+      });
+      if (tids.some((t) => t && !UUID_O_ID.test(t))) return responder(400, { error: 'Trabajador no válido.' });
+      const pedidos = [...new Set(tids.filter(Boolean))];
+      if (pedidos.length) {
+        const { data: suyos, error: eT } = await sb.from('trabajadores').select('id').eq('cliente_rfc', rfc).in('id', pedidos);
+        if (eT) throw eT;
+        const validos = new Set((suyos || []).map((t) => String(t.id)));
+        if (pedidos.some((t) => !validos.has(t))) return responder(403, { error: 'Un firmante no es trabajador de esta empresa.' });
+      }
+
       const id = crypto.randomUUID();
       const path = [rfc, id, 'original.pdf'].join('/');
       const huella = C.sha256(pdf.buf);
@@ -126,10 +154,20 @@ exports.handler = async (event) => {
       }
       const expira = new Date(Date.now() + FS.DIAS_LIGA * 864e5).toISOString();
       const conToken = firmantes.map((f) => ({ ...f, token: C.nuevoToken() }));
-      const { data: filas, error: eF } = await sb.from('firma_simple_firmantes').insert(conToken.map((f) => ({
-        documento_id: id, orden: f.orden, nombre: f.nombre, rol: f.rol, email: f.email, telefono: f.telefono,
-        token_sha256: C.hashToken(f.token), token_expira: expira,
-      }))).select('id, orden, nombre, rol, email, telefono, estado, token_expira');
+      const filasFirmantes = conToken.map((f, i) => {
+        const fila = {
+          documento_id: id, orden: f.orden, nombre: f.nombre, rol: f.rol, email: f.email, telefono: f.telefono,
+          token_sha256: C.hashToken(f.token), token_expira: expira,
+        };
+        if (tids[i]) fila.trabajador_id = tids[i];
+        return fila;
+      });
+      const insertarFirmantes = (lista) => sb.from('firma_simple_firmantes').insert(lista).select('id, orden, nombre, rol, email, telefono, estado, token_expira');
+      let { data: filas, error: eF } = await insertarFirmantes(filasFirmantes);
+      // Sin la migración 20261222 no existe trabajador_id: se guarda sin él (al archivar se busca por nombre)
+      if (eF && pedidos.length && columnaFaltante(eF)) {
+        ({ data: filas, error: eF } = await insertarFirmantes(filasFirmantes.map(({ trabajador_id: _t, ...f }) => f)));
+      }
       if (eF) throw eF;
       await sb.from('firma_simple_eventos').insert({
         documento_id: id, tipo: 'creado', ip: ip.slice(0, 64), hecho_por: user.id, documento_sha256: huella,
@@ -151,10 +189,9 @@ exports.handler = async (event) => {
       let firmantes = [];
       for (let i = 0; i < ids.length; i += 150) {
         const { data, error: eF } = await sb.from('firma_simple_firmantes')
-          .select('id, documento_id, orden, nombre, rol, email, telefono, estado, firmado_en, token_expira')
-          .in('documento_id', ids.slice(i, i + 150)).order('orden');
+          .select('*').in('documento_id', ids.slice(i, i + 150)).order('orden');
         if (eF) throw eF;
-        firmantes = firmantes.concat(data || []);
+        firmantes = firmantes.concat((data || []).map(publicoFirmante));
       }
       return responder(200, {
         documentos: docs.map((d) => ({ ...sinRutas(d), firmantes: firmantes.filter((f) => f.documento_id === d.id) })),
@@ -164,9 +201,29 @@ exports.handler = async (event) => {
     const doc = await docDe(body.id);
     if (!doc) return responder(404, { error: 'Documento no encontrado.' });
 
+    if (accion === 'archivar_expediente') {
+      if (doc.estado !== 'completo') return responder(409, { error: 'Todavía no firman todos.' });
+      await C.generarFinal(sb, doc.id);
+      const ex = await C.archivarEnExpedientes(sb, doc.id);
+      if (ex.errores.length) errorInterno('firma-simple', ex.errores[0].error, undefined, { documento: doc.id, paso: 'expediente' });
+      return responder(200, { expediente: resumenExpediente(ex) });
+    }
+
     if (accion === 'detalle') {
-      const [{ data: firmantes, error: e1 }, { data: eventos, error: e2 }] = await Promise.all([
-        sb.from('firma_simple_firmantes').select('id, orden, nombre, rol, email, telefono, estado, firmado_en, token_expira').eq('documento_id', doc.id).order('orden'),
+      // Firmado por todos: se asegura la copia en los expedientes antes de mostrar el detalle
+      let expediente = null;
+      if (doc.estado === 'completo') {
+        try {
+          await C.generarFinal(sb, doc.id);
+          const ex = await C.archivarEnExpedientes(sb, doc.id);
+          if (ex.errores.length) errorInterno('firma-simple', ex.errores[0].error, undefined, { documento: doc.id, paso: 'expediente' });
+          expediente = resumenExpediente(ex);
+        } catch (e) {
+          errorInterno('firma-simple', e, undefined, { documento: doc.id, paso: 'expediente' });
+        }
+      }
+      const [{ data: firmantesBD, error: e1 }, { data: eventos, error: e2 }] = await Promise.all([
+        sb.from('firma_simple_firmantes').select('*').eq('documento_id', doc.id).order('orden'),
         sb.from('firma_simple_eventos').select('id, firmante_id, tipo, ts, ip, user_agent, nombre_escrito, texto_version, motivo, documento_sha256, firma_sha256').eq('documento_id', doc.id).order('id'),
       ]);
       if (e1) throw e1;
@@ -179,7 +236,8 @@ exports.handler = async (event) => {
         if (e3 && !C.tablaFaltante(e3)) throw e3;
         evidencias = data || [];
       }
-      return responder(200, { documento: sinRutas(doc), firmantes, eventos, evidencias });
+      const firmantes = (firmantesBD || []).map(publicoFirmante);
+      return responder(200, { documento: sinRutas(doc), firmantes, eventos, evidencias, expediente });
     }
 
     if (accion === 'ver_identidad') {

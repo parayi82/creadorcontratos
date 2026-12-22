@@ -20,12 +20,52 @@
 --     (firma_simple_registrar con p_evidencias): si falta la identificación o
 --     la selfie en un documento «identidad», la firma no se registra.
 --   · El nivel de un documento no se cambia después de crearlo.
+--
+-- Expediente del trabajador: cuando firman todos, el PDF con la constancia se
+-- copia al expediente de cada trabajador que firmó (bucket «expedientes» +
+-- documentos_identidad, tipo «documento_firmado»). firma_simple_firmantes
+-- guarda a qué trabajador corresponde (trabajador_id, elegido de la plantilla
+-- o encontrado por nombre) y la ruta de la copia (expediente_path). Las dos se
+-- fijan una sola vez. Sin FK a trabajadores, a propósito: dar de baja a un
+-- trabajador no debe tocar la evidencia de la firma.
 -- Se puede correr más de una vez.
 -- ════════════════════════════════════════════════════════════════════
 
 ALTER TABLE public.firma_simple_documentos
   ADD COLUMN IF NOT EXISTS nivel text NOT NULL DEFAULT 'simple'
   CONSTRAINT firma_simple_nivel_valido CHECK (nivel IN ('simple','identidad'));
+
+ALTER TABLE public.firma_simple_firmantes ADD COLUMN IF NOT EXISTS trabajador_id uuid;
+ALTER TABLE public.firma_simple_firmantes ADD COLUMN IF NOT EXISTS expediente_path text;
+CREATE INDEX IF NOT EXISTS ix_firma_simple_firmantes_trabajador
+  ON public.firma_simple_firmantes (trabajador_id) WHERE trabajador_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.fn_firma_simple_firmante_guard()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Los firmantes no se borran' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.id IS DISTINCT FROM OLD.id
+     OR NEW.documento_id IS DISTINCT FROM OLD.documento_id
+     OR NEW.nombre IS DISTINCT FROM OLD.nombre THEN
+    RAISE EXCEPTION 'No se puede cambiar el documento ni el nombre de un firmante' USING ERRCODE = '42501';
+  END IF;
+  IF OLD.estado <> 'pendiente' AND (NEW.estado IS DISTINCT FROM OLD.estado
+                                    OR NEW.firmado_en IS DISTINCT FROM OLD.firmado_en
+                                    OR NEW.token_sha256 IS DISTINCT FROM OLD.token_sha256) THEN
+    RAISE EXCEPTION 'Este firmante ya quedó como % y no se puede cambiar', OLD.estado USING ERRCODE = '42501';
+  END IF;
+  -- A qué trabajador corresponde y dónde quedó su copia: se fijan una sola vez
+  IF (OLD.trabajador_id IS NOT NULL AND NEW.trabajador_id IS DISTINCT FROM OLD.trabajador_id)
+     OR (OLD.expediente_path IS NOT NULL AND NEW.expediente_path IS DISTINCT FROM OLD.expediente_path) THEN
+    RAISE EXCEPTION 'El trabajador y la copia en su expediente no se cambian' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.estado = 'firmado' AND OLD.estado = 'pendiente' THEN
+    NEW.firmado_en := now();
+  END IF;
+  RETURN NEW;
+END $$;
 
 -- Quién consultó las fotos de identidad
 ALTER TABLE public.firma_simple_eventos DROP CONSTRAINT IF EXISTS firma_simple_eventos_tipo_check;
@@ -211,7 +251,7 @@ DO $$ BEGIN
 END $$;
 
 -- ════════════════════════════════════════════════════════════════════
--- Verificación (correr aparte). Espera: true | 0 | 10 | 1 | 1 | true | false
+-- Verificación (correr aparte). Espera: true | 0 | 10 | 1 | 2 | 1 | true | false
 -- SELECT
 --   (SELECT relrowsecurity FROM pg_class WHERE oid = 'public.firma_simple_evidencias'::regclass) AS rls_evidencias,
 --   (SELECT count(*) FROM pg_policies WHERE tablename LIKE 'firma_simple_%') AS politicas,
@@ -219,6 +259,7 @@ END $$;
 --      'public.firma_simple_firmantes'::regclass, 'public.firma_simple_eventos'::regclass,
 --      'public.firma_simple_evidencias'::regclass) AND NOT tgisinternal) AS triggers,
 --   (SELECT count(*) FROM information_schema.columns WHERE table_name = 'firma_simple_documentos' AND column_name = 'nivel') AS columna_nivel,
+--   (SELECT count(*) FROM information_schema.columns WHERE table_name = 'firma_simple_firmantes' AND column_name IN ('trabajador_id','expediente_path')) AS columnas_expediente,
 --   (SELECT count(*) FROM pg_proc WHERE proname = 'firma_simple_registrar') AS funciones_registrar,
 --   (SELECT 'image/jpeg' = ANY (allowed_mime_types) FROM storage.buckets WHERE id = 'firma-simple') AS bucket_jpeg,
 --   has_function_privilege('authenticated', 'public.firma_simple_registrar(uuid,text,text,text,text,text,text,text,text,text,text,jsonb)', 'EXECUTE') AS authenticated_puede_registrar;

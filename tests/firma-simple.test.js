@@ -173,8 +173,11 @@ test('crear: guarda el PDF con su huella y regresa una liga por firmante; en la 
   const { documento, firmantes, pdf } = await crearDoc();
   assert.strictEqual(documento.archivo_sha256, sha(pdf));
   assert.strictEqual(documento.paginas, 2);
-  assert.ok(documento.archivo_path.startsWith(RFC + '/' + documento.id + '/'));
-  assert.ok(B.STORAGE.get(documento.archivo_path).equals(pdf));
+  assert.strictEqual(documento.archivo_path, undefined, 'la ruta en Storage no sale al navegador');
+  assert.strictEqual(documento.nivel, 'simple');
+  const filaDoc = B.DB.firma_simple_documentos.find((x) => x.id === documento.id);
+  assert.ok(filaDoc.archivo_path.startsWith(RFC + '/' + documento.id + '/'));
+  assert.ok(B.STORAGE.get(filaDoc.archivo_path).equals(pdf));
   assert.strictEqual(firmantes.length, 2);
   for (const f of firmantes) {
     assert.ok(/^[A-Za-z0-9_-]{43}$/.test(f.token));
@@ -287,7 +290,7 @@ test('cancelar y liga nueva: la liga anterior deja de servir; liga vencida 410',
 test('si el original guardado cambió, no se firma', async () => {
   B.reiniciar();
   const { documento, firmantes } = await crearDoc();
-  B.STORAGE.set(documento.archivo_path, await pdfDePrueba(3));
+  B.STORAGE.set(B.DB.firma_simple_documentos.find((x) => x.id === documento.id).archivo_path, await pdfDePrueba(3));
   const r = await firmar(firmantes[0].token, 'José Núñez');
   assert.strictEqual(r.status, 409); assert.ok(/no coincide/.test(r.body.error));
   assert.strictEqual(B.DB.firma_simple_eventos.filter((e) => e.tipo === 'firmado').length, 0);
@@ -299,6 +302,154 @@ test('sin la migración: la lista avisa y la liga responde que no está disponib
   const l = await B.llamarPrivado(CLIENTE, { accion: 'listar', rfc: RFC });
   assert.strictEqual(l.status, 200); assert.strictEqual(l.body.falta_migracion, true);
   assert.strictEqual((await B.llamarPublico('GET', { t: 'a'.repeat(43) })).status, 503);
+});
+
+// ── 3b. Nivel «identidad»: identificación y selfie ──────────────────────
+// Las funciones solo revisan la firma JPEG/PNG y el tamaño (no decodifican),
+// así que basta con bytes que empiecen como JPEG.
+const fotoJpeg = (semilla, kb = 8) => 'data:image/jpeg;base64,' +
+  Buffer.concat([Buffer.from('ffd8ffe0', 'hex'), crypto.createHash('sha512').update(semilla).digest(), crypto.randomBytes(kb * 1024)]).toString('base64');
+const huellaDe = (dataUrl) => sha(Buffer.from(dataUrl.split(',')[1], 'base64'));
+
+async function crearDocIdentidad() {
+  const pdf = await pdfDePrueba(1);
+  const r = await B.llamarPrivado(CLIENTE, {
+    accion: 'crear', rfc: RFC, titulo: 'Contrato con INE', nivel: 'identidad', pdf_base64: pdf.toString('base64'),
+    firmantes: [{ nombre: 'José Núñez', rol: 'Trabajador' }, { nombre: 'Ana López', rol: 'Representante legal' }],
+  });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  return r.body;
+}
+
+test('identidad: texto propio, no se firma sin identificación y selfie, y las fotos quedan con su huella', async () => {
+  B.reiniciar();
+  assert.ok(/Nivel de firma no válido/.test((await B.llamarPrivado(CLIENTE, { accion: 'crear', rfc: RFC, titulo: 'X', nivel: 'otro', firmantes: [{ nombre: 'Ana López' }], pdf_base64: (await pdfDePrueba(1)).toString('base64') })).body.error));
+  const { documento, firmantes } = await crearDocIdentidad();
+  assert.strictEqual(documento.nivel, 'identidad');
+  const [jose, ana] = firmantes;
+
+  const g = await B.llamarPublico('GET', { t: jose.token });
+  assert.strictEqual(g.body.documento.nivel, 'identidad');
+  assert.strictEqual(g.body.texto_version, FS.TEXTO_VERSION_IDENTIDAD);
+  assert.ok(/identificación oficial que fotografío es mía/.test(g.body.texto) && /selfie es mía/.test(g.body.texto));
+
+  // Sin fotos, con fotos que no son imagen, vacías o sin selfie: no se firma y no se sube nada
+  const frente = fotoJpeg('frente'), selfie = fotoJpeg('selfie'), reverso = fotoJpeg('reverso');
+  let r = await firmar(jose.token, 'José Núñez');
+  assert.strictEqual(r.status, 400); assert.ok(/identificación \(frente\)/.test(r.body.error), r.body.error);
+  r = await firmar(jose.token, 'José Núñez', { evidencias: { identificacion_frente: frente } });
+  assert.strictEqual(r.status, 400); assert.ok(/selfie/.test(r.body.error));
+  r = await firmar(jose.token, 'José Núñez', { evidencias: { identificacion_frente: 'data:image/jpeg;base64,' + Buffer.from('<html>' + 'x'.repeat(9000)).toString('base64'), selfie } });
+  assert.strictEqual(r.status, 400); assert.ok(/no es válida/.test(r.body.error));
+  r = await firmar(jose.token, 'José Núñez', { evidencias: { identificacion_frente: 'data:image/jpeg;base64,' + Buffer.from('ffd8ff00', 'hex').toString('base64'), selfie } });
+  assert.strictEqual(r.status, 400); assert.ok(/vacía/.test(r.body.error));
+  r = await firmar(jose.token, 'José Núñez', { evidencias: { identificacion_frente: fotoJpeg('grande', 1600), selfie } });
+  assert.strictEqual(r.status, 400); assert.ok(/demasiado grande/.test(r.body.error));
+  assert.strictEqual([...B.STORAGE.keys()].filter((k) => k.includes('/identidad/')).length, 0, 'nada subido mientras no pase la validación');
+  assert.strictEqual(B.DB.firma_simple_firmantes.find((x) => x.id === jose.id).estado, 'pendiente');
+
+  // Correcta: frente + selfie de cámara (sin reverso)
+  r = await firmar(jose.token, 'José Núñez', { evidencias: { identificacion_frente: frente, selfie, selfie_origen: 'camara' } });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  const evJose = B.DB.firma_simple_evidencias.filter((e) => e.firmante_id === jose.id);
+  assert.deepStrictEqual(evJose.map((e) => e.tipo).sort(), ['identificacion_frente', 'selfie']);
+  assert.strictEqual(evJose.find((e) => e.tipo === 'selfie').origen, 'camara');
+  assert.strictEqual(evJose.find((e) => e.tipo === 'identificacion_frente').origen, 'archivo');
+  for (const e of evJose) {
+    assert.ok(e.path.startsWith(RFC + '/' + documento.id + '/identidad/' + jose.id + '-'), e.path);
+    assert.strictEqual(sha(B.STORAGE.get(e.path)), e.sha256);
+    assert.strictEqual(e.mime, 'image/jpeg');
+    assert.ok(e.ts);
+  }
+  assert.strictEqual(evJose.find((e) => e.tipo === 'selfie').sha256, huellaDe(selfie));
+  const evento = B.DB.firma_simple_eventos.find((e) => e.tipo === 'firmado' && e.firmante_id === jose.id);
+  assert.strictEqual(evento.texto_version, FS.TEXTO_VERSION_IDENTIDAD);
+  assert.ok(/selfie/.test(evento.texto_conformidad));
+
+  // Ana: con reverso; un selfie_origen inventado queda como «archivo»
+  r = await firmar(ana.token, 'Ana López', { evidencias: { identificacion_frente: fotoJpeg('f2'), identificacion_reverso: reverso, selfie: fotoJpeg('s2'), selfie_origen: 'inventado' } });
+  assert.strictEqual(r.status, 200); assert.strictEqual(r.body.completo, true);
+  const evAna = B.DB.firma_simple_evidencias.filter((e) => e.firmante_id === ana.id);
+  assert.strictEqual(evAna.length, 3);
+  assert.strictEqual(evAna.find((e) => e.tipo === 'selfie').origen, 'archivo');
+
+  // PDF final: nivel y huellas de cada foto, pero ninguna foto adentro
+  const fila = B.DB.firma_simple_documentos.find((x) => x.id === documento.id);
+  const final = B.STORAGE.get(fila.final_path);
+  const texto = textoPdf(final);
+  assert.ok(contiene(texto, 'Firma con identificación oficial y selfie'), 'nivel en la constancia');
+  for (const e of evJose.concat(evAna)) assert.ok(texto.replace(/\s/g, '').includes(e.sha256), 'huella de ' + e.tipo);
+  assert.ok(contiene(texto, 'cámara en vivo'));
+  assert.ok(contiene(texto, 'reconocimiento facial'), 'aviso: sin reconocimiento facial');
+  assert.ok(!final.includes(Buffer.from('/DCTDecode')), 'las fotos (JPEG) no van en el PDF');
+  for (const e of evJose.concat(evAna)) assert.ok(!final.includes(B.STORAGE.get(e.path).subarray(100, 400)), 'bytes de la foto fuera del PDF');
+});
+
+test('identidad: el detalle no da ligas ni rutas; ver_identidad sí, por 5 minutos y deja rastro; otro RFC no las ve', async () => {
+  B.reiniciar();
+  const { documento, firmantes } = await crearDocIdentidad();
+  const [jose] = firmantes;
+  await firmar(jose.token, 'José Núñez', { evidencias: { identificacion_frente: fotoJpeg('a'), selfie: fotoJpeg('b'), selfie_origen: 'camara' } });
+
+  const det = await B.llamarPrivado(CLIENTE, { accion: 'detalle', rfc: RFC, id: documento.id });
+  assert.strictEqual(det.status, 200);
+  assert.strictEqual(det.body.documento.nivel, 'identidad');
+  assert.strictEqual(det.body.evidencias.length, 2);
+  assert.ok(!JSON.stringify(det.body).includes('/identidad/'), 'sin rutas de las fotos en el detalle');
+  assert.ok(!JSON.stringify(det.body).includes('storage/v1'), 'sin ligas en el detalle');
+  const lista = await B.llamarPrivado(CLIENTE, { accion: 'listar', rfc: RFC });
+  assert.strictEqual(lista.body.documentos[0].nivel, 'identidad');
+
+  assert.strictEqual((await B.llamarPrivado(OTRO, { accion: 'ver_identidad', rfc: RFC, id: documento.id, firmante_id: jose.id })).status, 403);
+  assert.strictEqual((await B.llamarPrivado(CLIENTE, { accion: 'ver_identidad', rfc: RFC, id: documento.id, firmante_id: 'x' })).status, 400);
+  assert.strictEqual((await B.llamarPrivado(CLIENTE, { accion: 'ver_identidad', rfc: RFC, id: documento.id, firmante_id: firmantes[1].id })).status, 404);
+  const v = await B.llamarPrivado(CLIENTE, { accion: 'ver_identidad', rfc: RFC, id: documento.id, firmante_id: jose.id });
+  assert.strictEqual(v.status, 200);
+  assert.deepStrictEqual(v.body.fotos.map((f) => f.tipo).sort(), ['identificacion_frente', 'selfie']);
+  for (const f of v.body.fotos) { assert.ok(/exp=300/.test(f.url)); assert.ok(!('path' in f)); }
+  const consulta = B.DB.firma_simple_eventos.filter((e) => e.tipo === 'identidad_consultada');
+  assert.strictEqual(consulta.length, 1);
+  assert.strictEqual(consulta[0].hecho_por, CLIENTE.id); assert.strictEqual(consulta[0].firmante_id, jose.id);
+  assert.ok(FS.EVENTOS.identidad_consultada);
+});
+
+test('simple: no manda p_evidencias (funciona con la base anterior) y ver_identidad no aplica', async () => {
+  B.reiniciar();
+  B.estado.sinIdentidad = true;
+  const { documento, firmantes } = await crearDoc();
+  assert.ok(!('nivel' in B.DB.firma_simple_documentos[0]), 'sin la migración nueva no se manda «nivel»');
+  const g = await B.llamarPublico('GET', { t: firmantes[0].token });
+  assert.strictEqual(g.body.documento.nivel, 'simple');
+  assert.strictEqual(g.body.texto_version, FS.TEXTO_VERSION);
+  // Fotos mandadas a un documento simple: se ignoran
+  const r = await firmar(firmantes[0].token, 'José Núñez', { evidencias: { identificacion_frente: fotoJpeg('x'), selfie: fotoJpeg('y') } });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  assert.deepStrictEqual(B.estado.llamadasRpc, [11], 'la RPC recibe los 11 parámetros de siempre');
+  assert.strictEqual([...B.STORAGE.keys()].filter((k) => k.includes('/identidad/')).length, 0);
+  assert.strictEqual((await B.llamarPrivado(CLIENTE, { accion: 'ver_identidad', rfc: RFC, id: documento.id, firmante_id: firmantes[0].id })).status, 400);
+  const det = await B.llamarPrivado(CLIENTE, { accion: 'detalle', rfc: RFC, id: documento.id });
+  assert.strictEqual(det.status, 200); assert.deepStrictEqual(det.body.evidencias, []);
+  // Con identidad y sin la migración: aviso claro
+  const c = await B.llamarPrivado(CLIENTE, { accion: 'crear', rfc: RFC, titulo: 'X', nivel: 'identidad', firmantes: [{ nombre: 'Ana López' }], pdf_base64: (await pdfDePrueba(1)).toString('base64') });
+  assert.strictEqual(c.status, 503); assert.ok(/20261222000000_firma_simple_identidad/.test(c.body.error));
+});
+
+test('migración identidad: solo-agregar, RPC única con p_evidencias, nivel fijo y JPEG en el bucket', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261222000000_firma_simple_identidad.sql'), 'utf8');
+  assert.ok(/ALTER TABLE public\.firma_simple_evidencias ENABLE ROW LEVEL SECURITY/.test(sql));
+  assert.ok(!/CREATE POLICY/i.test(sql));
+  assert.ok(/REVOKE ALL ON public\.firma_simple_evidencias FROM anon/.test(sql) && /REVOKE ALL ON public\.firma_simple_evidencias FROM authenticated/.test(sql));
+  assert.ok(/GRANT SELECT, INSERT ON public\.firma_simple_evidencias TO service_role/.test(sql), 'sin UPDATE/DELETE');
+  assert.ok(/BEFORE UPDATE OR DELETE ON public\.firma_simple_evidencias/.test(sql) && /BEFORE TRUNCATE ON public\.firma_simple_evidencias/.test(sql));
+  assert.ok(/BEFORE INSERT ON public\.firma_simple_evidencias\s+FOR EACH ROW EXECUTE FUNCTION public\.fn_firma_simple_evento_sello/.test(sql), 'hora de servidor');
+  assert.ok(/DROP FUNCTION IF EXISTS public\.firma_simple_registrar\(uuid, text, text, text, text, text, text, text, text, text, text\);/.test(sql), 'sin dos sobrecargas');
+  assert.ok(/p_evidencias jsonb DEFAULT NULL/.test(sql));
+  assert.ok(/OR NEW\.nivel IS DISTINCT FROM OLD\.nivel/.test(sql), 'el nivel no cambia');
+  assert.ok(/'identificacion_frente' = ANY \(v_tipos\) AND 'selfie' = ANY \(v_tipos\)/.test(sql));
+  assert.ok(/NOT LIKE v_rfc \|\| '\/' \|\| v_doc::text \|\| '\/identidad\/%'/.test(sql), 'las fotos en la carpeta del documento');
+  assert.ok(/'identidad_consultada'/.test(sql));
+  assert.ok(/ARRAY\['application\/pdf', 'image\/png', 'image\/jpeg'\]/.test(sql));
+  assert.ok(/Espera: true \| 0 \| 10 \| 1 \| 1 \| true \| false/.test(sql), 'consulta de verificación');
 });
 
 // ── 4. Migración y configuración ────────────────────────────────────────

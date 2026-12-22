@@ -212,9 +212,20 @@ Firma sin costo, **sin NOM-151 y sin AllSign**: el cliente sube un PDF, agrega q
   - Bucket privado `firma-simple` (PDF/PNG, 10 MB), rutas `<cliente_rfc>/<documento>/…`.
   - Probada en PostgreSQL 16 (aplica dos veces).
 - **Límites**: PDF de hasta 4 MB, 10 firmantes, 300 documentos en la lista. Es firma electrónica simple (consentimiento por medios electrónicos, Art. 1803 CCF; firma electrónica, Art. 89 CCom). La constancia aclara que no es e.firma ni constancia NOM-151; para eso sigue AllSign.
+- **Nivel «con identificación y selfie»** (migración `20261222000000_firma_simple_identidad.sql`; confirmar que se aplicó: la verificación espera `true | 0 | 10 | 1 | 1 | true | false`):
+  - Botón «🪪 Nuevo con identificación y selfie», debajo de «➕ Nuevo documento para firma». `firma_simple_documentos.nivel` (`simple` | `identidad`) se fija al crear y no cambia (trigger).
+  - En `firmar.html` aparece el paso «2. Verifique su identidad». La identificación (frente obligatorio, reverso opcional) se toma con `<input capture="environment">`. La selfie se toma con la cámara en vivo (`getUserMedia`); si no hay permiso, se puede subir una foto. Todo se reduce a JPEG de 1280 px y unos 700 KB en el aparato.
+  - **Sin reconocimiento facial**: la empresa compara la selfie con la identificación a mano en «🔎 Ver detalle» → «👁 Ver fotos» (acción `ver_identidad`, ligas de 5 minutos). Cada consulta deja el evento `identidad_consultada` con quién las vio. El detalle solo dice qué fotos hay, sin ligas ni rutas.
+  - Texto de conformidad propio (`TEXTO_VERSION_IDENTIDAD`, `v1-2026-12-id`) que autoriza guardar las fotos.
+  - `firma_simple_evidencias` es solo-agregar, con hora de servidor y un renglón por firmante y tipo; guarda la huella y si la selfie fue «cámara» o «archivo». Las fotos se guardan en `<rfc>/<doc>/identidad/`. El bucket ahora acepta `image/jpeg`.
+  - `firma_simple_registrar` tiene 12 parámetros: se agregó `p_evidencias jsonb DEFAULT NULL` y se hizo `DROP` de la versión de 11. En la misma transacción exige frente + selfie en un documento «identidad», revisa que las rutas estén en la carpeta del documento y rechaza fotos en uno simple.
+  - La función pública solo manda `p_evidencias` en documentos «identidad», y `crear` solo manda `nivel` si no es «simple». Así la firma simple sigue funcionando aunque falte la migración nueva; crear uno «identidad» sin ella responde 503 con el nombre de la migración.
+  - **El PDF firmado no lleva las fotos**: va a todos los firmantes y nadie debe recibir la identificación de otro. La constancia lleva el nivel y la huella SHA-256 de cada foto.
+  - Límites: cada foto de 4 KB a 1.5 MB (JPEG o PNG, revisando los bytes) y el cuerpo de la petición de hasta 5.5 MB.
 - **Pruebas**:
-  - `node tests/firma-simple.test.js`: reglas, PDF con constancia, las dos funciones con Supabase simulado (`tests/_firma-simple-backend.js`) y la migración.
-  - `node tests/firma-simple-navegador.test.js`: `firmar.html` con la CSP real en celular y escritorio, rechazo, liga inválida, cancelado, sin visor, y el panel del portal de punta a punta. `FS_CAPTURAS=<carpeta>` guarda capturas.
+  - `node tests/firma-simple.test.js`: reglas, PDF con constancia, las dos funciones con Supabase simulado (`tests/_firma-simple-backend.js`, que con `estado.sinIdentidad` simula la base sin la segunda migración), nivel «identidad» y las dos migraciones.
+  - `node tests/firma-simple-navegador.test.js`: `firmar.html` con la CSP real en celular y escritorio, rechazo, liga inválida, cancelado, sin visor, identificación y selfie con la cámara simulada de Chromium (`--use-fake-device-for-media-stream`), y el panel del portal de punta a punta. `FS_CAPTURAS=<carpeta>` guarda capturas.
+  - Ambas migraciones se probaron en PostgreSQL 16 aplicándolas dos veces, con 14 casos: falta la selfie, ruta de otro documento, foto repetida, fotos en un documento simple, llamada con 11 parámetros, inmutabilidad incluso para el dueño de la base, y `authenticated` sin acceso.
 
 ## Firmas electrónicas (AllSign) — créditos por cliente
 

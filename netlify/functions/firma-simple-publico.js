@@ -7,7 +7,9 @@
 //        → { documento:{titulo, estado, paginas, creado_en}, empresa, firmante:{nombre, rol, estado, firmado_en},
 //            avance:{firmados, total}, pdf_url (30 min), firmado_url? , texto, texto_version }
 //        Deja el evento «abierto» (con IP y aparato).
-//   POST { t, accion:'firmar', nombre_escrito, firma_png (data URL), acepta:true }
+//   POST { t, accion:'firmar', nombre_escrito, firma_png (data URL), acepta:true,
+//          evidencias?: { identificacion_frente, identificacion_reverso?, selfie (data URL JPEG/PNG),
+//                         selfie_origen:'camara'|'archivo' } }   ← obligatorias en nivel «identidad»
 //   POST { t, accion:'rechazar', motivo }
 //        Registra con firma_simple_registrar (una transacción: estado del
 //        firmante + evento + cierre del documento si ya firmaron todos). Al
@@ -30,6 +32,47 @@ function decodificarFirma(dataUrl) {
   return { buf };
 }
 
+// Foto de identificación o selfie: JPEG o PNG, entre 4 KB y 1.5 MB.
+function decodificarFoto(dataUrl, nombre) {
+  const m = /^data:(image\/(?:jpeg|png));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) return { error: 'Falta la foto: ' + nombre + '.' };
+  const buf = Buffer.from(m[2], 'base64');
+  const jpeg = buf.subarray(0, 3).toString('hex') === 'ffd8ff';
+  const png = buf.subarray(0, 8).toString('hex') === '89504e470d0a1a0a';
+  if (!(m[1] === 'image/jpeg' ? jpeg : png)) return { error: 'La foto «' + nombre + '» no es válida. Tómela de nuevo.' };
+  if (buf.length > FS.MAX_FOTO_BYTES) return { error: 'La foto «' + nombre + '» es demasiado grande.' };
+  if (buf.length < FS.MIN_FOTO_BYTES) return { error: 'La foto «' + nombre + '» salió vacía. Tómela de nuevo.' };
+  return { buf, mime: m[1] };
+}
+
+// Valida y sube las fotos del nivel «identidad». Regresa p_evidencias para la RPC.
+async function subirEvidencias(sb, doc, firmante, entrada) {
+  const e = entrada && typeof entrada === 'object' ? entrada : {};
+  const fotos = [];
+  for (const [tipo, def] of Object.entries(FS.EVIDENCIAS)) {
+    if (!e[tipo]) {
+      if (def.obligatoria) return { error: 'Falta la foto: ' + def.nombre.toLowerCase() + '.' };
+      continue;
+    }
+    const f = decodificarFoto(e[tipo], def.nombre.toLowerCase());
+    if (f.error) return { error: f.error };
+    fotos.push({ tipo, ...f });
+  }
+  const ts = Date.now();
+  const salida = [];
+  for (const f of fotos) {
+    const path = [doc.cliente_rfc, doc.id, 'identidad', `${firmante.id}-${f.tipo}-${ts}.${f.mime === 'image/png' ? 'png' : 'jpg'}`].join('/');
+    const up = await sb.storage.from(C.BUCKET).upload(path, f.buf, { contentType: f.mime, upsert: false });
+    if (up.error) throw up.error;
+    salida.push({
+      tipo: f.tipo, path, sha256: C.sha256(f.buf), bytes: f.buf.length, mime: f.mime,
+      // La selfie dice si salió de la cámara en vivo; la identificación siempre se toma como archivo/foto
+      origen: f.tipo === 'selfie' && e.selfie_origen === 'camara' ? 'camara' : 'archivo',
+    });
+  }
+  return { evidencias: salida };
+}
+
 exports.handler = async (event) => {
   const corsResult = handleCors(event);
   if (corsResult.body !== undefined) return corsResult;
@@ -49,6 +92,8 @@ exports.handler = async (event) => {
 
   let body = {};
   if (!esGet) {
+    // Firma + hasta tres fotos de identidad en base64 (Netlify corta en ~6 MB)
+    if (String(event.body || '').length > 5.5 * 1024 * 1024) return responder(413, { error: 'Las fotos pesan demasiado. Tómelas de nuevo.' });
     const { data, error } = safeJson(event);
     if (error || !data || typeof data !== 'object') return responder(400, { error: 'Cuerpo inválido.' });
     body = data;
@@ -85,16 +130,17 @@ exports.handler = async (event) => {
           if (fin && fin.final_path) firmadoUrl = await C.ligaFirmada(sb, fin.final_path, 1800, C.nombreArchivo(doc.titulo, 'firmado'));
         } catch (_) { firmadoUrl = null; }
       }
+      const nivel = doc.nivel === 'identidad' ? 'identidad' : 'simple';
       return responder(200, {
-        documento: { titulo: doc.titulo, estado: doc.estado, paginas: doc.paginas, creado_en: doc.creado_en, archivo_sha256: doc.archivo_sha256 },
+        documento: { titulo: doc.titulo, estado: doc.estado, paginas: doc.paginas, creado_en: doc.creado_en, archivo_sha256: doc.archivo_sha256, nivel },
         empresa: emp.empresa || null,
         firmante: { nombre: firmante.nombre, rol: firmante.rol, estado: firmante.estado, firmado_en: firmante.firmado_en },
         vencida,
         avance: { firmados: (todos || []).filter((f) => f.estado === 'firmado').length, total: (todos || []).length },
         pdf_url: await C.ligaFirmada(sb, doc.archivo_path, 1800),
         firmado_url: firmadoUrl,
-        texto: FS.textoConformidad(doc.titulo, firmante.nombre),
-        texto_version: FS.TEXTO_VERSION,
+        texto: FS.textoConformidad(doc.titulo, firmante.nombre, nivel),
+        texto_version: FS.versionTexto(nivel),
       });
     }
 
@@ -122,14 +168,23 @@ exports.handler = async (event) => {
       }
       const firma = decodificarFirma(body.firma_png);
       if (firma.error) return responder(400, { error: firma.error });
+      const nivel = doc.nivel === 'identidad' ? 'identidad' : 'simple';
+      let evidencias = null;
+      if (nivel === 'identidad') {
+        const ev = await subirEvidencias(sb, doc, firmante, body.evidencias);
+        if (ev.error) return responder(400, { error: ev.error });
+        evidencias = ev.evidencias;
+      }
       const firmaPath = `${doc.cliente_rfc}/${doc.id}/firmas/${firmante.id}-${Date.now()}.png`;
       const up = await sb.storage.from(C.BUCKET).upload(firmaPath, firma.buf, { contentType: 'image/png', upsert: false });
       if (up.error) throw up.error;
       params = {
         p_firmante: firmante.id, p_tipo: 'firmado', p_ip: ip.slice(0, 64), p_user_agent: ua, p_documento_sha256: doc.archivo_sha256,
         p_firma_path: firmaPath, p_firma_sha256: C.sha256(firma.buf), p_nombre_escrito: escrito,
-        p_texto: FS.textoConformidad(doc.titulo, firmante.nombre), p_texto_version: FS.TEXTO_VERSION, p_motivo: null,
+        p_texto: FS.textoConformidad(doc.titulo, firmante.nombre, nivel), p_texto_version: FS.versionTexto(nivel), p_motivo: null,
       };
+      // Solo en «identidad»: así un documento simple funciona también sin la migración 20261222.
+      if (evidencias) params.p_evidencias = evidencias;
     } else if (body.accion === 'rechazar') {
       const motivo = FS.limpiar(body.motivo, 500);
       if (motivo.length < 5) return responder(400, { error: 'Escriba por qué no firma (al menos 5 letras).' });

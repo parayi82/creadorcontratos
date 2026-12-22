@@ -5,7 +5,13 @@
 // firma-simple-publico.js: texto de conformidad, validación de firmantes,
 // teléfonos para WhatsApp y mensajes para compartir la liga.
 //
-// Si cambias el texto de conformidad, SUBE LA VERSIÓN: cada firma guarda el
+// Dos niveles (los elige quien envía el documento):
+//   · simple     → firma dibujada, nombre escrito y texto aceptado.
+//   · identidad  → además, foto de la identificación (frente obligatorio,
+//                  reverso opcional) y una selfie. Sin reconocimiento facial:
+//                  las fotos son evidencia para revisión humana.
+//
+// Si cambias un texto de conformidad, SUBE SU VERSIÓN: cada firma guarda el
 // texto exacto que se mostró y su versión.
 
 (function (raiz, fabrica) {
@@ -15,10 +21,25 @@
   'use strict';
 
   const TEXTO_VERSION = 'v1-2026-12';
+  const TEXTO_VERSION_IDENTIDAD = 'v1-2026-12-id';
   const MAX_FIRMANTES = 10;
   const MAX_PDF_BYTES = 4 * 1024 * 1024;   // la función recibe el PDF en base64 (límite de Netlify ~6 MB)
   const MAX_FIRMA_BYTES = 300 * 1024;      // PNG de la firma dibujada
   const DIAS_LIGA = 30;
+  const MAX_FOTO_BYTES = 1536 * 1024;      // cada foto (el navegador la reduce a JPEG de ~1600 px)
+  const MIN_FOTO_BYTES = 4 * 1024;
+
+  const NIVELES = {
+    simple: 'Firma en pantalla',
+    identidad: 'Con identificación y selfie',
+  };
+
+  // Fotos del nivel «identidad», en el orden en que se piden
+  const EVIDENCIAS = {
+    identificacion_frente: { nombre: 'Identificación (frente)', obligatoria: true },
+    identificacion_reverso: { nombre: 'Identificación (reverso)', obligatoria: false },
+    selfie: { nombre: 'Selfie', obligatoria: true },
+  };
 
   function limpiar(v, max) {
     return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -29,11 +50,22 @@
     return limpiar(v, 200).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-ZÑ0-9 ]/g, '').replace(/\s+/g, ' ').trim();
   }
 
-  function textoConformidad(titulo, nombre) {
-    return 'Yo, ' + limpiar(nombre, 150) + ', declaro que revisé completo el documento «' + limpiar(titulo, 200) +
+  function textoConformidad(titulo, nombre, nivel) {
+    const base = 'Yo, ' + limpiar(nombre, 150) + ', declaro que revisé completo el documento «' + limpiar(titulo, 200) +
       '» y que la firma que dibujo es mía. Acepto firmarlo por medios electrónicos y que esta firma, junto con el ' +
       'registro de la fecha y hora del servidor, la dirección IP, el aparato desde el que firmo y la huella digital ' +
       '(SHA-256) del documento, tenga para mí los mismos efectos que mi firma autógrafa.';
+    if (nivel !== 'identidad') return base;
+    return base + ' Declaro que la identificación oficial que fotografío es mía y está vigente, y que la selfie es mía ' +
+      'y la tomo en este momento. Autorizo que ambas fotos se guarden como evidencia de esta firma; solo las consulta ' +
+      'quien me envió el documento.';
+  }
+
+  function versionTexto(nivel) { return nivel === 'identidad' ? TEXTO_VERSION_IDENTIDAD : TEXTO_VERSION; }
+
+  function validarNivel(v) {
+    const nivel = v == null || v === '' ? 'simple' : String(v);
+    return NIVELES[nivel] ? { nivel, error: null } : { nivel: null, error: 'Nivel de firma no válido.' };
   }
 
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -97,11 +129,13 @@
   const EVENTOS = {
     creado: 'Documento creado', liga_generada: 'Liga nueva generada', abierto: 'Abrió la liga', firmado: 'Firmó',
     rechazado: 'Rechazó', cancelado: 'Documento cancelado', completado: 'Firmado por todos',
+    identidad_consultada: 'Consultó las fotos de identidad',
   };
 
   return {
-    TEXTO_VERSION, MAX_FIRMANTES, MAX_PDF_BYTES, MAX_FIRMA_BYTES, DIAS_LIGA, ESTADOS, EVENTOS,
-    limpiar, normalizarNombre, textoConformidad, telefonoWhatsApp, validarFirmantes, validarTitulo,
+    TEXTO_VERSION, TEXTO_VERSION_IDENTIDAD, MAX_FIRMANTES, MAX_PDF_BYTES, MAX_FIRMA_BYTES, MAX_FOTO_BYTES, MIN_FOTO_BYTES,
+    DIAS_LIGA, ESTADOS, EVENTOS, NIVELES, EVIDENCIAS,
+    limpiar, normalizarNombre, textoConformidad, versionTexto, validarNivel, telefonoWhatsApp, validarFirmantes, validarTitulo,
     mensajeLiga, ligaWhatsApp, ligaCorreo,
   };
 }));

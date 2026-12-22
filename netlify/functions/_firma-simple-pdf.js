@@ -3,7 +3,9 @@
 // Original (sin tocar su contenido) + una leyenda pequeña al pie de cada página
 // + hoja(s) de constancia al final: documento, empresa, folio, huella SHA-256
 // del original y, por firmante, su firma dibujada, nombre, hora de servidor
-// (Ciudad de México), IP, aparato y texto aceptado.
+// (Ciudad de México), IP, aparato y texto aceptado. En el nivel «identidad»
+// también las huellas de la identificación y la selfie: las fotos no se
+// incluyen, para que ningún firmante reciba la identificación de otro.
 //
 // Si el original no se puede abrir (PDF cifrado o dañado), regresa solo la
 // constancia y lo dice en ella: la huella sigue siendo la del original.
@@ -17,6 +19,8 @@ const MARGEN = 50;
 const GRIS = rgb(0.35, 0.35, 0.35);
 const TINTA = rgb(0.1, 0.12, 0.16);
 const LINEA = rgb(0.8, 0.82, 0.86);
+const NOMBRE_FOTO = { identificacion_frente: 'Identificación (frente)', identificacion_reverso: 'Identificación (reverso)', selfie: 'Selfie' };
+const ORIGEN_FOTO = { camara: 'cámara en vivo', archivo: 'foto o archivo del aparato' };
 
 // Helvetica estándar solo codifica WinAnsi (Latin-1 + algunos signos).
 function winAnsi(t) {
@@ -65,7 +69,8 @@ function partir(texto, fuente, tam, ancho) {
  * @param {object} p.documento  { id, titulo, archivo_sha256, creado_en, cerrado_en, paginas }
  * @param {string} p.empresa    razón social o nombre
  * @param {string} p.rfc        RFC impreso (sin -Snn)
- * @param {Array}  p.firmas     [{ nombre, rol, ts, ip, user_agent, nombre_escrito, texto_conformidad, texto_version, firma_png, firma_sha256 }]
+ * @param {Array}  p.firmas     [{ nombre, rol, ts, ip, user_agent, nombre_escrito, texto_conformidad, texto_version, firma_png, firma_sha256,
+ *                                 evidencias?: [{ tipo, origen, sha256, ts }] }]
  * @returns {Promise<Uint8Array>}
  */
 async function generarPdfFirmado(p) {
@@ -131,6 +136,8 @@ async function generarPdfFirmado(p) {
   campo('Documento:', p.documento.titulo);
   campo('Empresa:', [p.empresa, p.rfc].filter(Boolean).join(' · RFC ') || '-');
   campo('Folio:', String(p.documento.id || ''));
+  const conIdentidad = p.documento.nivel === 'identidad';
+  campo('Nivel:', conIdentidad ? 'Firma con identificación oficial y selfie' : 'Firma en pantalla');
   campo('Creado:', fechaMx(p.documento.creado_en));
   campo('Firmado por todos:', fechaMx(p.documento.cerrado_en));
   campo('Huella SHA-256 del archivo original:', p.documento.archivo_sha256, { tam: 8.5 });
@@ -161,12 +168,20 @@ async function generarPdfFirmado(p) {
     campo('Dirección IP:', f.ip || '-', { tam: 8.5 });
     campo('Aparato:', f.user_agent || '-', { tam: 8.5 });
     if (f.firma_sha256) campo('Huella de la firma:', f.firma_sha256, { tam: 8 });
+    for (const e of (f.evidencias || [])) {
+      campo((NOMBRE_FOTO[e.tipo] || e.tipo) + ':', (ORIGEN_FOTO[e.origen] || e.origen) + ' · SHA-256 ' + e.sha256, { tam: 8 });
+    }
     campo(`Aceptó (texto ${f.texto_version || '-'}):`, f.texto_conformidad || '-', { tam: 8 });
     regla();
   }
 
   y -= 4;
-  texto('Esta constancia acredita una firma electrónica simple: cada firmante abrió una liga personal, revisó el documento, escribió su nombre, dibujó su firma y aceptó el texto indicado. La fecha y hora las fija el servidor, no el aparato del firmante. No es firma electrónica avanzada (e.firma del SAT) ni constancia de conservación NOM-151. Para comprobar que el documento no cambió, calcule el SHA-256 del archivo original y compárelo con la huella de esta constancia.', { tam: 8, color: GRIS });
+  texto('Esta constancia acredita una firma electrónica simple: cada firmante abrió una liga personal, revisó el documento, escribió su nombre, dibujó su firma' +
+    (conIdentidad ? ', fotografió su identificación oficial, se tomó una selfie' : '') +
+    ' y aceptó el texto indicado. La fecha y hora las fija el servidor, no el aparato del firmante. No es firma electrónica avanzada (e.firma del SAT) ni constancia de conservación NOM-151. Para comprobar que el documento no cambió, calcule el SHA-256 del archivo original y compárelo con la huella de esta constancia.', { tam: 8, color: GRIS });
+  if (conIdentidad) {
+    texto('Las fotos de la identificación y la selfie se conservan en ClickLaboral y solo las consulta la empresa que envió el documento; no se incluyen aquí para proteger los datos de cada firmante. La coincidencia entre la selfie y la identificación la revisa una persona: el sistema no hace reconocimiento facial.', { tam: 8, color: GRIS });
+  }
 
   return salida.save();
 }

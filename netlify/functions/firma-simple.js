@@ -3,7 +3,7 @@
 // POST { accion, rfc, ... } con sesión (Authorization: Bearer). Quien llama debe
 // poder operar ese RFC (el cliente, su despacho o matriz, o un admin).
 //
-//   crear       { titulo, pdf_base64, firmantes:[{nombre, rol?, email?, telefono?}] }
+//   crear       { titulo, pdf_base64, nivel?:'simple'|'identidad', firmantes:[{nombre, rol?, email?, telefono?}] }
 //               → { documento, firmantes:[{ id, nombre, ..., token }] }
 //               El token (liga) solo se regresa aquí y en nueva_liga: en la base
 //               se guarda su SHA-256.
@@ -12,6 +12,8 @@
 //   nueva_liga  { id, firmante_id } → { token } (la anterior deja de servir)
 //   cancelar    { id, motivo } → { documento }
 //   descargar   { id, cual:'original'|'firmado' } → { url } (5 minutos)
+//   ver_identidad { id, firmante_id } → { fotos:[{tipo, origen, sha256, ts, url}] } (ligas de 5 minutos;
+//               deja el evento «identidad_consultada» con quién las vio)
 //
 // Tablas de la migración 20261221000000_firma_simple.sql (RLS sin políticas:
 // solo service_role). Reglas compartidas en assets/js/firma-simple.js.
@@ -28,7 +30,11 @@ const C = require('./_firma-simple-core');
 
 const RFC_VALIDO = /^[A-ZÑ&0-9-]{10,20}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ESCRITURAS = new Set(['crear', 'nueva_liga', 'cancelar']);
+const ESCRITURAS = new Set(['crear', 'nueva_liga', 'cancelar', 'ver_identidad']);
+const FALTA_IDENTIDAD = 'Falta aplicar la migración 20261222000000_firma_simple_identidad.sql en Supabase.';
+const columnaFaltante = (e) => /42703|PGRST204|column/i.test(`${(e && e.code) || ''} ${(e && e.message) || ''}`);
+// Lo que nunca sale al navegador
+const sinRutas = ({ final_path, archivo_path: _ruta, creado_por: _quien, ...d }) => ({ ...d, nivel: d.nivel || 'simple', tiene_final: !!final_path });
 
 function decodificarPdf(b64) {
   const limpio = String(b64 || '').replace(/^data:application\/pdf;base64,/, '');
@@ -92,9 +98,10 @@ exports.handler = async (event) => {
 
     if (accion === 'crear') {
       const { titulo, error: errTitulo } = FS.validarTitulo(body.titulo);
+      const { nivel, error: errNivel } = FS.validarNivel(body.nivel);
       const { firmantes, errores } = FS.validarFirmantes(body.firmantes);
       const pdf = decodificarPdf(body.pdf_base64);
-      const errs = [errTitulo, ...errores, pdf.error].filter(Boolean);
+      const errs = [errTitulo, errNivel, ...errores, pdf.error].filter(Boolean);
       if (errs.length) return responder(400, { error: errs.join(' '), errores: errs });
 
       const id = crypto.randomUUID();
@@ -105,11 +112,15 @@ exports.handler = async (event) => {
         if (/bucket/i.test(up.error.message || '')) return responder(503, { error: C.FALTA_MIGRACION });
         throw up.error;
       }
-      const { data: doc, error: eDoc } = await sb.from('firma_simple_documentos').insert({
+      const fila = {
         id, cliente_rfc: rfc, titulo, archivo_path: path, archivo_sha256: huella,
         archivo_bytes: pdf.buf.length, paginas: await contarPaginas(pdf.buf), creado_por: user.id,
-      }).select('*').single();
+      };
+      // «nivel» solo se manda cuando no es el de siempre: sin la migración 20261222 la firma simple sigue igual
+      if (nivel !== 'simple') fila.nivel = nivel;
+      const { data: doc, error: eDoc } = await sb.from('firma_simple_documentos').insert(fila).select('*').single();
       if (eDoc) {
+        if (nivel !== 'simple' && columnaFaltante(eDoc)) return responder(503, { error: FALTA_IDENTIDAD });
         if (C.tablaFaltante(eDoc)) return responder(503, { error: C.FALTA_MIGRACION });
         throw eDoc;
       }
@@ -125,12 +136,12 @@ exports.handler = async (event) => {
         user_agent: String((event.headers || {})['user-agent'] || '').slice(0, 400) || null,
       });
       const salida = filas.sort((a, b) => a.orden - b.orden).map((f) => ({ ...f, token: conToken.find((x) => x.orden === f.orden).token }));
-      return responder(200, { documento: doc, firmantes: salida });
+      return responder(200, { documento: sinRutas(doc), firmantes: salida });
     }
 
     if (accion === 'listar') {
       const { data: docs, error } = await sb.from('firma_simple_documentos')
-        .select('id, titulo, estado, creado_en, cerrado_en, paginas, archivo_sha256, final_path, motivo_cierre')
+        .select('*')
         .eq('cliente_rfc', rfc).order('creado_en', { ascending: false }).order('id').limit(300);
       if (error) {
         if (C.tablaFaltante(error)) return responder(200, { documentos: [], falta_migracion: true });
@@ -146,7 +157,7 @@ exports.handler = async (event) => {
         firmantes = firmantes.concat(data || []);
       }
       return responder(200, {
-        documentos: docs.map(({ final_path, ...d }) => ({ ...d, tiene_final: !!final_path, firmantes: firmantes.filter((f) => f.documento_id === d.id) })),
+        documentos: docs.map((d) => ({ ...sinRutas(d), firmantes: firmantes.filter((f) => f.documento_id === d.id) })),
       });
     }
 
@@ -160,8 +171,33 @@ exports.handler = async (event) => {
       ]);
       if (e1) throw e1;
       if (e2) throw e2;
-      const { final_path, archivo_path: _ruta, creado_por: _quien, ...publico } = doc;
-      return responder(200, { documento: { ...publico, tiene_final: !!final_path }, firmantes, eventos });
+      // Fotos de identidad: aquí solo qué se tomó (sin ligas); para verlas, ver_identidad
+      let evidencias = [];
+      if (doc.nivel === 'identidad') {
+        const { data, error: e3 } = await sb.from('firma_simple_evidencias')
+          .select('firmante_id, tipo, origen, sha256, bytes, ts').eq('documento_id', doc.id).order('id');
+        if (e3 && !C.tablaFaltante(e3)) throw e3;
+        evidencias = data || [];
+      }
+      return responder(200, { documento: sinRutas(doc), firmantes, eventos, evidencias });
+    }
+
+    if (accion === 'ver_identidad') {
+      if (doc.nivel !== 'identidad') return responder(400, { error: 'Este documento no lleva fotos de identidad.' });
+      if (!UUID.test(String(body.firmante_id || ''))) return responder(400, { error: 'Firmante inválido.' });
+      const { data: fotos, error } = await sb.from('firma_simple_evidencias')
+        .select('id, firmante_id, tipo, origen, path, sha256, ts').eq('documento_id', doc.id).eq('firmante_id', body.firmante_id).order('id');
+      if (error) throw error;
+      if (!fotos || !fotos.length) return responder(404, { error: 'Esa persona todavía no tiene fotos de identidad.' });
+      await sb.from('firma_simple_eventos').insert({
+        documento_id: doc.id, firmante_id: body.firmante_id, tipo: 'identidad_consultada', ip: ip.slice(0, 64), hecho_por: user.id,
+        user_agent: String((event.headers || {})['user-agent'] || '').slice(0, 400) || null,
+      });
+      const salida = [];
+      for (const f of fotos) {
+        salida.push({ tipo: f.tipo, origen: f.origen, sha256: f.sha256, ts: f.ts, url: await C.ligaFirmada(sb, f.path, 300) });
+      }
+      return responder(200, { fotos: salida });
     }
 
     if (accion === 'nueva_liga') {

@@ -2,9 +2,11 @@
 //
 // netlify/functions/firma-simple.js y firma-simple-publico.js con Supabase
 // simulado en memoria: tablas, Storage y la función firma_simple_registrar,
-// con las mismas reglas que la migración 20261221000000_firma_simple.sql
-// (lo que se firmó no cambia, una firma no se deshace, eventos solo-agregar,
-// hora de servidor). Lo usan tests/firma-simple.test.js y
+// con las mismas reglas que las migraciones 20261221000000_firma_simple.sql y
+// 20261222000000_firma_simple_identidad.sql (lo que se firmó no cambia, una
+// firma no se deshace, eventos y fotos solo-agregar, hora de servidor, un
+// documento «identidad» no se firma sin identificación y selfie).
+// estado.sinIdentidad = true simula la base solo con la primera migración. Lo usan tests/firma-simple.test.js y
 // tests/firma-simple-navegador.test.js.
 
 'use strict';
@@ -12,9 +14,9 @@
 const Module = require('module');
 const crypto = require('crypto');
 
-const DB = { firma_simple_documentos: [], firma_simple_firmantes: [], firma_simple_eventos: [], cliente_datos_patron: [], despacho_clientes: [], clientes: [], despachos: [] };
+const DB = { firma_simple_documentos: [], firma_simple_firmantes: [], firma_simple_eventos: [], firma_simple_evidencias: [], cliente_datos_patron: [], despacho_clientes: [], clientes: [], despachos: [] };
 const STORAGE = new Map(); // path → Buffer
-const estado = { usuario: null, sinTabla: false, reloj: null };
+const estado = { usuario: null, sinTabla: false, sinIdentidad: false, reloj: null };
 let seqEvento = 0;
 const ahora = () => (estado.reloj ? new Date(estado.reloj) : new Date()).toISOString();
 const errTabla = { code: 'PGRST205', message: "Could not find the table 'public.firma_simple_documentos'" };
@@ -22,8 +24,8 @@ const err = (m, code = '42501') => ({ code, message: m });
 
 // Reglas de los triggers de la migración
 function guardDocumento(viejo, nuevo) {
-  for (const c of ['id', 'cliente_rfc', 'archivo_path', 'archivo_sha256', 'creado_por', 'creado_en']) {
-    if (nuevo[c] !== viejo[c]) return err('No se puede cambiar el archivo, la huella ni el cliente de un documento de firma');
+  for (const c of ['id', 'cliente_rfc', 'archivo_path', 'archivo_sha256', 'creado_por', 'creado_en', 'nivel']) {
+    if (nuevo[c] !== viejo[c]) return err('No se puede cambiar el archivo, la huella, el nivel ni el cliente de un documento de firma');
   }
   if (viejo.estado !== 'pendiente' && nuevo.estado !== viejo.estado) return err('Un documento ' + viejo.estado + ' ya no cambia de estado');
   if (viejo.final_path && (nuevo.final_path !== viejo.final_path || nuevo.final_sha256 !== viejo.final_sha256)) return err('El PDF firmado ya se generó y no se reemplaza');
@@ -43,12 +45,18 @@ function insertar(tabla, fila) {
   const f = { ...fila };
   if (tabla === 'firma_simple_documentos') {
     if (!f.archivo_path.startsWith(f.cliente_rfc + '/')) return err('violates check constraint "firma_simple_archivo_en_su_carpeta"', '23514');
-    Object.assign(f, { id: f.id || crypto.randomUUID(), estado: 'pendiente', creado_en: ahora(), cerrado_en: null, motivo_cierre: null, final_path: null, final_sha256: null }, fila);
+    if (estado.sinIdentidad && 'nivel' in f) return err("Could not find the 'nivel' column of 'firma_simple_documentos' in the schema cache", 'PGRST204');
+    if ('nivel' in f && !['simple', 'identidad'].includes(f.nivel)) return err('violates check constraint "firma_simple_nivel_valido"', '23514');
+    Object.assign(f, { id: f.id || crypto.randomUUID(), estado: 'pendiente', creado_en: ahora(), cerrado_en: null, motivo_cierre: null, final_path: null, final_sha256: null }, estado.sinIdentidad ? {} : { nivel: 'simple' }, fila);
   } else if (tabla === 'firma_simple_firmantes') {
     if (DB.firma_simple_firmantes.some((x) => x.token_sha256 === f.token_sha256)) return err('duplicate key', '23505');
     Object.assign(f, { id: f.id || crypto.randomUUID(), estado: 'pendiente', firmado_en: null }, fila);
   } else if (tabla === 'firma_simple_eventos') {
     Object.assign(f, { id: ++seqEvento, ts: ahora() }); // la hora la pone el servidor
+  } else if (tabla === 'firma_simple_evidencias') {
+    if (estado.sinIdentidad) return errTabla;
+    if (DB.firma_simple_evidencias.some((x) => x.firmante_id === f.firmante_id && x.tipo === f.tipo)) return err('duplicate key firma_simple_evidencia_unica', '23505');
+    Object.assign(f, { id: ++seqEvento, ts: ahora() });
   }
   DB[tabla].push(f);
   return f;
@@ -75,6 +83,7 @@ function q(tabla) {
       const recortar = (r) => (columnas ? Object.fromEntries(columnas.filter((c) => c in r).map((c) => [c, r[c]])) : { ...r });
       const fin = (data, error) => Promise.resolve({ data: error ? null : data, error: error || null }).then(res, rej);
       if (estado.sinTabla && /^firma_simple/.test(tabla)) return fin(null, errTabla);
+      if (estado.sinIdentidad && tabla === 'firma_simple_evidencias') return fin(null, errTabla);
       const t = DB[tabla] || [];
       if (op === 'insert') {
         const lista = Array.isArray(valores) ? valores : [valores];
@@ -88,7 +97,7 @@ function q(tabla) {
         const hechos = [];
         for (const r of filas) {
           const nuevo = { ...r, ...valores };
-          const e = tabla === 'firma_simple_documentos' ? guardDocumento(r, nuevo) : tabla === 'firma_simple_firmantes' ? guardFirmante(r, nuevo) : (tabla === 'firma_simple_eventos' ? err('El registro de firmas no se modifica') : null);
+          const e = tabla === 'firma_simple_documentos' ? guardDocumento(r, nuevo) : tabla === 'firma_simple_firmantes' ? guardFirmante(r, nuevo) : (/^firma_simple_(eventos|evidencias)$/.test(tabla) ? err('El registro de firmas no se modifica') : null);
           if (e) return fin(null, e);
           Object.assign(r, nuevo); hechos.push(r);
         }
@@ -109,17 +118,35 @@ function q(tabla) {
 
 // firma_simple_registrar (una transacción en la base real)
 function registrar(p) {
+  estado.llamadasRpc = (estado.llamadasRpc || []).concat([Object.keys(p).length]);
+  if (estado.sinIdentidad && 'p_evidencias' in p) return { error: err('Could not find the function public.firma_simple_registrar', 'PGRST202') };
   const f = DB.firma_simple_firmantes.find((x) => x.id === p.p_firmante);
   if (!f) return { error: err('Firmante no encontrado', 'P0002') };
   const d = DB.firma_simple_documentos.find((x) => x.id === f.documento_id);
   if (f.estado !== 'pendiente') return { data: { resultado: 'ya_cerrado', estado: f.estado, completo: d.estado === 'completo' } };
   if (d.estado !== 'pendiente') return { data: { resultado: 'documento_cerrado', estado: d.estado, completo: d.estado === 'completo' } };
+  const ev = p.p_evidencias;
+  if (p.p_tipo === 'firmado' && d.nivel === 'identidad') {
+    if (!Array.isArray(ev)) return { error: err('Este documento pide foto de la identificación y selfie', '22023') };
+    const tipos = [];
+    for (const e of ev) {
+      if (!e.tipo || tipos.includes(e.tipo)) return { error: err('Evidencia repetida o sin tipo', '22023') };
+      if (!String(e.path || '').startsWith(d.cliente_rfc + '/' + d.id + '/identidad/')) return { error: err('La foto no está en la carpeta del documento', '22023') };
+      tipos.push(e.tipo);
+    }
+    if (!tipos.includes('identificacion_frente') || !tipos.includes('selfie')) return { error: err('Faltan la foto de la identificación o la selfie', '22023') };
+  } else if (Array.isArray(ev) && ev.length) {
+    return { error: err('Este documento no lleva fotos de identidad', '22023') };
+  }
   guardFirmante({ ...f }, Object.assign(f, { estado: p.p_tipo }));
   if (p.p_tipo === 'firmado') f.firmado_en = ahora();
   insertar('firma_simple_eventos', {
     documento_id: d.id, firmante_id: f.id, tipo: p.p_tipo, ip: p.p_ip, user_agent: p.p_user_agent, documento_sha256: p.p_documento_sha256,
     firma_path: p.p_firma_path, firma_sha256: p.p_firma_sha256, nombre_escrito: p.p_nombre_escrito, texto_conformidad: p.p_texto, texto_version: p.p_texto_version, motivo: p.p_motivo,
   });
+  if (p.p_tipo === 'firmado' && d.nivel === 'identidad') {
+    for (const e of ev) insertar('firma_simple_evidencias', { documento_id: d.id, firmante_id: f.id, tipo: e.tipo, origen: e.origen, path: e.path, sha256: e.sha256, bytes: e.bytes, mime: e.mime });
+  }
   if (p.p_tipo === 'rechazado') { Object.assign(d, { estado: 'rechazado', motivo_cierre: p.p_motivo, cerrado_en: ahora() }); return { data: { resultado: 'ok', completo: false } }; }
   const faltan = DB.firma_simple_firmantes.filter((x) => x.documento_id === d.id && x.estado !== 'firmado').length;
   if (!faltan) {
@@ -177,7 +204,7 @@ Module._load = origLoad;
 function reiniciar() {
   for (const k of Object.keys(DB)) DB[k].length = 0;
   STORAGE.clear();
-  estado.usuario = null; estado.sinTabla = false; estado.reloj = null;
+  estado.usuario = null; estado.sinTabla = false; estado.sinIdentidad = false; estado.reloj = null; estado.llamadasRpc = [];
 }
 
 async function silencio(fn) {

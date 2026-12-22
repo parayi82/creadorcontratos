@@ -57,6 +57,15 @@ async function generarFinal(sb, documentoId) {
   if (e1) throw e1;
   if (e2) throw e2;
 
+  // Fotos de identidad: en la constancia solo van sus huellas, nunca la imagen
+  let evidencias = [];
+  if (doc.nivel === 'identidad') {
+    const { data, error: e4 } = await sb.from('firma_simple_evidencias')
+      .select('firmante_id, tipo, origen, sha256, ts').eq('documento_id', documentoId).order('id');
+    if (e4) throw e4;
+    evidencias = data || [];
+  }
+
   const original = await descargar(sb, doc.archivo_path);
   if (sha256(original) !== doc.archivo_sha256) throw new Error('La huella del original no coincide');
 
@@ -71,7 +80,7 @@ async function generarFinal(sb, documentoId) {
         if (ev.firma_sha256 && sha256(png) !== ev.firma_sha256) png = null;
       } catch (_) { png = null; }
     }
-    firmas.push({ ...ev, nombre: f.nombre, rol: f.rol, firma_png: png });
+    firmas.push({ ...ev, nombre: f.nombre, rol: f.rol, firma_png: png, evidencias: evidencias.filter((x) => x.firmante_id === f.id) });
   }
 
   const emp = await datosEmpresa(sb, doc.cliente_rfc);

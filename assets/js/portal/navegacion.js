@@ -113,6 +113,7 @@ function goPanel(id){
   if(id==='corporativo') renderCorporativo();
   if(id==='configuracion') dpCargar();
   if(id==='firma_simple') fsCargar();
+  if(id==='suscripcion') trCargar();
   if(id==='historial') renderHistorial();
   if(id==='firmas') { cargarMisFirmas(); cargarCreditosFirma(); }
   cerrarSidebarMobile();

@@ -33,18 +33,25 @@ async function provisionarClientePortal({ supabase, rfc, plan, empresa, email, c
   const passwordPortal = randomBytes(9).toString('base64url').slice(0, 8).toUpperCase()
     + randomBytes(4).toString('base64url').slice(0, 4) + '!';
   try {
-    const { data: newUserData } = await supabase.auth.admin.createUser(conProtegidas({
+    const { data: newUserData, error: createErr } = await supabase.auth.admin.createUser(conProtegidas({
       email: emailPortal,
       password: passwordPortal,
       email_confirm: true,
       user_metadata: { rfc, plan: NOMBRES_PLAN[plan].toLowerCase(), empresa, email_contacto: email, stripe_customer_id: customerId, stripe_subscription_id: subscriptionId || null },
     }));
+    // supabase-js no lanza si el usuario ya existe: regresa { error }. Sin esto se
+    // mandaba un correo de bienvenida con una contraseña que no servía.
+    if (createErr) throw createErr;
     credencialesPortal = { email: emailPortal, password: passwordPortal };
     if (newUserData?.user?.id) {
-      await supabase.from('clientes_billing').upsert({
+      // Las consultas de supabase-js no tienen .catch(): el error viene en { error }.
+      // (Hasta dic 2026 se llamaba .catch() aquí, lo que tronaba con TypeError y
+      // este renglón nunca se guardaba.)
+      const { error: billingErr } = await supabase.from('clientes_billing').upsert({
         rfc: rfc.toUpperCase(), auth_user_id: newUserData.user.id,
         stripe_customer_id: customerId, updated_at: new Date().toISOString(),
-      }, { onConflict: 'rfc' }).catch(e => console.error('clientes_billing upsert:', e.message || e));
+      }, { onConflict: 'rfc' });
+      if (billingErr) console.error('clientes_billing upsert:', billingErr.message || billingErr);
     }
   } catch (authErr) {
     // Si el usuario ya existía (cliente que regresa, alta manual previa, o reintento),
@@ -72,10 +79,11 @@ async function provisionarClientePortal({ supabase, rfc, plan, empresa, email, c
             suscripcion_activa: true,
           },
         }));
-        await supabase.from('clientes_billing').upsert({
+        const { error: billingErr } = await supabase.from('clientes_billing').upsert({
           rfc: rfc.toUpperCase(), auth_user_id: existente.id,
           stripe_customer_id: customerId, updated_at: new Date().toISOString(),
-        }, { onConflict: 'rfc' }).catch(e => console.error('clientes_billing upsert (fallback):', e.message || e));
+        }, { onConflict: 'rfc' });
+        if (billingErr) console.error('clientes_billing upsert (fallback):', billingErr.message || billingErr);
         console.log('✅ Usuario existente vinculado con Stripe');
       } else {
         // Not yet in clientes_billing (run migration 000700 backfill). The Stripe

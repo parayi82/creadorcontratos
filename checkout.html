@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>ClickLaboral · Contratar plan — Abogado laboral por suscripción</title>
 <script src="https://js.stripe.com/v3/"></script>
+<script src="assets/js/pago-transferencia.js?v=20261222"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -105,6 +106,19 @@ nav{background:var(--navy);padding:0 32px;height:56px;display:flex;align-items:c
 .btn-portal:hover{background:var(--navy2);}
 .btn-sec{background:var(--surface);color:var(--ink2);border:1px solid var(--border2);}
 
+/* Transferencia a la cuenta CLABE */
+.tr-cuenta{background:#fff;border:1.5px solid rgba(26,58,92,.25);border-radius:var(--r-sm);padding:12px 14px;margin:10px 0 4px;text-align:left;}
+.tr-fila{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--ink2);padding:5px 0;border-bottom:1px solid #eef1f5;flex-wrap:wrap;}
+.tr-fila:last-child{border-bottom:none;}
+.tr-fila strong{color:var(--ink);font-size:14px;}
+.tr-clabe{font-family:monospace;font-size:15px !important;letter-spacing:.03em;}
+.tr-copiar{border:1px solid var(--border2);background:var(--surface);border-radius:6px;font-size:11px;padding:3px 8px;cursor:pointer;font-family:var(--font);}
+.tr-ref{font-family:monospace;font-size:26px;font-weight:800;color:var(--navy);letter-spacing:.08em;}
+.tr-pasos{text-align:left;font-size:13px;color:var(--ink2);line-height:1.7;padding-left:20px;margin:0 0 16px;}
+.tr-msg{font-size:12px;margin-top:8px;}
+#transfer-screen .success-card{overflow-wrap:anywhere;}
+@media (max-width:860px){#transfer-screen{padding:28px 0;}#transfer-screen .success-card{padding:16px 14px;}.tr-clabe{font-size:14px !important;}.tr-ref{font-size:22px;}}
+
 /* Stripe simulation notice */
 .sim-notice{background:#fef3c7;border:1px solid rgba(217,119,6,.3);border-radius:var(--r-sm);padding:10px 14px;font-size:12px;color:#92400e;margin-bottom:16px;line-height:1.5;}
 
@@ -191,6 +205,41 @@ src="https://www.facebook.com/tr?id=772478098942349&ev=PageView&noscript=1"
       <div class="success-actions">
         <button class="btn-success btn-portal" onclick="window.open('portal-cliente.html')">Acceder a mi portal →</button>
         <button class="btn-success btn-sec" onclick="window.open('paquete-bienvenida.html')">Ver paquete de bienvenida</button>
+        <button class="btn-success btn-sec" onclick="window.open('index.html')">Volver al inicio</button>
+      </div>
+    </div>
+
+    <!-- TRANSFERENCIA REGISTRADA -->
+    <div class="success-screen" id="transfer-screen">
+      <div class="success-icon">🏦</div>
+      <div class="success-title" style="color:var(--navy);">Su pago está registrado</div>
+      <div class="success-sub">Haga la transferencia desde su banco con estos datos. En cuanto la confirmemos le enviamos por correo su acceso al portal.</div>
+      <div class="success-card" style="background:#f0f6ff;border:1.5px solid var(--navy2);text-align:center;">
+        <div class="success-card-title" style="color:var(--navy);">Referencia de pago</div>
+        <div class="tr-ref" id="tr-ref">—</div>
+        <div class="success-card-row" style="margin-top:6px;">Concepto: <strong id="tr-concepto">—</strong> <button type="button" class="tr-copiar" onclick="copiarTr('concepto')">Copiar</button></div>
+      </div>
+      <div class="success-card" style="background:#fff;border:1px solid var(--border);">
+        <div class="success-card-title" style="color:var(--navy);">Datos para transferir</div>
+        <div class="tr-fila"><span>CLABE</span><span><strong class="tr-clabe" data-tr="clabe">—</strong> <button type="button" class="tr-copiar" onclick="copiarTr('clabe')">Copiar</button></span></div>
+        <div class="tr-fila"><span>Banco</span><strong data-tr="banco">—</strong></div>
+        <div class="tr-fila"><span>Beneficiario</span><strong data-tr="beneficiario">—</strong></div>
+        <div class="tr-fila"><span>Monto exacto</span><span><strong id="tr-monto">—</strong> <button type="button" class="tr-copiar" onclick="copiarTr('monto')">Copiar</button></span></div>
+        <div class="tr-fila"><span>Empresa</span><strong id="tr-empresa">—</strong></div>
+        <div class="tr-fila"><span>Plan</span><strong id="tr-plan">—</strong></div>
+      </div>
+      <ol class="tr-pasos">
+        <li>Transfiera el <strong>monto exacto</strong> a la CLABE y escriba la <strong>referencia</strong> en el concepto (o en «referencia numérica»).</li>
+        <li>Suba aquí su comprobante: así confirmamos más rápido.</li>
+        <li>Le llegará un correo a <strong id="tr-email">—</strong> con su usuario y contraseña cuando confirmemos el depósito.</li>
+      </ol>
+      <div class="success-card" style="background:#fff;border:1px solid var(--border);">
+        <div class="success-card-title" style="color:var(--navy);">Comprobante (PDF, JPG o PNG, hasta 3 MB)</div>
+        <input type="file" id="tr-archivo" accept="application/pdf,image/jpeg,image/png" style="font-size:12px;">
+        <button type="button" class="btn-success btn-portal" id="tr-btn-comprobante" style="margin-top:10px;width:100%;" onclick="subirComprobanteTr()">Subir comprobante</button>
+        <div class="tr-msg" id="tr-msg-comprobante"></div>
+      </div>
+      <div class="success-actions">
         <button class="btn-success btn-sec" onclick="window.open('index.html')">Volver al inicio</button>
       </div>
     </div>
@@ -304,7 +353,7 @@ src="https://www.facebook.com/tr?id=772478098942349&ev=PageView&noscript=1"
           </button>
           <button type="button" id="btn-metodo-spei" onclick="elegirMetodoPago('spei')"
             style="flex:1;padding:10px 14px;border-radius:8px;border:1.5px solid #ddd;background:#fff;color:#0f2640;font-size:13px;font-weight:600;cursor:pointer;">
-            🏦 Transferencia SPEI
+            🏦 Transferencia
           </button>
         </div>
 
@@ -312,7 +361,14 @@ src="https://www.facebook.com/tr?id=772478098942349&ev=PageView&noscript=1"
           🔒 <strong>Pago seguro con Stripe.</strong> Los datos de su tarjeta se capturan directamente por Stripe y nunca pasan por nuestros servidores.
         </div>
         <div class="sim-notice" id="pago-spei-aviso" style="display:none;background:#eef4fc;border-color:rgba(26,58,92,.2);color:#1a3a5c;">
-          🏦 <strong>Transferencia SPEI.</strong> Al continuar, Stripe le mostrará una CLABE interbancaria para transferir desde la app o portal de su banco. Su suscripción se activa en cuanto el banco confirma la transferencia (normalmente el mismo día hábil).
+          🏦 <strong>Transferencia SPEI a nuestra cuenta.</strong> Transfiera desde la app o el portal de su banco a esta cuenta:
+          <div class="tr-cuenta">
+            <div class="tr-fila"><span>CLABE</span><strong class="tr-clabe" data-tr="clabe">—</strong></div>
+            <div class="tr-fila"><span>Banco</span><strong data-tr="banco">—</strong></div>
+            <div class="tr-fila"><span>Beneficiario</span><strong data-tr="beneficiario">—</strong></div>
+            <div class="tr-fila"><span>Monto</span><strong id="tr-monto-aviso">—</strong></div>
+          </div>
+          Al continuar le damos una <strong>referencia de pago</strong> para el concepto de la transferencia. Su acceso al portal se activa cuando confirmamos el depósito (normalmente el mismo día hábil) y le llega por correo.
         </div>
 
         <div id="pago-tarjeta-campos">
@@ -338,7 +394,7 @@ src="https://www.facebook.com/tr?id=772478098942349&ev=PageView&noscript=1"
         <button class="pay-btn" id="pay-btn" onclick="procesarPago()">
           <span id="pay-icon">🔒</span>
           <span id="pay-text">Suscribirme por <span id="pay-amount">$1,999</span> MXN, IVA incluido</span>
-          <span id="pay-text-spei" style="display:none;">Continuar con transferencia SPEI</span>
+          <span id="pay-text-spei" style="display:none;">Obtener mi referencia de pago</span>
           <div class="spinner" id="pay-spinner"></div>
         </button>
 
@@ -434,6 +490,8 @@ function actualizarResumen(){
   document.getElementById('sum-total').textContent = '$'+p.total.toLocaleString('es-MX',{minimumFractionDigits:2});
   document.getElementById('sum-empresa-rfc').textContent = rfc || '—';
   document.getElementById('pay-amount').textContent = '$'+p.total.toLocaleString('es-MX');
+  const trMonto = document.getElementById('tr-monto-aviso');
+  if (trMonto && window.PagoTransferencia) trMonto.textContent = PagoTransferencia.dinero(p.total);
   if (codigoReferido) {
     document.getElementById('ref-badge').style.display = 'flex';
   }
@@ -486,6 +544,7 @@ function elegirMetodoPago(metodo){
   document.getElementById('pago-tarjeta-aviso').style.display = esSpei ? 'none' : '';
   document.getElementById('pago-spei-aviso').style.display = esSpei ? '' : 'none';
   document.getElementById('pago-tarjeta-campos').style.display = esSpei ? 'none' : '';
+  if (esSpei) pintarCuentaTr();
   setBotonCargando(false);
 }
 
@@ -576,11 +635,31 @@ async function procesarPago(){
   }
 }
 
-// Transferencia SPEI: a diferencia de la tarjeta, el pago no se confirma en
-// esta página — Stripe Checkout le muestra al cliente una CLABE y espera la
-// transferencia real desde su banco. Por eso aquí solo se pide la sesión de
-// Checkout y se redirige; el alta del cliente (usuario del portal + correo de
-// bienvenida) ocurre después, en el webhook, cuando el banco confirma el pago.
+// Transferencia SPEI directa a la cuenta de ClickLaboral (assets/js/pago-transferencia.js).
+// El pago no se confirma en esta página: se registra, el cliente recibe una
+// referencia para el concepto y transfiere desde su banco. El admin confirma el
+// depósito en el dashboard («🏦 Transferencias») y en ese momento se crea el
+// acceso al portal y se envía por correo (netlify/functions/pago-transferencia.js).
+let pagoTransferencia = null;
+
+function pintarCuentaTr(){
+  if (!window.PagoTransferencia) return;
+  const c = PagoTransferencia.CUENTA;
+  document.querySelectorAll('[data-tr="clabe"]').forEach(e => { e.textContent = PagoTransferencia.formatoClabe(c.clabe); });
+  document.querySelectorAll('[data-tr="banco"]').forEach(e => { e.textContent = c.banco; });
+  document.querySelectorAll('[data-tr="beneficiario"]').forEach(e => { e.textContent = c.beneficiario; });
+  const m = document.getElementById('tr-monto-aviso');
+  if (m) m.textContent = PagoTransferencia.dinero(PLANES[planActual].total);
+}
+
+async function copiarTr(que){
+  if (!pagoTransferencia && que !== 'clabe') return;
+  const valor = que === 'clabe' ? PagoTransferencia.CUENTA.clabe
+    : que === 'monto' ? Number(pagoTransferencia.pago.monto).toFixed(2)
+    : pagoTransferencia.concepto;
+  try { await navigator.clipboard.writeText(valor); } catch (e) { window.prompt('Copie el dato:', valor); }
+}
+
 async function procesarPagoSPEI(){
   const empresa = document.getElementById('f-empresa').value.trim();
   const rfc = document.getElementById('f-rfc').value.trim().toUpperCase();
@@ -596,25 +675,83 @@ async function procesarPagoSPEI(){
 
   setBotonCargando(true);
   try {
-    const response = await fetch('/api/crear-checkout-spei', {
+    const response = await fetch('/api/pago-transferencia', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        plan: planActual, empresa, rfc, email, contacto,
+        accion: 'alta', plan: planActual, empresa, rfc, email, contacto,
         codigoReferido: codigoReferido || null,
       }),
     });
-    const data = await response.json();
-
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      setBotonCargando(false, data.error || 'No se pudo iniciar el pago por transferencia. Intente de nuevo.');
+      setBotonCargando(false, data.error || 'No se pudo registrar el pago por transferencia. Intente de nuevo.');
       return;
     }
-
-    window.location.href = data.url; // Stripe Checkout hospedado — muestra la CLABE
+    setBotonCargando(false);
+    mostrarTransferencia(data, email);
   } catch (err) {
     console.error(err);
     setBotonCargando(false, 'Ocurrió un error de conexión. Verifique su internet e intente de nuevo.');
+  }
+}
+
+function mostrarTransferencia(data, email){
+  pagoTransferencia = { ...data, email };
+  const p = data.pago;
+  pintarCuentaTr();
+  document.getElementById('tr-ref').textContent = p.referencia;
+  document.getElementById('tr-concepto').textContent = data.concepto;
+  document.getElementById('tr-monto').textContent = PagoTransferencia.dinero(p.monto);
+  document.getElementById('tr-empresa').textContent = p.empresa || '';
+  document.getElementById('tr-plan').textContent = (PLANES[p.plan] && PLANES[p.plan].nombre) || p.plan || '';
+  document.getElementById('tr-email').textContent = email;
+  if (p.tiene_comprobante) marcarComprobanteTr();
+  document.getElementById('form-state').style.display = 'none';
+  document.querySelector('.order-summary').style.display = 'none';
+  document.getElementById('transfer-screen').style.display = 'block';
+  window.scrollTo(0, 0);
+}
+
+function marcarComprobanteTr(){
+  document.getElementById('tr-archivo').style.display = 'none';
+  document.getElementById('tr-btn-comprobante').style.display = 'none';
+  const msg = document.getElementById('tr-msg-comprobante');
+  msg.style.color = 'var(--green)';
+  msg.textContent = '✓ Recibimos su comprobante. Le avisaremos por correo cuando confirmemos el pago.';
+}
+
+function leerBase64(archivo){
+  return new Promise((ok, mal) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(',')[1] || '');
+    r.onerror = () => mal(r.error);
+    r.readAsDataURL(archivo);
+  });
+}
+
+async function subirComprobanteTr(){
+  const msg = document.getElementById('tr-msg-comprobante');
+  const archivo = document.getElementById('tr-archivo').files[0];
+  msg.style.color = 'var(--red, #c0392b)';
+  if (!archivo) { msg.textContent = 'Elija el archivo del comprobante.'; return; }
+  if (archivo.size > PagoTransferencia.MAX_COMPROBANTE_BYTES) { msg.textContent = 'El archivo pesa más de 3 MB.'; return; }
+  const btn = document.getElementById('tr-btn-comprobante');
+  btn.disabled = true; btn.textContent = 'Subiendo…'; msg.textContent = '';
+  try {
+    const resp = await fetch('/api/pago-transferencia', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accion: 'comprobante', referencia: pagoTransferencia.pago.referencia,
+        email: pagoTransferencia.email, comprobante_base64: await leerBase64(archivo) }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || 'No se pudo subir el comprobante.');
+    marcarComprobanteTr();
+  } catch (e) {
+    msg.textContent = e.message || 'No se pudo subir el comprobante. Intente de nuevo.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Subir comprobante';
   }
 }
 

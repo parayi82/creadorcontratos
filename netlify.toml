@@ -6,9 +6,10 @@
 # de Telegram (función), y los catálogos de plantillas por cliente los
 # comparten los contratos y plantillas-cliente, y el de datos del patrón lo usa
 # datos-patron, y las reglas de la firma en pantalla las usan firma-simple y
-# firma-simple-publico: se empaquetan con las funciones.
+# firma-simple-publico, y la cuenta para transferencias la usa
+# pago-transferencia: se empaquetan con las funciones.
 [functions]
-  included_files = ["assets/js/jornada-stps.js", "assets/js/plantillas-cliente.js", "assets/js/datos-patron.js", "assets/js/firma-simple.js"]
+  included_files = ["assets/js/jornada-stps.js", "assets/js/plantillas-cliente.js", "assets/js/datos-patron.js", "assets/js/firma-simple.js", "assets/js/pago-transferencia.js"]
 
 # Rutas limpias: el frontend llama a /api/... en vez de /.netlify/functions/...
 [[redirects]]
@@ -277,6 +278,11 @@
 [[redirects]]
   from = "/api/firma-simple-publico"
   to = "/.netlify/functions/firma-simple-publico"
+  status = 200
+
+[[redirects]]
+  from = "/api/pago-transferencia"
+  to = "/.netlify/functions/pago-transferencia"
   status = 200
 
 # ── Protocolo ADMS (ZKTeco) ───────────────────────────────────────────────────

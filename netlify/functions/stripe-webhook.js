@@ -4,6 +4,7 @@ const { conProtegidas } = require('./_auth-meta');
 const { reportError, maskRfc, errorInterno } = require('./_security');
 const { waTexto } = require('./_whatsapp');
 const { provisionarClientePortal } = require('./_provisionar-cliente');
+const { ADMIN_EMAIL } = require('./_notificar-admin');
 
 exports.handler = async (event) => {
   const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
@@ -162,7 +163,7 @@ exports.handler = async (event) => {
             headers: { 'Authorization': `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
               from: 'ClickLaboral.mx <hola@clicklaboral.mx>',
-              to: ['serjuemsa@gmail.com'],
+              to: [ADMIN_EMAIL],
               subject: `⚠️ Pago fallido — ${empresa} (${rfc})`,
               html: `<p><strong>${empresa}</strong> (RFC: ${rfc}) tuvo un pago fallido.</p>
                      <p>Monto: $${(inv.amount_due/100).toLocaleString('es-MX')} MXN · Email: ${email}</p>

@@ -57,6 +57,7 @@ const NUEVOS = [
   'assets/js/portal/corporativo.js',
   'assets/js/portal/datos-patron-panel.js',     // Configuración → datos del patrón (dic 2026)
   'assets/js/portal/firma-simple-panel.js',     // Documentos → firma en pantalla (dic 2026)
+  'assets/js/portal/transferencia-panel.js',    // Suscripción → pagar por transferencia (dic 2026)
 ];
 // Líneas agregadas a propósito a archivos de la división; se quitan antes de comparar.
 const AGREGADAS = {
@@ -66,6 +67,7 @@ const AGREGADAS = {
     "  if(id==='configuracion') dpCargar();",
     "  firma_simple:'Firma en pantalla — firma electrónica simple sin costo',",
     "  if(id==='firma_simple') fsCargar();",
+    "  if(id==='suscripcion') trCargar();",
   ],
   // Las alertas programadas a futuro no se muestran antes de su día (dic 2026)
   'assets/js/portal-app.js': [

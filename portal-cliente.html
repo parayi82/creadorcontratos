@@ -11,6 +11,7 @@
 <script src="lft-glosario.js?v=20260807"></script>
 <script src="assets/js/datos-patron.js?v=20261218"></script>
 <script src="assets/js/firma-simple.js?v=20261222b"></script>
+<script src="assets/js/pago-transferencia.js?v=20261222c"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -182,6 +183,21 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
 .dp-msg{font-size:12px;color:var(--ink3);}
 .dp-msg-error{color:#b91c1c;}
 .dp-msg-ok{color:#047857;}
+/* Suscripción → pagar por transferencia (dic 2026) */
+.tr-datos{border:1px solid var(--border);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:10px;}
+.tr-fila{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--ink2);padding:4px 0;flex-wrap:wrap;}
+.tr-fila strong{color:var(--ink);font-size:13px;}
+.tr-clabe{font-family:monospace;letter-spacing:.03em;}
+.tr-referencia{display:none;background:#f0f6ff;border:1.5px solid var(--navy2);border-radius:var(--r-sm);padding:10px 12px;margin:10px 0;font-size:12px;}
+.tr-ref-num{font-family:monospace;font-size:22px;font-weight:800;color:var(--navy);letter-spacing:.08em;}
+.tr-msg{font-size:12px;color:var(--ink3);margin-top:8px;}
+.tr-msg-error{color:#b91c1c;}
+.tr-msg-ok{color:#047857;}
+.tr-pago{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.tr-pago-ref{font-size:12px;font-weight:600;}
+.tr-pago-sub{font-size:11px;color:var(--ink3);}
+.tr-pago-der{display:flex;align-items:center;gap:6px;}
+.tr-vacio{font-size:12px;color:var(--ink3);padding:6px 0;}
 .dp-seguridad{font-size:11px;color:var(--ink3);background:var(--bg,#f6f7f9);border-radius:8px;padding:8px 10px;margin:4px 0 12px;}
 #dp-historial{margin-top:12px;font-size:12px;max-height:260px;overflow-y:auto;border-top:1px solid var(--border);padding-top:8px;}
 .dp-hist-item{padding:6px 0;border-bottom:1px solid var(--border);}
@@ -1209,6 +1225,27 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
             </div>
           </div>
           <div>
+            <div class="card" style="margin-bottom:14px;" id="tr-card">
+              <div class="card-title" style="margin-bottom:4px;">🏦 Pagar por transferencia</div>
+              <p style="font-size:11px;color:var(--ink3);margin-bottom:10px;">Transfiera desde su banco a esta cuenta. Registre su pago para obtener una referencia y súbanos el comprobante; lo confirmamos normalmente el mismo día hábil.</p>
+              <div class="tr-datos">
+                <div class="tr-fila"><span>CLABE</span><span><strong class="tr-clabe" id="tr-clabe">—</strong> <button class="btn btn-ghost btn-sm" onclick="trCopiar(PagoTransferencia.CUENTA.clabe)">Copiar</button></span></div>
+                <div class="tr-fila"><span>Banco</span><strong id="tr-banco">—</strong></div>
+                <div class="tr-fila"><span>Beneficiario</span><strong id="tr-beneficiario">—</strong></div>
+                <div class="tr-fila"><span>Monto mensual</span><strong id="tr-monto">—</strong></div>
+              </div>
+              <div class="field"><label for="tr-archivo">Comprobante (opcional: PDF, JPG o PNG, hasta 3 MB)</label><input type="file" id="tr-archivo" accept="application/pdf,image/jpeg,image/png"></div>
+              <button class="btn btn-primary" id="tr-btn-registrar" style="width:100%;justify-content:center;" onclick="trRegistrar()">Registrar mi pago por transferencia</button>
+              <div class="tr-referencia" id="tr-referencia">
+                Referencia de pago: <div class="tr-ref-num" id="tr-ref">—</div>
+                Concepto: <strong id="tr-concepto">—</strong> <button class="btn btn-ghost btn-sm" onclick="trCopiar(document.getElementById('tr-concepto').textContent)">Copiar</button><br>
+                Monto: <strong id="tr-ref-monto">—</strong>
+              </div>
+              <div class="tr-msg" id="tr-msg"></div>
+              <input type="file" id="tr-archivo-despues" accept="application/pdf,image/jpeg,image/png" style="display:none;" onchange="trSubirDespues(this)">
+              <div style="font-size:11px;font-weight:700;color:var(--ink3);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.06em;">Mis pagos por transferencia</div>
+              <div id="tr-lista"><div class="tr-vacio">Cargando…</div></div>
+            </div>
             <div class="card" style="margin-bottom:14px;" id="upgrade-card">
               <div class="card-title" style="margin-bottom:4px;">Mejorar plan</div>
               <p style="font-size:11px;color:var(--ink3);margin-bottom:12px;">Los planes incluyen exactamente el mismo servicio — solo cambia el precio según su número de trabajadores. Si su empresa creció, puede subir de plan en cualquier momento.</p>
@@ -1385,23 +1422,24 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal/base.js?v=20261222b"></script>
-<script src="assets/js/portal/navegacion.js?v=20261222b"></script>
-<script src="assets/js/portal/inicio-cumplimiento.js?v=20261222b"></script>
-<script src="assets/js/portal/graficas.js?v=20261222b"></script>
-<script src="assets/js/portal/reportes.js?v=20261222b"></script>
-<script src="assets/js/portal/calculadoras.js?v=20261222b"></script>
-<script src="assets/js/portal/documentos.js?v=20261222b"></script>
-<script src="assets/js/portal/trabajadores.js?v=20261222b"></script>
-<script src="assets/js/portal/asistente.js?v=20261222b"></script>
-<script src="assets/js/portal/suscripcion.js?v=20261222b"></script>
-<script src="assets/js/portal/solicitudes.js?v=20261222b"></script>
-<script src="assets/js/portal/firmas.js?v=20261222b"></script>
-<script src="assets/js/portal/corporativo-reglas.js?v=20261222b"></script>
-<script src="assets/js/portal/corporativo.js?v=20261222b"></script>
-<script src="assets/js/portal/datos-patron-panel.js?v=20261222b"></script>
-<script src="assets/js/portal/firma-simple-panel.js?v=20261222b"></script>
-<script src="assets/js/portal-app.js?v=20261222b"></script>
+<script src="assets/js/portal/base.js?v=20261222c"></script>
+<script src="assets/js/portal/navegacion.js?v=20261222c"></script>
+<script src="assets/js/portal/inicio-cumplimiento.js?v=20261222c"></script>
+<script src="assets/js/portal/graficas.js?v=20261222c"></script>
+<script src="assets/js/portal/reportes.js?v=20261222c"></script>
+<script src="assets/js/portal/calculadoras.js?v=20261222c"></script>
+<script src="assets/js/portal/documentos.js?v=20261222c"></script>
+<script src="assets/js/portal/trabajadores.js?v=20261222c"></script>
+<script src="assets/js/portal/asistente.js?v=20261222c"></script>
+<script src="assets/js/portal/suscripcion.js?v=20261222c"></script>
+<script src="assets/js/portal/solicitudes.js?v=20261222c"></script>
+<script src="assets/js/portal/firmas.js?v=20261222c"></script>
+<script src="assets/js/portal/corporativo-reglas.js?v=20261222c"></script>
+<script src="assets/js/portal/corporativo.js?v=20261222c"></script>
+<script src="assets/js/portal/datos-patron-panel.js?v=20261222c"></script>
+<script src="assets/js/portal/firma-simple-panel.js?v=20261222c"></script>
+<script src="assets/js/portal/transferencia-panel.js?v=20261222c"></script>
+<script src="assets/js/portal-app.js?v=20261222c"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

@@ -8,6 +8,7 @@
 <meta name="robots" content="noindex, nofollow">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/js/plantillas-cliente.js?v=1"></script>
+<script src="assets/js/pago-transferencia.js?v=20261222"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -619,6 +620,9 @@ select.form-input { cursor: pointer; }
     <div class="nav-item" onclick="goPanel('firmas')">
       <span class="nav-icon">✍️</span> Firmas electrónicas
     </div>
+    <div class="nav-item" onclick="goPanel('transferencias')">
+      <span class="nav-icon">🏦</span> Transferencias <span class="badge badge-amber" id="trad-badge" style="margin-left:auto;display:none;">0</span>
+    </div>
     <div class="nav-item" onclick="window.open('launcher.html')">
       <span class="nav-icon">🧭</span> Centro de acceso
     </div>
@@ -1037,6 +1041,31 @@ select.form-input { cursor: pointer; }
       </div>
     </div>
 
+    <!-- ══ TRANSFERENCIAS (pago a la cuenta CLABE) ══ -->
+    <div class="panel" id="panel-transferencias">
+      <div class="card" style="margin-bottom:16px;">
+        <div style="font-size:12px;color:var(--ink2);line-height:1.6;">
+          Pagos que los clientes registraron para transferir a la CLABE <strong id="trad-clabe">—</strong> (<span id="trad-banco">—</span>, <span id="trad-beneficiario">—</span>).
+          Nadie los concilia solo: busque cada referencia en su estado de cuenta antes de confirmar. Al confirmar un <strong>alta</strong> se crea el acceso al portal y se envía la bienvenida por correo.
+        </div>
+      </div>
+      <div class="card">
+        <div class="section-header" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="section-title">Pagos por transferencia</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select class="form-input" id="trad-filtro" style="width:auto;" onchange="cargarTransferenciasAdmin()">
+              <option value="pendiente">Por confirmar</option>
+              <option value="confirmado">Confirmados</option>
+              <option value="rechazado">Rechazados</option>
+              <option value="todos">Todos</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" onclick="cargarTransferenciasAdmin()">🔄 Actualizar</button>
+          </div>
+        </div>
+        <div id="trad-tabla"><div style="text-align:center;color:var(--ink3);font-size:13px;padding:24px 0;">Cargando...</div></div>
+      </div>
+    </div>
+
     <!-- ══ GENERADORES ══ -->
     
 
@@ -1375,6 +1404,37 @@ select.form-input { cursor: pointer; }
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-transferencia" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="trad-m-titulo">Confirmar transferencia</div>
+      <button class="modal-close" onclick="cerrarModal('modal-transferencia')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="trad-m-resumen" style="font-size:12px;color:var(--ink2);line-height:1.7;margin-bottom:12px;"></div>
+      <div id="trad-m-confirmar">
+        <label class="form-label" for="trad-m-monto">Monto recibido (MXN) *</label>
+        <input class="form-input" id="trad-m-monto" type="number" min="0.01" step="0.01" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+        <label class="form-label" for="trad-m-fecha">Fecha en que llegó el depósito *</label>
+        <input class="form-input" id="trad-m-fecha" type="date" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+        <label class="form-label" for="trad-m-rastreo">Clave de rastreo SPEI (opcional)</label>
+        <input class="form-input" id="trad-m-rastreo" maxlength="40" style="width:100%;box-sizing:border-box;margin-bottom:10px;">
+        <label class="form-label" for="trad-m-nota">Nota interna (opcional)</label>
+        <input class="form-input" id="trad-m-nota" maxlength="500" style="width:100%;box-sizing:border-box;">
+      </div>
+      <div id="trad-m-rechazar" style="display:none;">
+        <label class="form-label" for="trad-m-motivo">Motivo del rechazo * (se le envía al cliente)</label>
+        <textarea class="form-input" id="trad-m-motivo" rows="3" maxlength="500" style="width:100%;box-sizing:border-box;"></textarea>
+      </div>
+      <div id="trad-m-msg" style="font-size:12px;margin-top:10px;white-space:pre-line;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal('modal-transferencia')">Cerrar</button>
+      <button class="btn btn-primary" id="trad-m-guardar" onclick="guardarTransferenciaAdmin()">✅ Confirmar pago</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-modulos" style="display:none;">
   <div class="modal">
     <div class="modal-header">
@@ -1664,7 +1724,8 @@ const panelTitles = {
   configuracion:'Configuración',
   mrr:'MRR y métricas financieras', retencion:'Retención y churn',
   planes:'Planes y pricing', onboarding:'Onboarding de nuevos clientes',
-  seguridad:'Seguridad y accesos', firmas:'Firmas electrónicas (AllSign)'
+  seguridad:'Seguridad y accesos', firmas:'Firmas electrónicas (AllSign)',
+  transferencias:'Pagos por transferencia'
 };
 
 // Header de autorización para las funciones admin (token de la sesión)
@@ -2133,6 +2194,7 @@ async function goPanel(id) {
   if (id==='onboarding')  renderOnboarding_admin();
   if (id==='seguridad')   renderSeguridad_admin();
   if (id==='firmas')      cargarFirmasAdmin();
+  if (id==='transferencias') cargarTransferenciasAdmin();
 }
 
 // ════════════════════════════════════════════════════════
@@ -3392,6 +3454,162 @@ async function guardarRespuesta(id){
 }
 
 // ════════════════════════════════════════════════════════
+// TRANSFERENCIAS — pagos a la cuenta CLABE (netlify/functions/pago-transferencia.js)
+// El admin confirma cada pago contra su estado de cuenta. Confirmar un alta crea
+// el acceso al portal. Un pago confirmado o rechazado ya no cambia.
+// ════════════════════════════════════════════════════════
+let TRANSFERENCIAS = [];
+let transferenciaActual = null;
+
+async function apiTransferencias(cuerpo){
+  const resp = await fetch('/api/pago-transferencia', {
+    method: 'POST', headers: await authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(cuerpo),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.error || ('Error ' + resp.status));
+  return data;
+}
+
+function pintarBadgeTransferencias(n){
+  const b = document.getElementById('trad-badge');
+  if (!b) return;
+  b.textContent = n;
+  b.style.display = n > 0 ? '' : 'none';
+}
+
+async function contarTransferenciasPendientes(){
+  try { const d = await apiTransferencias({ accion: 'admin_listar', estado: 'pendiente' }); pintarBadgeTransferencias(d.pendientes || 0); }
+  catch (_) { /* sin la migración o sin red: el menú queda sin contador */ }
+}
+
+async function cargarTransferenciasAdmin(){
+  const PT = window.PagoTransferencia;
+  if (PT) {
+    document.getElementById('trad-clabe').textContent = PT.formatoClabe(PT.CUENTA.clabe);
+    document.getElementById('trad-banco').textContent = PT.CUENTA.banco;
+    document.getElementById('trad-beneficiario').textContent = PT.CUENTA.beneficiario;
+  }
+  const cont = document.getElementById('trad-tabla');
+  cont.innerHTML = '<div style="text-align:center;color:var(--ink3);font-size:13px;padding:24px 0;">⏳ Cargando...</div>';
+  try {
+    const d = await apiTransferencias({ accion: 'admin_listar', estado: document.getElementById('trad-filtro').value });
+    TRANSFERENCIAS = d.pagos || [];
+    pintarBadgeTransferencias(d.pendientes || 0);
+    if (d.sin_migracion) {
+      cont.innerHTML = '<div style="text-align:center;color:var(--amber);font-size:13px;padding:24px 0;">Falta aplicar la migración 20261222100000_pagos_transferencia.sql en Supabase.</div>';
+      return;
+    }
+  } catch (e) {
+    cont.innerHTML = '<div style="text-align:center;color:var(--ink3);font-size:13px;padding:24px 0;">No se pudieron cargar las transferencias.<br><span style="font-size:11px;">' + escHtml(e.message) + '</span></div>';
+    return;
+  }
+  renderTransferenciasAdmin();
+}
+
+function renderTransferenciasAdmin(){
+  const cont = document.getElementById('trad-tabla');
+  const PT = window.PagoTransferencia;
+  if (!TRANSFERENCIAS.length) {
+    cont.innerHTML = '<div style="text-align:center;color:var(--ink3);font-size:13px;padding:24px 0;">No hay pagos en esta lista.</div>';
+    return;
+  }
+  const color = { pendiente: 'amber', confirmado: 'green', rechazado: 'red' };
+  const fecha = (iso) => iso ? new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  cont.innerHTML = '<div style="overflow-x:auto;"><table class="client-table" style="width:100%;"><thead><tr>'
+    + '<th>Registrado</th><th>Referencia</th><th>Tipo</th><th>Empresa</th><th>Monto</th><th>Estado</th><th></th></tr></thead><tbody>'
+    + TRANSFERENCIAS.map((p, i) => '<tr>'
+      + '<td style="font-size:12px;">' + escHtml(fecha(p.creado_en)) + '</td>'
+      + '<td style="font-family:monospace;font-weight:700;">' + escHtml(p.referencia) + '</td>'
+      + '<td>' + (p.tipo === 'alta' ? '🆕 Alta' : 'Mensualidad') + '</td>'
+      + '<td><div style="font-weight:600;font-size:12px;">' + escHtml(p.empresa || '—') + '</div><div style="font-size:11px;color:var(--ink3);">'
+        + escHtml(p.cliente_rfc) + (p.plan ? ' · ' + escHtml(p.plan) : '') + (p.email ? ' · ' + escHtml(p.email) : '') + '</div></td>'
+      + '<td style="white-space:nowrap;">' + escHtml(PT ? PT.dinero(p.monto) : p.monto)
+        + (p.monto_recibido != null && Number(p.monto_recibido) !== Number(p.monto) ? '<div style="font-size:11px;color:var(--amber);">recibido ' + escHtml(PT ? PT.dinero(p.monto_recibido) : p.monto_recibido) + '</div>' : '') + '</td>'
+      + '<td><span class="badge badge-' + (color[p.estado] || 'gray') + '">' + escHtml((PT && PT.NOMBRE_ESTADO[p.estado]) || p.estado) + '</span>'
+        + (p.motivo_rechazo ? '<div style="font-size:11px;color:var(--ink3);">' + escHtml(p.motivo_rechazo) + '</div>' : '')
+        + (p.clave_rastreo ? '<div style="font-size:11px;color:var(--ink3);">Rastreo ' + escHtml(p.clave_rastreo) + '</div>' : '') + '</td>'
+      + '<td style="min-width:150px;"><div style="display:flex;flex-direction:column;gap:6px;align-items:stretch;">'
+        + (p.tiene_comprobante ? '<button class="btn btn-ghost btn-sm" onclick="verComprobanteTransferencia(' + i + ')">📎 Comprobante</button>' : '<span style="font-size:11px;color:var(--ink3);text-align:center;">sin comprobante</span>')
+        + (p.estado === 'pendiente' ? '<button class="btn btn-primary btn-sm" onclick="abrirTransferenciaAdmin(' + i + ',\'confirmar\')">✅ Confirmar</button> '
+          + '<button class="btn btn-ghost btn-sm" onclick="abrirTransferenciaAdmin(' + i + ',\'rechazar\')">❌ Rechazar</button>' : '')
+      + '</div></td></tr>').join('')
+    + '</tbody></table></div>';
+}
+
+async function verComprobanteTransferencia(i){
+  const p = TRANSFERENCIAS[i];
+  const ventana = window.open('', '_blank');
+  try {
+    const d = await apiTransferencias({ accion: 'admin_comprobante', id: p.id });
+    if (ventana) ventana.location.href = d.url; else window.location.href = d.url;
+  } catch (e) {
+    if (ventana) ventana.close();
+    alert('No se pudo abrir el comprobante: ' + e.message);
+  }
+}
+
+function abrirTransferenciaAdmin(i, modo){
+  const p = TRANSFERENCIAS[i];
+  const PT = window.PagoTransferencia;
+  transferenciaActual = { pago: p, modo };
+  const confirmar = modo === 'confirmar';
+  document.getElementById('trad-m-titulo').textContent = confirmar ? 'Confirmar transferencia' : 'Rechazar transferencia';
+  document.getElementById('trad-m-resumen').innerHTML = 'Referencia <strong style="font-family:monospace;">' + escHtml(p.referencia) + '</strong> · '
+    + (p.tipo === 'alta' ? 'Alta nueva' : 'Mensualidad') + '<br>' + escHtml(p.empresa || '—') + ' · ' + escHtml(p.cliente_rfc)
+    + '<br>Monto esperado: <strong>' + escHtml(PT ? PT.dinero(p.monto) : p.monto) + '</strong>'
+    + (confirmar && p.tipo === 'alta' ? '<br><span style="color:var(--navy2);">Al confirmar se crea su acceso al portal y se le envía por correo.</span>' : '');
+  document.getElementById('trad-m-confirmar').style.display = confirmar ? '' : 'none';
+  document.getElementById('trad-m-rechazar').style.display = confirmar ? 'none' : '';
+  document.getElementById('trad-m-monto').value = Number(p.monto).toFixed(2);
+  document.getElementById('trad-m-fecha').value = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date());
+  document.getElementById('trad-m-rastreo').value = '';
+  document.getElementById('trad-m-nota').value = '';
+  document.getElementById('trad-m-motivo').value = '';
+  document.getElementById('trad-m-msg').textContent = '';
+  const btn = document.getElementById('trad-m-guardar');
+  btn.style.display = '';
+  btn.disabled = false;
+  btn.textContent = confirmar ? '✅ Confirmar pago' : '❌ Rechazar pago';
+  document.getElementById('modal-transferencia').style.display = 'flex';
+}
+
+async function guardarTransferenciaAdmin(){
+  if (!transferenciaActual) return;
+  const { pago, modo } = transferenciaActual;
+  const msg = document.getElementById('trad-m-msg');
+  const btn = document.getElementById('trad-m-guardar');
+  msg.style.color = 'var(--ink3)';
+  msg.textContent = 'Guardando…';
+  btn.disabled = true;
+  try {
+    let d;
+    if (modo === 'confirmar') {
+      d = await apiTransferencias({ accion: 'admin_confirmar', id: pago.id,
+        monto_recibido: Number(document.getElementById('trad-m-monto').value),
+        fecha_pago: document.getElementById('trad-m-fecha').value,
+        clave_rastreo: document.getElementById('trad-m-rastreo').value.trim(),
+        nota: document.getElementById('trad-m-nota').value.trim() });
+    } else {
+      d = await apiTransferencias({ accion: 'admin_rechazar', id: pago.id, motivo: document.getElementById('trad-m-motivo').value.trim() });
+    }
+    const lineas = [modo === 'confirmar' ? '✅ Pago confirmado.' : 'Pago rechazado. Se le avisó al cliente por correo.'];
+    if (d.cuenta_creada) lineas.push(d.correo_enviado ? 'Se creó el acceso al portal y se envió por correo.' : 'Se creó el acceso al portal.');
+    if (d.credenciales) lineas.push('El correo no está configurado: entréguele estos datos al cliente.\nUsuario: ' + d.credenciales.email + '\nContraseña: ' + d.credenciales.password);
+    else if (d.cuenta_activada && !d.cuenta_creada) lineas.push('La cuenta del cliente quedó activa.');
+    if (d.aviso) lineas.push('⚠️ ' + d.aviso);
+    msg.style.color = d.aviso ? 'var(--amber)' : 'var(--green)';
+    msg.textContent = lineas.join('\n');
+    btn.style.display = 'none';
+    cargarTransferenciasAdmin();
+    if (d.cuenta_creada) recargarClientes().catch(() => null);
+  } catch (e) {
+    msg.style.color = 'var(--red)';
+    msg.textContent = e.message;
+    btn.disabled = false;
+  }
+}
+
+// ════════════════════════════════════════════════════════
 // FIRMAS ELECTRÓNICAS (AllSign) — créditos y firmas por cliente
 // ════════════════════════════════════════════════════════
 let FIRMAS_RESUMEN = [];
@@ -3715,6 +3933,7 @@ async function initDashboard() {
   document.getElementById('topbar-title').textContent = 'Dashboard general';
   renderDashboard();
   cargarSolicitudesAdmin();
+  contarTransferenciasPendientes();
 }
 
 // ════════════════════════════════════════════════════════

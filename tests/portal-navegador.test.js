@@ -39,7 +39,7 @@ const git = (p) => execFileSync('git', ['show', `${REF}:${p}`], { cwd: RAIZ, enc
 // la firma en pantalla: tests/firma-simple-navegador.test.js).
 const NUEVOS_PANELES = ['corporativo', 'firma_simple'];
 const NUEVOS_MENU = ['Compliance corporativo', 'Datos del patrón', 'Firma en pantalla'];
-const NUEVAS_TARJETAS = ['dp-card', 'fs-atajo', 'nav-firma-simple'];
+const NUEVAS_TARJETAS = ['dp-card', 'fs-atajo', 'nav-firma-simple', 'tr-card'];
 
 let fallos = 0, pasaron = 0;
 async function test(nombre, fn) {

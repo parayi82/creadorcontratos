@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Tue, 22 Dec 2026 20:06:34 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 23 Dec 2026 16:27:05 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Trabajador de confianza: diferencias laborales y cómo afecta el despido</title>
+      <link>https://clicklaboral.mx/blog/trabajador-de-confianza-diferencias-laborales-y-como-afecta-el-despido-2026-12-23.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/trabajador-de-confianza-diferencias-laborales-y-como-afecta-el-despido-2026-12-23.html</guid>
+      <pubDate>Wed, 23 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Terminación laboral</category>
+      <description>En México, no todos los trabajadores tienen los mismos derechos frente a un despido. El trabajador de confianza ocupa una categoría especial dentro de la Ley Federal del Trabajo que cambia de forma si…</description>
+    </item>
     <item>
       <title>Criterio: el patrón puede presumir abandono si el trabajador falta más de 3 días sin justificación</title>
       <link>https://clicklaboral.mx/blog/noticia-criterio-el-patron-puede-presumir-abandono-si-el-t-2026-12-22.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Sat, 05 Dec 2026 12:00:00 GMT</pubDate>
       <category>Alerta Legal</category>
       <description>Las vacaciones no gozadas no desaparecen al cierre del año: el trabajador tiene hasta un año adicional para reclamarlas ante la autoridad laboral, conforme al artículo 516 de la Ley Federal del Trabaj…</description>
-    </item>
-    <item>
-      <title>Criterio: el correo corporativo enviado desde dispositivo de empresa es propiedad del patrón</title>
-      <link>https://clicklaboral.mx/blog/noticia-criterio-el-correo-corporativo-enviado-desde-dispo-2026-12-04.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-criterio-el-correo-corporativo-enviado-desde-dispo-2026-12-04.html</guid>
-      <pubDate>Fri, 04 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Jurisprudencia</category>
-      <description>Los correos corporativos enviados desde equipos propiedad de la empresa pueden ser revisados por el patrón sin que ello constituya una violación a la privacidad del trabajador, según criterio jurispru…</description>
     </item>
   </channel>
 </rss>

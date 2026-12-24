@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Wed, 23 Dec 2026 19:45:14 GMT</lastBuildDate>
+    <lastBuildDate>Thu, 24 Dec 2026 19:43:56 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Reforma de vacaciones 2023: dos años después, lo que aún confunde a los patrones</title>
+      <link>https://clicklaboral.mx/blog/noticia-reforma-de-vacaciones-2023-dos-anos-despues-lo-que-2026-12-24.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-reforma-de-vacaciones-2023-dos-anos-despues-lo-que-2026-12-24.html</guid>
+      <pubDate>Thu, 24 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Reforma Laboral</category>
+      <description>Dos años después de la reforma al artículo 76 de la Ley Federal del Trabajo, las inspecciones de la STPS siguen detectando empresas que aplican el esquema anterior de vacaciones —el que otorgaba seis…</description>
+    </item>
     <item>
       <title>Alerta: NOM-035 aplica aunque tenga solo 1 trabajador, aunque con obligaciones mínimas</title>
       <link>https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-23.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Mon, 07 Dec 2026 12:00:00 GMT</pubDate>
       <category>Prestaciones</category>
       <description>En 2025, desconocer las obligaciones de maternidad y paternidad puede costarle a su empresa multas, demandas laborales y daño reputacional. Conozca exactamente cuántos días corresponden, cómo funciona…</description>
-    </item>
-    <item>
-      <title>Criterio: trabajador de confianza degradado a puesto de base puede rescindir sin responsabilidad</title>
-      <link>https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-06.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-criterio-trabajador-de-confianza-degradado-a-puest-2026-12-06.html</guid>
-      <pubDate>Sun, 06 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Jurisprudencia</category>
-      <description>Un trabajador de confianza que es degradado a un puesto de base puede rescindir su contrato sin responsabilidad y exigir el pago de partes proporcionales e indemnización constitucional, según criterio…</description>
     </item>
   </channel>
 </rss>

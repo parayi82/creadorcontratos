@@ -90,9 +90,32 @@ Un cliente con los valores de siempre queda dentro de «Cumplimiento laboral», 
 
 ## Precios
 
-Quedan pendientes de definir. Hoy el cobro funciona por plan (micro, pyme, mediana, empresa) según el número de trabajadores. Hay dos opciones para incorporar los módulos:
+**Decisión (24 dic 2026): opción (a).** Cada paquete tiene un precio mensual por rango de trabajadores, y cada módulo suelto un precio adicional.
 
-- **(a)** Cada paquete tiene un precio por rango de trabajadores, y cada módulo suelto un precio adicional.
-- **(b)** Los planes actuales equivalen a «Cumplimiento laboral», y Jornada 40 se vende como plan de entrada más barato.
+Los montos de abajo son una **propuesta para confirmar** y todavía no se cobran. Toman como referencia los planes vigentes (`netlify/functions/_planes.js`): «Cumplimiento laboral» cuesta lo mismo que el plan actual de cada rango, así ningún cliente actual paga más ni menos. Precios mensuales en MXN, más IVA.
 
-Cualquiera de las dos funciona con lo que ya está construido, porque el admin enciende o apaga módulos por cliente.
+| Paquete | 1-15 | 16-50 | 51-150 | 151-500 |
+|---|---|---|---|---|
+| ⏱ Jornada 40 | $399 | $899 | $1,999 | $3,999 |
+| 👥 Capital humano | $649 | $1,499 | $3,299 | $6,999 |
+| 🛡 Cumplimiento laboral (= plan actual) | $899 | $1,999 | $4,499 | $9,999 |
+| 🏢 Empresa integral | $1,299 | $2,899 | $6,299 | $13,999 |
+| 🌐 Compliance 360 | a cotizar | a cotizar | a cotizar | a cotizar |
+
+Módulos sueltos que se agregan a cualquier paquete:
+
+| Módulo | Precio mensual propuesto |
+|---|---|
+| Gobierno corporativo | $699 por sociedad |
+| REPSE y proveedores | $499 |
+| Protección de activos | $299 |
+| Firmas electrónicas | firma en pantalla incluida; NOM-151 por créditos, como hoy |
+| NOM transporte | $499 |
+| Herramientas con IA (análisis de jornada, cláusulas, motor de riesgo) | $299 cada una, con un tope de consultas |
+| Módulos nuevos (IMSS, contabilidad, datos, antilavado, penal, ambiental) | se fijan al liberarse |
+
+**Qué falta para cobrar así**:
+- Confirmar o ajustar los montos de las dos tablas.
+- Pasarlos a `_planes.js`, al checkout y a la página de precios.
+
+Mientras tanto, el admin ya puede armar cualquier combinación por cliente con 🧩 Módulos.

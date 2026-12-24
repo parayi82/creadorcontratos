@@ -167,6 +167,8 @@ const db = (page, t) => page.evaluate((x) => window.__DB[x] || [], t);
 
     await test('el menú muestra el módulo cuando está encendido y el panel abre en Resumen', async () => {
       assert.strictEqual(await page.$eval('.nav-item[data-modulo="corporativo"]', (e) => e.hidden), false);
+      // Desde dic 2026 el menú va por secciones plegables: se abre «Gobierno corporativo»
+      await page.click('.sb-grupo[data-seccion="corporativo"] .sb-sec-btn');
       await page.click('.nav-item[data-modulo="corporativo"]');
       await page.waitForSelector('.corp-tabs');
       assert.ok((await page.textContent('#topbar-title')).includes('Compliance corporativo'));

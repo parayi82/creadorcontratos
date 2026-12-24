@@ -190,6 +190,7 @@ function renderGeneradores(){
     // ── Herramienta ──
     {icon:'🧮', name:'Calculadora Laboral',            art:'Finiquito · Liquidación · Vacaciones · Antigüedad', url:null, accion:'calculadora'},
   ];
+  if (typeof menuFiltrarGeneradores === 'function') menuFiltrarGeneradores(gens);
   document.getElementById('gen-grid').innerHTML = gens.map(g=>{
     const onclick = g.accion
       ? `onclick="goPanel('${g.accion}')"`

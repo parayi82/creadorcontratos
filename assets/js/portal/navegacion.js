@@ -36,6 +36,7 @@ async function cargarModulos(){
       if (typeof v === 'boolean') el.hidden = !v;
     });
     window._modulosCliente = modulos;
+    if (typeof menuActualizarSecciones === 'function') menuActualizarSecciones();
     // Si estaba en un panel que quedó apagado, mostrar el aviso
     const activo = document.querySelector('.panel.active');
     const id = activo?.id?.replace(/^panel-/, '');
@@ -116,6 +117,7 @@ function goPanel(id){
   if(id==='suscripcion') trCargar();
   if(id==='historial') renderHistorial();
   if(id==='firmas') { cargarMisFirmas(); cargarCreditosFirma(); }
+  if (typeof menuAlCambiarPanel === 'function') menuAlCambiarPanel(id);
   cerrarSidebarMobile();
 }
 

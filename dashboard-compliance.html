@@ -9,6 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="assets/js/plantillas-cliente.js?v=1"></script>
 <script src="assets/js/pago-transferencia.js?v=20261222"></script>
+<script src="assets/js/modulos-catalogo.js?v=20261224"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1443,6 +1444,14 @@ select.form-input { cursor: pointer; }
     </div>
     <div class="modal-body">
       <div id="mmod-nota" style="font-size:12px;color:var(--ink3);margin-bottom:12px;line-height:1.5;"></div>
+      <div id="mmod-paquetes" style="display:none;background:var(--surface,#f8fafc);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <label for="mmod-paquete" style="font-size:12px;font-weight:600;">Aplicar paquete</label>
+          <select id="mmod-paquete" class="form-input" style="flex:1;min-width:180px;padding:6px 8px;font-size:12px;"></select>
+          <button class="btn btn-ghost btn-sm" onclick="aplicarPaqueteModulos()">Marcar</button>
+        </div>
+        <div style="font-size:11px;color:var(--ink3);margin-top:6px;line-height:1.45;">Marca los módulos del paquete y desmarca los de las demás secciones. Los que están en desarrollo y los extra (IA, NOM transporte) no se tocan. Nada se guarda hasta pulsar «Guardar».</div>
+      </div>
       <div id="mmod-lista"><div style="text-align:center;color:var(--ink3);font-size:12px;padding:16px 0;">Cargando...</div></div>
       <div id="mmod-msg" style="font-size:12px;margin-top:10px;"></div>
     </div>
@@ -1876,20 +1885,73 @@ async function abrirModulos(rfcs, titulo){
       inicial[m.clave] = vals.every(v => v) ? true : vals.every(v => !v) ? false : null;
     }
     MODULOS_EDIT = { rfcs, inicial };
-    const grupos = [...new Set(data.catalogo.map(m => m.grupo))];
+    // Agrupado por sección vendible (assets/js/modulos-catalogo.js). Con un
+    // catálogo viejo (sin secciones) agrupa por `grupo` como antes.
+    const secs = (data.secciones && data.secciones.length) ? data.secciones : [...new Set(data.catalogo.map(m => m.grupo))].map(g => ({ clave: g, nombre: g, icono: '' }));
+    const enSec = (sec, m) => (m.seccion ? m.seccion === sec.clave : m.grupo === sec.nombre);
+    const chipM = (txt, bg, fg) => `<span style="font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:10px;background:${bg};color:${fg};white-space:nowrap;">${txt}</span>`;
+    const selP = document.getElementById('mmod-paquete');
+    const paqs = (data.paquetes && data.paquetes.length && window.ModulosCatalogo) ? data.paquetes : [];
+    document.getElementById('mmod-paquetes').style.display = paqs.length ? '' : 'none';
+    selP.innerHTML = '<option value="">Elija un paquete…</option>' + paqs.map(p => `<option value="${escHtml(p.clave)}">${escHtml((p.icono ? p.icono + ' ' : '') + p.nombre)} — ${escHtml(p.lema)}</option>`).join('');
     lista.innerHTML = (data.falta_migracion ? '<div style="background:#fef3c7;color:#92400e;padding:10px 12px;border-radius:8px;font-size:12px;margin-bottom:12px;">⚠️ Falta aplicar la migración <code>20261209000000_cliente_modulos.sql</code> en Supabase. Se muestran los valores por omisión y no se podrá guardar.</div>' : '')
-      + grupos.map(g => `
-      <div style="font-size:11px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 6px;">${escHtml(g)}</div>
-      ${data.catalogo.filter(m => m.grupo === g).map(m => `
-        <label style="display:flex;align-items:center;gap:10px;padding:7px 4px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;">
-          <input type="checkbox" id="mmod-${m.clave}" data-clave="${m.clave}" ${inicial[m.clave] ? 'checked' : ''} style="width:16px;height:16px;">
+      + secs.map(sec => {
+        const ms = data.catalogo.filter(m => enSec(sec, m));
+        if (!ms.length) return '';
+        return `
+      <div class="mmod-sec" data-sec="${escHtml(sec.clave)}" style="margin:14px 0 4px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:4px 0;border-bottom:2px solid var(--border);">
+          <input type="checkbox" class="mmod-sec-chk" data-sec="${escHtml(sec.clave)}" onchange="alternarSeccionModulos(this)" style="width:15px;height:15px;">
+          <span style="flex:1;">${escHtml((sec.icono ? sec.icono + ' ' : '') + sec.nombre)}</span>
+          ${sec.estado === 'desarrollo' ? chipM('En desarrollo', '#fef3c7', '#92400e') : sec.siempre ? chipM('Siempre incluido', '#e0f2fe', '#075985') : ''}
+        </label>
+      ${ms.map(m => `
+        <label style="display:flex;align-items:center;gap:10px;padding:7px 4px 7px 22px;border-bottom:1px solid var(--border);cursor:pointer;font-size:13px;">
+          <input type="checkbox" id="mmod-${m.clave}" data-clave="${m.clave}" data-sec="${escHtml(sec.clave)}" ${inicial[m.clave] ? 'checked' : ''} onchange="actualizarSeccionesModulos()" style="width:16px;height:16px;">
           <span style="flex:1;">${escHtml(m.nombre)}</span>
-          <span style="font-size:10px;color:var(--ink3);">por omisión: ${m.default ? 'encendido' : 'apagado'}</span>
-        </label>`).join('')}`).join('');
+          ${m.estado === 'desarrollo' ? chipM('En desarrollo', '#fef3c7', '#92400e') : ''}${m.ia ? chipM('IA', '#ede9fe', '#5b21b6') : (m.extra ? chipM('Extra', '#f1f5f9', '#334155') : '')}
+          <span style="font-size:10px;color:var(--ink3);white-space:nowrap;">por omisión: ${m.default ? 'encendido' : 'apagado'}</span>
+        </label>`).join('')}
+      </div>`;
+      }).join('');
     for(const [k, v] of Object.entries(inicial)) if(v === null) document.getElementById('mmod-'+k).indeterminate = true;
+    actualizarSeccionesModulos();
   } catch(e){
     lista.innerHTML = '<div style="color:var(--red,#dc2626);font-size:12px;">No se pudieron cargar los módulos: '+escHtml(e.message)+'</div>';
   }
+}
+
+// Casilla de cada sección: marcada si todas sus casillas lo están, a medias si solo algunas
+function actualizarSeccionesModulos(){
+  document.querySelectorAll('#mmod-lista .mmod-sec-chk').forEach(chk => {
+    const hijos = [...document.querySelectorAll('#mmod-lista input[data-clave][data-sec="' + chk.dataset.sec + '"]')];
+    const on = hijos.filter(h => h.checked && !h.indeterminate).length;
+    const medio = hijos.some(h => h.indeterminate);
+    chk.checked = hijos.length > 0 && on === hijos.length;
+    chk.indeterminate = !chk.checked && (on > 0 || medio);
+  });
+}
+function alternarSeccionModulos(chk){
+  document.querySelectorAll('#mmod-lista input[data-clave][data-sec="' + chk.dataset.sec + '"]').forEach(h => { h.indeterminate = false; h.checked = chk.checked; });
+  actualizarSeccionesModulos();
+}
+function aplicarPaqueteModulos(){
+  const clave = document.getElementById('mmod-paquete').value;
+  const msg = document.getElementById('mmod-msg');
+  if(!clave || !window.ModulosCatalogo){ msg.style.color = 'var(--ink3)'; msg.textContent = 'Elija un paquete.'; return; }
+  let estado;
+  try { estado = ModulosCatalogo.modulosDePaquete(clave); } catch(e){ msg.style.color = 'var(--red,#dc2626)'; msg.textContent = e.message; return; }
+  let enc = 0, apa = 0;
+  for(const [k, v] of Object.entries(estado)){
+    const el = document.getElementById('mmod-' + k);
+    if(!el) continue;
+    if(el.indeterminate || el.checked !== v){ v ? enc++ : apa++; }
+    el.indeterminate = false; el.checked = v;
+  }
+  actualizarSeccionesModulos();
+  const p = ModulosCatalogo.PAQUETES.find(x => x.clave === clave);
+  msg.style.color = 'var(--ink2)';
+  msg.textContent = `Paquete «${p ? p.nombre : clave}» marcado: ${enc} por encender y ${apa} por apagar. Revise y pulse «Guardar».`;
 }
 
 async function guardarModulos(){

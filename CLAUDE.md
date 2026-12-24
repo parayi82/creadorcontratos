@@ -354,6 +354,31 @@ El admin enciende o apaga módulos del portal por cliente o por sucursal (cada s
 - **Limitación**: apagar un módulo lo quita del menú y bloquea su panel dentro del portal. Las herramientas que abren página aparte (checador, expedientes, psicométricas, auditor, simulador, contratos por sector) todavía abren si alguien tiene la URL directa.
 - Pruebas: `node tests/modulos-cliente.test.js`.
 
+### Menú agrupado por módulo y paquetes (diciembre 2026, sin migración)
+
+El portal se reorganizó en **17 módulos vendibles** (más el panel principal), que también son las secciones del menú izquierdo. Hay 5 **paquetes acumulativos**: Jornada 40 → Capital humano → Cumplimiento laboral → Empresa integral → Compliance 360. La propuesta completa (qué lleva cada módulo, fundamento legal, orden de lanzamiento para 2027 y precios pendientes) está en `docs/modulos-y-paquetes.md`.
+
+- **Fuente única**: `assets/js/modulos-catalogo.js` (UMD: portal, dashboard y funciones; `included_files` en `netlify.toml`). Contiene `SECCIONES`, `MODULOS`, `PAQUETES`, `CORP_APARTADOS`, `modulosDePaquete` y `estadoSeccion`. `_modulos.js` deriva su `MODULOS` de ahí (`grupo` = nombre de la sección), y `modulos-cliente` `leer` regresa también `secciones` y `paquetes`.
+- **Datos de clientes intactos**: `cliente_modulos` no cambió. Las 20 claves de antes conservan su nombre y su valor por omisión (la prueba lo revisa). Las claves nuevas que solo reacomodan herramientas que ya estaban en el portal vienen encendidas. Las de IA, el corporativo y las que están en desarrollo vienen apagadas. **No renombres ni quites una clave**: perdería lo que el admin guardó.
+- **Marcas de cada módulo**:
+  - `estado: 'desarrollo'`: en el menú lleva «Pronto» y abre `#panel-desarrollo`, con lo que incluirá y un botón que prellena una solicitud.
+  - `ia` (implica `extra`) y `extra` (NOM transporte): **los paquetes no los tocan**.
+  - Aplicar un paquete enciende los módulos disponibles no-extra de sus secciones y apaga los de las demás. Los que están en desarrollo y los extra se quedan como estaban.
+- **Portal**:
+  - Cada sección es `<div class="sb-grupo" data-seccion>` con un botón plegable. Empiezan plegadas y el estado se guarda en `localStorage` (`cl_menu_secciones_v1`). La sección de la entrada activa se abre sola, y una sección sin entradas visibles se oculta.
+  - El código está en `assets/js/portal/menu-modulos.js` (`menu*`, en `NUEVOS`); los ganchos en `navegacion.js` y `documentos.js` están en `AGREGADAS`.
+  - Los mosaicos de «Generar documentos» de un módulo apagado se ocultan (`MENU_GEN_MODULO`).
+  - El corporativo tiene una entrada por apartado (`menuCorp(tab)`).
+  - `asistencias-vacaciones.html?vista=control|stps|adms|tablero` abre directo esa vista (`abrirVistaInicial`).
+  - Panel «🧩 Módulos y paquetes» (`catalogo`): el cliente ve qué tiene, qué puede contratar y qué viene.
+- **Transición a 40 horas** (`assets/js/portal/reforma40-panel.js`, módulo `reforma40`): toma el horario pactado de cada trabajador activo (incluye turno partido), con `JornadaSTPS.minutosPactados`, y lo compara contra el tope de cada año (`topeSemanal`: 48/46/44/42/40). Los días de descanso salen de `dias_descanso` (sábado y domingo si no hay). Se puede descontar comida de 30 o 60 min. Es una referencia para planear, no un dictamen.
+- **Dashboard**: el modal 🧩 Módulos agrupa por sección, con una casilla por sección (a medias si solo algunas entradas están encendidas), marcas «IA», «Extra» y «En desarrollo», y «Aplicar paquete», que solo marca casillas hasta que se pulsa Guardar.
+- **Si agregas un módulo**: va en el catálogo y en el menú de `portal-cliente.html` (`data-modulo`, dentro del bloque de su sección). Si es nuevo, que sea `default: false`. Si un módulo en desarrollo vive dentro de una sección disponible, lleva `detalle`.
+- **Pruebas**:
+  - `node tests/modulos-cliente.test.js`: catálogo contra menú, claves originales, paquetes.
+  - `node tests/menu-modulos-navegador.test.js`: menú plegable, módulos apagados y en desarrollo, corporativo, 40 horas con números conocidos, catálogo, celular y el modal del dashboard. `MENU_CAPTURAS=<carpeta>` guarda capturas.
+  - `tests/portal-navegador.test.js` ahora compara el menú como conjunto de las entradas que ya existían (con los renombres «Mis firmas» → «Firma NOM-151 (AllSign)» y «Generar nuevo» → «Generar documentos») y el texto de cada panel sin la barra lateral.
+
 ## Revisión de seguridad de funciones (diciembre 2026)
 
 Revisión contra una lista de 10 puntos (límite de peticiones, llaves, RLS, archivos, inputs, rutas, pagos, prompt injection, errores, logs). Lo que se corrigió y las reglas que quedan:

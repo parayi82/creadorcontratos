@@ -209,7 +209,9 @@ test('catálogo de módulos: corporativo existe y viene apagado por omisión', (
 });
 test('portal: entrada de menú oculta, panel y scripts', () => {
   const html = fs.readFileSync(path.join(RAIZ, 'portal-cliente.html'), 'utf8');
-  assert.ok(/<div class="nav-item" data-modulo="corporativo" hidden onclick="goPanel\('corporativo'\)">/.test(html));
+  // Desde dic 2026 cada apartado tiene su entrada (menú agrupado por módulo), todas ocultas por omisión
+  const entradas = [...html.matchAll(/<div class="nav-item" data-modulo="corporativo" data-corp="(\w+)" hidden onclick="menuCorp\('\1'\)">/g)].map(m => m[1]);
+  assert.deepStrictEqual(entradas, ['resumen', 'sociedad', 'socios', 'organos', 'asambleas', 'escrituras', 'libro']);
   assert.ok(html.includes('id="panel-corporativo"'));
   const pos = (f) => html.indexOf('<script src="' + f + '?v=');
   const iR = pos('assets/js/portal/corporativo-reglas.js'), iC = pos('assets/js/portal/corporativo.js'), iA = pos('assets/js/portal-app.js');

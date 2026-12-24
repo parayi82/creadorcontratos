@@ -6,7 +6,7 @@
 //        Cualquier sesión que pueda ver ese RFC (el cliente, su despacho o
 //        matriz, o el admin). La usa portal-cliente para armar el menú.
 //
-//   POST { accion:'leer', rfcs:[...] }     → { catalogo, porRfc: { rfc: {clave: bool} } }   (solo admin)
+//   POST { accion:'leer', rfcs:[...] }     → { catalogo, secciones, paquetes, porRfc: { rfc: {clave: bool} } }   (solo admin)
 //   POST { accion:'guardar', rfcs:[...], cambios:{ clave: bool } }                          (solo admin)
 //        Aplica los mismos cambios a todas las claves de rfcs (p. ej. todas
 //        las sucursales de una matriz). Las claves que no vienen en
@@ -23,7 +23,7 @@ const { handleCors, clientIp, safeJson, errorInterno, maskRfc, logSecurityEvent 
 const { checkRateLimit } = require('./_rate-limiter');
 const { verificarSesion, verificarAdmin, puedeAccederRFC } = require('./_admin-auth');
 const { leerTodo } = require('./_paginar');
-const { MODULOS, modulosEfectivos, validarCambios } = require('./_modulos');
+const { MODULOS, SECCIONES, PAQUETES, modulosEfectivos, validarCambios } = require('./_modulos');
 
 const MAX_RFCS = 200;
 const RFC_VALIDO = /^[A-ZÑ&0-9-]{10,20}$/;
@@ -80,11 +80,11 @@ exports.handler = async (event) => {
           .in('cliente_rfc', rfcs).order('cliente_rfc').order('modulo'));
       } catch (e) {
         if (!tablaFaltante(e)) throw e;
-        return responder(200, { catalogo: MODULOS, porRfc: Object.fromEntries(rfcs.map(r => [r, modulosEfectivos([])])), falta_migracion: true });
+        return responder(200, { catalogo: MODULOS, secciones: SECCIONES, paquetes: PAQUETES, porRfc: Object.fromEntries(rfcs.map(r => [r, modulosEfectivos([])])), falta_migracion: true });
       }
       const porRfc = {};
       for (const r of rfcs) porRfc[r] = modulosEfectivos(filas.filter(f => f.cliente_rfc === r));
-      return responder(200, { catalogo: MODULOS, porRfc });
+      return responder(200, { catalogo: MODULOS, secciones: SECCIONES, paquetes: PAQUETES, porRfc });
     }
 
     if (body.accion === 'guardar') {

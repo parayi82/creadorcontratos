@@ -7,34 +7,31 @@
 //
 // En la tabla cliente_modulos solo se guardan los cambios hechos por el
 // admin; lo que no tiene renglón toma el valor `default` de aquí.
-// Para agregar un módulo nuevo: agrégalo aquí (default false si solo
-// algunos clientes lo tendrán) y ponle data-modulo="<clave>" a su entrada
-// del menú en portal-cliente.html.
+// Para agregar un módulo nuevo: agrégalo en assets/js/modulos-catalogo.js
+// (default false si solo algunos clientes lo tendrán) y ponle
+// data-modulo="<clave>" a su entrada del menú en portal-cliente.html, dentro
+// del bloque de su sección.
 
 'use strict';
 
-const MODULOS = [
-  { clave: 'simulador',        nombre: 'Simulador de riesgo',         grupo: 'Mi empresa', default: true },
-  { clave: 'contratos_sector', nombre: 'Contratos por sector',        grupo: 'Mi empresa', default: true },
-  { clave: 'reportes',         nombre: 'Reportes gerenciales',        grupo: 'Mi empresa', default: true },
-  { clave: 'firmas',           nombre: 'Mis firmas',                  grupo: 'Mi empresa', default: true },
-  { clave: 'compliance',       nombre: 'Mi compliance',               grupo: 'Mi empresa', default: true },
-  { clave: 'alertas',          nombre: 'Alertas',                     grupo: 'Mi empresa', default: true },
-  { clave: 'comisiones',       nombre: 'Comisiones mixtas',           grupo: 'Mi empresa', default: true },
-  { clave: 'nom035',           nombre: 'NOM-035',                     grupo: 'Mi empresa', default: true },
-  { clave: 'nomtransporte',    nombre: 'NOM transporte',              grupo: 'Mi empresa', default: false },
-  { clave: 'corporativo',      nombre: 'Compliance corporativo',      grupo: 'Mi empresa', default: false },
-  { clave: 'historial',        nombre: 'Historial de plantilla',      grupo: 'Mi empresa', default: true },
-  { clave: 'generadores',      nombre: 'Generar documentos',          grupo: 'Documentos', default: true },
-  { clave: 'firma_simple',     nombre: 'Firma en pantalla',           grupo: 'Documentos', default: true },
-  { clave: 'solicitudes',      nombre: 'Solicitar asesoría',          grupo: 'Documentos', default: true },
-  { clave: 'expedientes',      nombre: 'Expedientes de trabajadores', grupo: 'Personal',   default: true },
-  { clave: 'checador',         nombre: 'Checador digital',            grupo: 'Personal',   default: true },
-  { clave: 'psicometricas',    nombre: 'Pruebas psicométricas',       grupo: 'Personal',   default: true },
-  { clave: 'auditor',          nombre: 'Auditor virtual',             grupo: 'Personal',   default: true },
-  { clave: 'calculadora',      nombre: 'Calculadora laboral',         grupo: 'Asistente IA', default: true },
-  { clave: 'asistente',        nombre: 'Consultas legales',           grupo: 'Asistente IA', default: true },
-];
+// Desde diciembre 2026 el catálogo completo (secciones vendibles, entradas
+// del menú y paquetes) vive en assets/js/modulos-catalogo.js, que también
+// usan el portal y el dashboard. Aquí se arma la lista con la forma de
+// siempre: { clave, nombre, grupo, default } + seccion, estado, ia y extra.
+// `grupo` es el nombre de la sección: el modal 🧩 del admin agrupa por él.
+const CATALOGO = require('../../assets/js/modulos-catalogo');
+const { SECCIONES, PAQUETES } = CATALOGO;
+
+const MODULOS = CATALOGO.MODULOS.map(m => ({
+  clave: m.clave,
+  nombre: m.nombre,
+  grupo: CATALOGO.SECCION[m.seccion].nombre,
+  seccion: m.seccion,
+  default: m.default,
+  estado: m.estado,
+  ia: !!m.ia,
+  extra: m.extra,
+}));
 
 const CLAVES = new Set(MODULOS.map(m => m.clave));
 
@@ -61,4 +58,4 @@ function validarCambios(cambios) {
   return limpio;
 }
 
-module.exports = { MODULOS, CLAVES, modulosEfectivos, validarCambios };
+module.exports = { MODULOS, SECCIONES, PAQUETES, CLAVES, modulosEfectivos, validarCambios };

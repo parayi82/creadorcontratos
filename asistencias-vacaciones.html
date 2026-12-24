@@ -7161,6 +7161,18 @@ async function iniciarApp(session) {
   if(ap) ap.style.setProperty('display','block','important');
   await cargarTrabajadores();
   cargarContadorAlertas(); // badge en pestaña sin bloquear
+  abrirVistaInicial();
+}
+
+// Vista que pide el menú del portal: asistencias-vacaciones.html?vista=
+// control (asistencias del día) | stps (registro de jornada) | adms (relojes
+// biométricos) | tablero (vacaciones) | alertas. Sin ?vista= abre Expedientes.
+function abrirVistaInicial(){
+  let v = '';
+  try { v = new URLSearchParams(location.search).get('vista') || ''; } catch(_) {}
+  if (v === 'tablero' || v === 'alertas' || v === 'adms') cambiarVistaMain(v);
+  else if (v === 'control') abrirControlAsistencias();
+  else if (v === 'stps') abrirModalSTPS();
 }
 
 // ══════════════════════════════════════════════════════════════

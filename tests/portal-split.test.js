@@ -58,6 +58,8 @@ const NUEVOS = [
   'assets/js/portal/datos-patron-panel.js',     // Configuración → datos del patrón (dic 2026)
   'assets/js/portal/firma-simple-panel.js',     // Documentos → firma en pantalla (dic 2026)
   'assets/js/portal/transferencia-panel.js',    // Suscripción → pagar por transferencia (dic 2026)
+  'assets/js/portal/menu-modulos.js',           // menú agrupado por módulo y catálogo (dic 2026)
+  'assets/js/portal/reforma40-panel.js',        // Reloj checador → transición a 40 horas (dic 2026)
 ];
 // Líneas agregadas a propósito a archivos de la división; se quitan antes de comparar.
 const AGREGADAS = {
@@ -68,6 +70,12 @@ const AGREGADAS = {
     "  firma_simple:'Firma en pantalla — firma electrónica simple sin costo',",
     "  if(id==='firma_simple') fsCargar();",
     "  if(id==='suscripcion') trCargar();",
+    "    if (typeof menuActualizarSecciones === 'function') menuActualizarSecciones();",
+    "  if (typeof menuAlCambiarPanel === 'function') menuAlCambiarPanel(id);",
+  ],
+  // Los mosaicos de otros módulos siguen a los módulos del cliente (dic 2026)
+  'assets/js/portal/documentos.js': [
+    "  if (typeof menuFiltrarGeneradores === 'function') menuFiltrarGeneradores(gens);",
   ],
   // Las alertas programadas a futuro no se muestran antes de su día (dic 2026)
   'assets/js/portal-app.js': [

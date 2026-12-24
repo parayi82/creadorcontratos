@@ -7,9 +7,10 @@
 # comparten los contratos y plantillas-cliente, y el de datos del patrón lo usa
 # datos-patron, y las reglas de la firma en pantalla las usan firma-simple y
 # firma-simple-publico, y la cuenta para transferencias la usa
-# pago-transferencia: se empaquetan con las funciones.
+# pago-transferencia, y el catálogo de módulos y paquetes lo usan _modulos y
+# modulos-cliente: se empaquetan con las funciones.
 [functions]
-  included_files = ["assets/js/jornada-stps.js", "assets/js/plantillas-cliente.js", "assets/js/datos-patron.js", "assets/js/firma-simple.js", "assets/js/pago-transferencia.js"]
+  included_files = ["assets/js/jornada-stps.js", "assets/js/plantillas-cliente.js", "assets/js/datos-patron.js", "assets/js/firma-simple.js", "assets/js/pago-transferencia.js", "assets/js/modulos-catalogo.js"]
 
 # Rutas limpias: el frontend llama a /api/... en vez de /.netlify/functions/...
 [[redirects]]

@@ -11,7 +11,9 @@
 <script src="lft-glosario.js?v=20260807"></script>
 <script src="assets/js/datos-patron.js?v=20261218"></script>
 <script src="assets/js/firma-simple.js?v=20261222b"></script>
-<script src="assets/js/pago-transferencia.js?v=20261222c"></script>
+<script src="assets/js/pago-transferencia.js?v=20261224"></script>
+<script src="assets/js/modulos-catalogo.js?v=20261224"></script>
+<script src="assets/js/jornada-stps.js?v=20261224"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -95,6 +97,57 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
 .nav-item.active{background:rgba(255,255,255,.12);color:#fff;font-weight:500;}
 .nav-icon{width:20px;text-align:center;font-size:15px;}
 .nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:20px;}
+/* Menú agrupado por módulo (assets/js/portal/menu-modulos.js) */
+.sb-grupo[hidden]{display:none !important;}
+.sb-grupo-base{margin-bottom:4px;}
+.sb-sec-btn{display:flex;align-items:center;gap:7px;width:100%;background:none;border:0;border-radius:6px;cursor:pointer;text-align:left;font-family:inherit;color:rgba(255,255,255,.5);padding:11px 8px 6px;transition:color .15s,background .15s;}
+.sb-sec-btn:hover,.sb-sec-btn:focus-visible{color:rgba(255,255,255,.9);background:rgba(255,255,255,.04);outline:none;}
+.sb-sec-ico{font-size:12px;letter-spacing:0;filter:saturate(.8);}
+.sb-sec-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sb-chev{display:inline-block;font-size:10px;line-height:1;transition:transform .15s;}
+.sb-grupo.cerrado .sb-chev{transform:rotate(-90deg);}
+.sb-grupo.cerrado .sb-items{display:none;}
+.sb-items{padding-left:4px;border-left:1px solid rgba(255,255,255,.07);margin-left:10px;}
+.sb-grupo.tiene-activo > .sb-sec-btn{color:#5eead4;}
+.nav-tag{margin-left:auto;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#fcd34d;border:1px solid rgba(252,211,77,.45);padding:0 5px;border-radius:10px;}
+/* Catálogo de módulos y módulo en desarrollo */
+.mc-intro{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.mc-paquetes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:22px;}
+.mc-paq{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:6px;}
+.mc-paq.incluido{border-color:#0f766e;box-shadow:0 0 0 2px rgba(15,118,110,.12);}
+.mc-paq-n{font-weight:800;font-size:14px;}
+.mc-paq-l{font-size:12px;color:var(--ink2);line-height:1.45;flex:1;}
+.mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+.mc-sec{background:var(--white);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;display:flex;flex-direction:column;gap:8px;}
+.mc-sec-h{display:flex;align-items:flex-start;gap:10px;}
+.mc-sec-ico{font-size:22px;line-height:1;}
+.mc-sec-n{font-weight:700;font-size:14px;line-height:1.3;}
+.mc-sec-r{font-size:12.5px;color:var(--ink2);line-height:1.5;}
+.mc-sec details{font-size:12px;color:var(--ink2);}
+.mc-sec summary{cursor:pointer;font-weight:600;color:var(--navy2,#1e3a5f);}
+.mc-sec ul,.md-card ul{margin:6px 0 0 18px;padding:0;line-height:1.55;}
+.mc-base{font-size:11px;color:var(--ink3);line-height:1.45;}
+.mc-acc{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;}
+.mc-chip{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;}
+.mc-chip.incluido{background:#dcfce7;color:#166534;}
+.mc-chip.parte{background:#e0f2fe;color:#075985;}
+.mc-chip.contratar{background:#f1f5f9;color:#334155;}
+.mc-chip.pronto{background:#fef3c7;color:#92400e;}
+.md-card{max-width:760px;margin:0 auto;background:var(--white);border:1px solid var(--border);border-radius:14px;padding:26px 28px;}
+.md-card h2{font-size:20px;margin:6px 0 8px;}
+.md-card h3{font-size:13px;margin:18px 0 4px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3);}
+/* Transición a 40 horas */
+.r40-anios{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:14px 0 4px;}
+.r40-anio{border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center;background:var(--white);}
+.r40-anio b{display:block;font-size:22px;}
+.r40-anio.actual{border-color:#0f766e;background:#f0fdfa;}
+.r40-tabla{width:100%;border-collapse:collapse;font-size:12.5px;}
+.r40-tabla th,.r40-tabla td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top;}
+.r40-tabla th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3);}
+.r40-tabla td.num,.r40-tabla th.num{text-align:right;font-variant-numeric:tabular-nums;}
+.r40-exc{color:#b91c1c;font-weight:700;}
+.r40-ok{color:#15803d;}
+@media (max-width:700px){.r40-anios{grid-template-columns:repeat(3,1fr);} .r40-tabla .r40-opc{display:none;} .md-card{padding:20px 16px;}}
 .sb-user{padding:14px 16px;border-top:1px solid rgba(255,255,255,.07);}
 .sb-user-name{font-size:12px;font-weight:600;color:#fff;margin-bottom:2px;}
 .sb-user-rfc{font-size:10px;color:rgba(255,255,255,.35);font-family:monospace;}
@@ -542,35 +595,153 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
       <div id="sb-despacho-nombre" style="color:#fff;font-weight:600;font-size:12px;"></div>
     </div>
     <div class="sb-nav">
-      <div class="sb-sec">Mi empresa</div>
-      <div class="nav-item active" onclick="goPanel('inicio')"><span class="nav-icon">⊞</span> Inicio</div>
-      <div class="nav-item" data-modulo="simulador" onclick="window.open('simulador-riesgo.html')"><span class="nav-icon">⚠️</span> Simulador de riesgo</div>
-      <div class="nav-item" data-modulo="contratos_sector" onclick="window.open('contratos-por-sector.html')"><span class="nav-icon">🏭</span> Contratos por sector</div>
-      <div class="nav-item" data-modulo="reportes" onclick="goPanel('reportes')"><span class="nav-icon">📊</span> Reportes gerenciales</div>
-      <div class="nav-item" data-modulo="firmas" onclick="goPanel('firmas')"><span class="nav-icon">✍️</span> Mis firmas <span class="nav-badge" id="sb-firmas-creditos-badge" style="display:none;background:#6366f1;">0</span></div>
-      <div class="nav-item" data-modulo="compliance" onclick="goPanel('compliance')"><span class="nav-icon">📊</span> Mi compliance</div>
-      <div class="nav-item" data-modulo="alertas" onclick="goPanel('alertas')"><span class="nav-icon">🔔</span> Alertas <span class="nav-badge" id="sb-alert-badge">0</span></div>
-      <div class="nav-item" data-modulo="comisiones" onclick="goPanel('comisiones')"><span class="nav-icon">🏛</span> Comisiones mixtas</div>
-      <div class="nav-item" data-modulo="nom035" onclick="goPanel('nom035')"><span class="nav-icon">🛡</span> NOM-035</div>
-      <div class="nav-item" data-modulo="nomtransporte" hidden onclick="goPanel('nomtransporte')"><span class="nav-icon">🚛</span> NOM transporte</div>
-      <div class="nav-item" data-modulo="corporativo" hidden onclick="goPanel('corporativo')"><span class="nav-icon">🏢</span> Compliance corporativo</div>
-      <div class="nav-item" data-modulo="historial" onclick="goPanel('historial')"><span class="nav-icon">📋</span> Historial de plantilla</div>
+      <div class="sb-grupo sb-grupo-base" data-seccion="panel">
+        <div class="nav-item active" onclick="goPanel('inicio')"><span class="nav-icon">⊞</span> Inicio</div>
+        <div class="nav-item" data-modulo="alertas" onclick="goPanel('alertas')"><span class="nav-icon">🔔</span> Alertas <span class="nav-badge" id="sb-alert-badge">0</span></div>
+      </div>
+      <div class="sb-grupo" data-seccion="gerencial">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('gerencial')" aria-expanded="true"><span class="sb-sec-ico">📊</span><span class="sb-sec-txt">Gerencial</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="compliance" onclick="goPanel('compliance')"><span class="nav-icon">📊</span> Mi compliance</div>
+          <div class="nav-item" data-modulo="reportes" onclick="goPanel('reportes')"><span class="nav-icon">📊</span> Reportes gerenciales</div>
+          <div class="nav-item" data-modulo="diagnostico" onclick="menuAbrir('diagnostico-cumplimiento.html')"><span class="nav-icon">🩺</span> Diagnóstico de cumplimiento</div>
+          <div class="nav-item" data-modulo="simulador" onclick="window.open('simulador-riesgo.html')"><span class="nav-icon">⚠️</span> Simulador de riesgo</div>
+          <div class="nav-item" data-modulo="exposicion" onclick="menuAbrir('simulador-despido.html')"><span class="nav-icon">💸</span> Exposición por despido</div>
+          <div class="nav-item" data-modulo="motor_riesgo" hidden onclick="menuAbrir('motor-riesgo-ia.html')"><span class="nav-icon">🤖</span> Motor de riesgo con IA</div>
+          <div class="nav-item" data-modulo="roi" hidden onclick="menuDesarrollo('roi')"><span class="nav-icon">💹</span> ROI del cumplimiento <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="checador">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('checador')" aria-expanded="true"><span class="sb-sec-ico">⏱</span><span class="sb-sec-txt">Reloj checador</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="checador" onclick="window.open('checador.html');cerrarSidebarMobile()"><span class="nav-icon">⏱</span> Checador digital</div>
+          <div class="nav-item" data-modulo="asistencias" onclick="menuAbrir('asistencias-vacaciones.html?vista=control', false)"><span class="nav-icon">✅</span> Control de asistencias</div>
+          <div class="nav-item" data-modulo="jornada_stps" onclick="menuAbrir('asistencias-vacaciones.html?vista=stps', false)"><span class="nav-icon">🗂️</span> Registro de jornada STPS</div>
+          <div class="nav-item" data-modulo="checador_red" onclick="menuAbrir('asistencias-vacaciones.html?vista=adms', false)"><span class="nav-icon">📡</span> Relojes biométricos (ZKTeco)</div>
+          <div class="nav-item" data-modulo="reforma40" onclick="goPanel('reforma40')"><span class="nav-icon">🕓</span> Transición a 40 horas</div>
+          <div class="nav-item" data-modulo="analisis_jornada" hidden onclick="menuAbrir('analisis-jornada-ia.html')"><span class="nav-icon">🤖</span> Análisis de jornada con IA</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="personal">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('personal')" aria-expanded="true"><span class="sb-sec-ico">👥</span><span class="sb-sec-txt">Trabajadores</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="expedientes" onclick="window.open('asistencias-vacaciones.html');cerrarSidebarMobile()"><span class="nav-icon">🗂</span> Expedientes de trabajadores</div>
+          <div class="nav-item" data-modulo="vacaciones" onclick="menuAbrir('asistencias-vacaciones.html?vista=tablero', false)"><span class="nav-icon">🏖</span> Vacaciones</div>
+          <div class="nav-item" data-modulo="nomina" onclick="menuAbrir('recibos-pagos.html')"><span class="nav-icon">💵</span> Nómina y recibos</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="contratos">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('contratos')" aria-expanded="true"><span class="sb-sec-ico">📝</span><span class="sb-sec-txt">Contratos y documentos</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="generadores" onclick="goPanel('generadores')"><span class="nav-icon">✏️</span> Generar documentos</div>
+          <div class="nav-item" data-modulo="contratos_sector" onclick="window.open('contratos-por-sector.html')"><span class="nav-icon">🏭</span> Contratos por sector</div>
+          <div class="nav-item" data-modulo="biblioteca" onclick="menuAbrir('biblioteca-documentos.html')"><span class="nav-icon">📚</span> Políticas y reglamentos</div>
+          <div class="nav-item" data-modulo="generador_ia" hidden onclick="menuAbrir('generador-avanzado-ia.html')"><span class="nav-icon">🤖</span> Cláusulas y escritos con IA</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="rh">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('rh')" aria-expanded="true"><span class="sb-sec-ico">🧑‍💼</span><span class="sb-sec-txt">Administración y RH</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="auditor" onclick="window.open('auditor-virtual.html?empresa='+encodeURIComponent((clienteActual&&clienteActual.empresa)||'')+'&rfc='+encodeURIComponent((clienteActual&&clienteActual.rfc)||''));cerrarSidebarMobile()"><span class="nav-icon">🛡️</span> Auditor Virtual</div>
+          <div class="nav-item" data-modulo="psicometricas" onclick="window.open('pruebas-psicometricas.html');cerrarSidebarMobile()"><span class="nav-icon">🧠</span> Pruebas psicométricas</div>
+          <div class="nav-item" data-modulo="calculadora" onclick="goPanel('calculadora')"><span class="nav-icon">🧮</span> Calculadora laboral</div>
+          <div class="nav-item" data-modulo="historial" onclick="goPanel('historial')"><span class="nav-icon">📋</span> Historial de plantilla</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="firmas">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('firmas')" aria-expanded="true"><span class="sb-sec-ico">✍️</span><span class="sb-sec-txt">Firmas electrónicas</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="firmas" onclick="goPanel('firmas')"><span class="nav-icon">✍️</span> Firma NOM-151 (AllSign) <span class="nav-badge" id="sb-firmas-creditos-badge" style="display:none;background:#6366f1;">0</span></div>
+          <div class="nav-item" data-modulo="firma_simple" id="nav-firma-simple" onclick="goPanel('firma_simple')"><span class="nav-icon">🖊️</span> Firma en pantalla</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="noms">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('noms')" aria-expanded="true"><span class="sb-sec-ico">🛡</span><span class="sb-sec-txt">NOM y STPS</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="nom035" onclick="goPanel('nom035')"><span class="nav-icon">🛡</span> NOM-035</div>
+          <div class="nav-item" data-modulo="comisiones" onclick="goPanel('comisiones')"><span class="nav-icon">🏛</span> Comisiones mixtas</div>
+          <div class="nav-item" data-modulo="nom037" onclick="menuAbrir('nom037-teletrabajo.html')"><span class="nav-icon">🏠</span> NOM-037 teletrabajo</div>
+          <div class="nav-item" data-modulo="ley_silla" onclick="menuAbrir('ley-silla.html')"><span class="nav-icon">🪑</span> Ley Silla</div>
+          <div class="nav-item" data-modulo="nomtransporte" hidden onclick="goPanel('nomtransporte')"><span class="nav-icon">🚛</span> NOM transporte</div>
+          <div class="nav-item" data-modulo="capacitacion" hidden onclick="menuDesarrollo('capacitacion')"><span class="nav-icon">🎓</span> Capacitación y DC-3 <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="repse">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('repse')" aria-expanded="true"><span class="sb-sec-ico">🏭</span><span class="sb-sec-txt">REPSE</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="repse_diagnostico" onclick="menuAbrir('diagnostico-repse.html')"><span class="nav-icon">🔍</span> ¿Necesito REPSE?</div>
+          <div class="nav-item" data-modulo="repse_contrato" onclick="menuAbrir('contrato-repse.html')"><span class="nav-icon">📄</span> Contrato REPSE</div>
+          <div class="nav-item" data-modulo="repse_gestor" onclick="menuAbrir('gestor-repse.html')"><span class="nav-icon">📋</span> Gestor de proveedores</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="corporativo">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('corporativo')" aria-expanded="true"><span class="sb-sec-ico">🏢</span><span class="sb-sec-txt">Gobierno corporativo</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="corporativo" data-corp="resumen" hidden onclick="menuCorp('resumen')"><span class="nav-icon">📅</span> Calendario de obligaciones</div>
+          <div class="nav-item" data-modulo="corporativo" data-corp="sociedad" hidden onclick="menuCorp('sociedad')"><span class="nav-icon">🏢</span> Datos de la sociedad</div>
+          <div class="nav-item" data-modulo="corporativo" data-corp="socios" hidden onclick="menuCorp('socios')"><span class="nav-icon">👥</span> Socios y beneficiario controlador</div>
+          <div class="nav-item" data-modulo="corporativo" data-corp="organos" hidden onclick="menuCorp('organos')"><span class="nav-icon">🏛</span> Gobierno y poderes</div>
+          <div class="nav-item" data-modulo="corporativo" data-corp="asambleas" hidden onclick="menuCorp('asambleas')"><span class="nav-icon">🗳</span> Actas de asamblea</div>
+          <div class="nav-item" data-modulo="corporativo" data-corp="escrituras" hidden onclick="menuCorp('escrituras')"><span class="nav-icon">📜</span> Verificación de actas y escrituras</div>
+          <div class="nav-item" data-modulo="corporativo" data-corp="libro" hidden onclick="menuCorp('libro')"><span class="nav-icon">📒</span> Libros de la empresa</div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="activos">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('activos')" aria-expanded="true"><span class="sb-sec-ico">🔐</span><span class="sb-sec-txt">Protección de activos</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="resguardo" onclick="menuAbrir('asignacion-recursos.html')"><span class="nav-icon">🧰</span> Resguardo de bienes</div>
+          <div class="nav-item" data-modulo="cobranza" onclick="menuAbrir('cobranza-pagares.html')"><span class="nav-icon">🧾</span> Cobranza y pagarés</div>
+          <div class="nav-item" data-modulo="cobranza" onclick="menuAbrir('cartas-poder-varios.html')"><span class="nav-icon">💰</span> Mutuo y cartas poder</div>
+          <div class="nav-item" data-modulo="confidencialidad" onclick="menuAbrir('confidencialidad-civiles.html')"><span class="nav-icon">🔒</span> Confidencialidad y secretos</div>
+          <div class="nav-item" data-modulo="propiedad_intelectual" hidden onclick="menuDesarrollo('propiedad_intelectual')"><span class="nav-icon">®️</span> Marcas y propiedad intelectual <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="imss">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('imss')" aria-expanded="true"><span class="sb-sec-ico">🏥</span><span class="sb-sec-txt">IMSS e INFONAVIT</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="imss" hidden onclick="menuDesarrollo('imss')"><span class="nav-icon">🏥</span> Movimientos y cuotas <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="contabilidad">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('contabilidad')" aria-expanded="true"><span class="sb-sec-ico">📈</span><span class="sb-sec-txt">Contabilidad y finanzas</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="contabilidad" hidden onclick="menuDesarrollo('contabilidad')"><span class="nav-icon">📈</span> Costos y calendario fiscal <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="datos">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('datos')" aria-expanded="true"><span class="sb-sec-ico">🔏</span><span class="sb-sec-txt">Datos personales</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="datos_personales" hidden onclick="menuDesarrollo('datos_personales')"><span class="nav-icon">🔏</span> Avisos y consentimientos <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="pld">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('pld')" aria-expanded="true"><span class="sb-sec-ico">🏦</span><span class="sb-sec-txt">Antilavado (PLD)</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="pld" hidden onclick="menuDesarrollo('pld')"><span class="nav-icon">🏦</span> Programa antilavado <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="penal">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('penal')" aria-expanded="true"><span class="sb-sec-ico">⚖️</span><span class="sb-sec-txt">Compliance penal</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="penal" hidden onclick="menuDesarrollo('penal')"><span class="nav-icon">⚖️</span> Programa de cumplimiento <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="ambiental">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('ambiental')" aria-expanded="true"><span class="sb-sec-ico">🌱</span><span class="sb-sec-txt">Ambiental y ESG</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="ambiental" hidden onclick="menuDesarrollo('ambiental')"><span class="nav-icon">🌱</span> Permisos y residuos <span class="nav-tag">Pronto</span></div>
+        </div>
+      </div>
+      <div class="sb-grupo" data-seccion="asesoria">
+        <button type="button" class="sb-sec sb-sec-btn" onclick="menuAlternarSeccion('asesoria')" aria-expanded="true"><span class="sb-sec-ico">💬</span><span class="sb-sec-txt">Asesoría legal</span><span class="sb-chev">▾</span></button>
+        <div class="sb-items">
+          <div class="nav-item" data-modulo="asistente" onclick="goPanel('asistente')"><span class="nav-icon">⚖️</span> Consultas legales</div>
+          <div class="nav-item" data-modulo="solicitudes" onclick="goPanel('solicitudes')"><span class="nav-icon">📨</span> Solicitar asesoría</div>
+        </div>
+      </div>
 
-      <div class="sb-sec">Documentos</div>
-
-      <div class="nav-item" data-modulo="generadores" onclick="goPanel('generadores')"><span class="nav-icon">✏️</span> Generar nuevo</div>
-      <div class="nav-item" data-modulo="firma_simple" id="nav-firma-simple" onclick="goPanel('firma_simple')"><span class="nav-icon">🖊️</span> Firma en pantalla</div>
-      <div class="nav-item" data-modulo="solicitudes" onclick="goPanel('solicitudes')"><span class="nav-icon">📨</span> Solicitar asesoría</div>
-
-      <div class="sb-sec">Personal</div>
-      <div class="nav-item" data-modulo="expedientes" onclick="window.open('asistencias-vacaciones.html');cerrarSidebarMobile()"><span class="nav-icon">🗂</span> Expedientes de trabajadores</div>
-      <div class="nav-item" data-modulo="checador" onclick="window.open('checador.html');cerrarSidebarMobile()"><span class="nav-icon">⏱</span> Checador digital</div>
-      <div class="nav-item" data-modulo="psicometricas" onclick="window.open('pruebas-psicometricas.html');cerrarSidebarMobile()"><span class="nav-icon">🧠</span> Pruebas psicométricas</div>
-      <div class="nav-item" data-modulo="auditor" onclick="window.open('auditor-virtual.html?empresa='+encodeURIComponent((clienteActual&&clienteActual.empresa)||'')+'&rfc='+encodeURIComponent((clienteActual&&clienteActual.rfc)||''));cerrarSidebarMobile()"><span class="nav-icon">🛡️</span> Auditor Virtual</div>
-
-      <div class="sb-sec">Asistente IA</div>
-      <div class="nav-item" data-modulo="calculadora" onclick="goPanel('calculadora')"><span class="nav-icon">🧮</span> Calculadora laboral</div>
-      <div class="nav-item" data-modulo="asistente" onclick="goPanel('asistente')"><span class="nav-icon">⚖️</span> Consultas legales</div>
+      <div class="sb-sec">Explorar</div>
+      <div class="nav-item" id="nav-catalogo" onclick="goPanel('catalogo')"><span class="nav-icon">🧩</span> Módulos y paquetes</div>
 
       <div id="sb-mi-cuenta-sec">
         <div class="sb-sec">Mi cuenta</div>
@@ -1212,6 +1383,17 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
         <div id="hist-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
       </div>
 
+      <!-- ── MÓDULOS Y PAQUETES, MÓDULO EN DESARROLLO y TRANSICIÓN A 40 HORAS (assets/js/portal/menu-modulos.js y reforma40-panel.js) ── -->
+      <div class="panel" id="panel-catalogo">
+        <div id="catalogo-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
+      </div>
+      <div class="panel" id="panel-desarrollo">
+        <div id="desarrollo-contenido"></div>
+      </div>
+      <div class="panel" id="panel-reforma40">
+        <div id="r40-contenido"><div style="text-align:center;padding:60px;color:var(--ink3);">⏳ Cargando…</div></div>
+      </div>
+
       <!-- ── SUSCRIPCIÓN ── -->
       <div class="panel" id="panel-suscripcion">
         <div class="two-col">
@@ -1422,24 +1604,26 @@ body{font-family:var(--font);background:var(--surface);color:var(--ink);min-heig
   </div>
 </div>
 
-<script src="assets/js/portal/base.js?v=20261222c"></script>
-<script src="assets/js/portal/navegacion.js?v=20261222c"></script>
-<script src="assets/js/portal/inicio-cumplimiento.js?v=20261222c"></script>
-<script src="assets/js/portal/graficas.js?v=20261222c"></script>
-<script src="assets/js/portal/reportes.js?v=20261222c"></script>
-<script src="assets/js/portal/calculadoras.js?v=20261222c"></script>
-<script src="assets/js/portal/documentos.js?v=20261222c"></script>
-<script src="assets/js/portal/trabajadores.js?v=20261222c"></script>
-<script src="assets/js/portal/asistente.js?v=20261222c"></script>
-<script src="assets/js/portal/suscripcion.js?v=20261222c"></script>
-<script src="assets/js/portal/solicitudes.js?v=20261222c"></script>
-<script src="assets/js/portal/firmas.js?v=20261222c"></script>
-<script src="assets/js/portal/corporativo-reglas.js?v=20261222c"></script>
-<script src="assets/js/portal/corporativo.js?v=20261222c"></script>
-<script src="assets/js/portal/datos-patron-panel.js?v=20261222c"></script>
-<script src="assets/js/portal/firma-simple-panel.js?v=20261222c"></script>
-<script src="assets/js/portal/transferencia-panel.js?v=20261222c"></script>
-<script src="assets/js/portal-app.js?v=20261222c"></script>
+<script src="assets/js/portal/base.js?v=20261224"></script>
+<script src="assets/js/portal/navegacion.js?v=20261224"></script>
+<script src="assets/js/portal/inicio-cumplimiento.js?v=20261224"></script>
+<script src="assets/js/portal/graficas.js?v=20261224"></script>
+<script src="assets/js/portal/reportes.js?v=20261224"></script>
+<script src="assets/js/portal/calculadoras.js?v=20261224"></script>
+<script src="assets/js/portal/documentos.js?v=20261224"></script>
+<script src="assets/js/portal/trabajadores.js?v=20261224"></script>
+<script src="assets/js/portal/asistente.js?v=20261224"></script>
+<script src="assets/js/portal/suscripcion.js?v=20261224"></script>
+<script src="assets/js/portal/solicitudes.js?v=20261224"></script>
+<script src="assets/js/portal/firmas.js?v=20261224"></script>
+<script src="assets/js/portal/corporativo-reglas.js?v=20261224"></script>
+<script src="assets/js/portal/corporativo.js?v=20261224"></script>
+<script src="assets/js/portal/datos-patron-panel.js?v=20261224"></script>
+<script src="assets/js/portal/firma-simple-panel.js?v=20261224"></script>
+<script src="assets/js/portal/transferencia-panel.js?v=20261224"></script>
+<script src="assets/js/portal/menu-modulos.js?v=20261224"></script>
+<script src="assets/js/portal/reforma40-panel.js?v=20261224"></script>
+<script src="assets/js/portal-app.js?v=20261224"></script>
 <script>
 // Redirigir a panel correcto si viene de Stripe (compra de créditos de firma)
 (function() {

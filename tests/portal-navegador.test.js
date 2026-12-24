@@ -37,7 +37,11 @@ const git = (p) => execFileSync('git', ['show', `${REF}:${p}`], { cwd: RAIZ, enc
 // excluyen de la comparación (tienen su propia prueba: tests/corporativo-navegador.test.js
 // y, la tarjeta «Datos del patrón» de Configuración, tests/recibos-navegador.test.js;
 // la firma en pantalla: tests/firma-simple-navegador.test.js).
-const NUEVOS_PANELES = ['corporativo', 'firma_simple'];
+// Menú agrupado por módulo (dic 2026, tests/menu-modulos-navegador.test.js): el
+// menú se compara como conjunto de las entradas que ya existían (con dos nombres
+// nuevos) y el texto de cada panel se toma sin la barra lateral.
+const NUEVOS_PANELES = ['corporativo', 'firma_simple', 'catalogo', 'desarrollo', 'reforma40'];
+const RENOMBRADOS = { 'Firma NOM-151 (AllSign)': 'Mis firmas', 'Generar documentos': 'Generar nuevo' };
 const NUEVOS_MENU = ['Compliance corporativo', 'Datos del patrón', 'Firma en pantalla'];
 const NUEVAS_TARJETAS = ['dp-card', 'fs-atajo', 'nav-firma-simple', 'tr-card'];
 
@@ -196,14 +200,19 @@ async function fotoPanel(page) {
     for (const id of ocultar) { const el = document.getElementById(id); if (el) el.style.display = 'none'; }
     const visible = (el) => el && getComputedStyle(el).display !== 'none';
     const canvases = [...document.querySelectorAll('.panel.active canvas')].map((c) => { try { return c.toDataURL().length + ':' + c.toDataURL().slice(-40); } catch (_) { return 'x'; } });
+    const nav = document.querySelector('.sb-nav');
+    if (nav) nav.style.display = 'none';
+    const texto = visible(app) ? app.innerText : document.body.innerText;
+    if (nav) nav.style.display = '';
     return {
-      texto: visible(app) ? app.innerText : document.body.innerText,
+      texto,
       titulo: document.getElementById('topbar-title')?.textContent,
       canvases,
       menu: [...document.querySelectorAll('.nav-item')].map((n) => (n.hidden ? '-' : '+') + n.textContent.trim().replace(/\s+/g, ' ')),
     };
   }, NUEVAS_TARJETAS);
-  foto.menu = foto.menu.filter((m) => !NUEVOS_MENU.some((n) => m.endsWith(n)));
+  foto.menu = foto.menu.filter((m) => !NUEVOS_MENU.some((n) => m.endsWith(n)))
+    .map((m) => Object.entries(RENOMBRADOS).reduce((t, [nuevo, viejo]) => t.replace(nuevo, viejo), m));
   return foto;
 }
 
@@ -271,7 +280,10 @@ async function login(navegador, variante) {
     await test(`los mismos ${o.paneles.length} paneles`, () => assert.deepStrictEqual(a.paneles, o.paneles));
     for (const id of Object.keys(o.fotos)) {
       await test(`panel "${id}": mismo texto, título, menú y gráficas`, () => {
-        assert.deepStrictEqual(a.fotos[id], o.fotos[id]);
+        // Menú: mismas entradas de antes (y en el mismo estado), sin importar el orden ni las nuevas
+        const antes = new Set(o.fotos[id].menu.map((m) => m.slice(1)));
+        const menuA = [...new Set(a.fotos[id].menu.filter((m) => antes.has(m.slice(1))))].sort();
+        assert.deepStrictEqual({ ...a.fotos[id], menu: menuA }, { ...o.fotos[id], menu: [...new Set(o.fotos[id].menu)].sort() });
       });
     }
     await test('el original sí muestra el portal (la prueba compara algo real)', () => {
@@ -283,7 +295,9 @@ async function login(navegador, variante) {
     await test('inicio de sesión desde la pantalla de login: mismo resultado', () => {
       assert.strictEqual(lo.antes.login, 'flex');
       assert.deepStrictEqual(la.antes, lo.antes);
-      assert.deepStrictEqual(la.despues, lo.despues);
+      const antes = new Set(lo.despues.menu.map((m) => m.slice(1)));
+      const menuA = [...new Set(la.despues.menu.filter((m) => antes.has(m.slice(1))))].sort();
+      assert.deepStrictEqual({ ...la.despues, menu: menuA }, { ...lo.despues, menu: [...new Set(lo.despues.menu)].sort() });
       assert.deepStrictEqual(la.errores, lo.errores);
       assert.ok(lo.despues.texto.includes('Empresa Demo SA de CV'), 'el login simulado no entró al portal');
     });

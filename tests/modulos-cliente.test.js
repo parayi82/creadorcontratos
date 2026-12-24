@@ -132,12 +132,94 @@ const ADMIN = { id: 'a1', user_metadata: { role: 'admin' } };
     estado.sinTabla = false;
   });
 
+  // Menú agrupado por módulo (dic 2026): cada entrada lleva data-modulo y va
+  // dentro del bloque data-seccion de su sección del catálogo.
+  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal-cliente.html'), 'utf8');
+  const nav = html.slice(html.indexOf('<div class="sb-nav">'), html.indexOf('<div class="sb-scroll-hint"'));
+  const C = require('../assets/js/modulos-catalogo.js');
+  const entradas = [];   // { clave, oculta, seccion }
+  for (const bloque of nav.split('<div class="sb-grupo').slice(1)) {
+    const seccion = (bloque.match(/data-seccion="([a-z0-9_]+)"/) || [])[1];
+    for (const m of bloque.matchAll(/<div class="nav-item"( [^>]*)?>/g)) {
+      const attrs = m[1] || '';
+      const clave = (attrs.match(/data-modulo="([a-z0-9_]+)"/) || [])[1];
+      if (clave) entradas.push({ clave, oculta: / hidden[ >]/.test(attrs + '>'), seccion });
+    }
+  }
+
   await test('el menú del portal y el catálogo tienen los mismos módulos, con el mismo valor por omisión', () => {
-    const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'portal-cliente.html'), 'utf8');
-    const enMenu = {};
-    for (const m of html.matchAll(/<div class="nav-item" data-modulo="([a-z0-9_]+)"( hidden)?/g)) enMenu[m[1]] = !m[2];
-    assert.deepStrictEqual(Object.keys(enMenu).sort(), MODULOS.map(m => m.clave).sort());
-    for (const m of MODULOS) assert.strictEqual(enMenu[m.clave], m.default, m.clave);
+    assert.deepStrictEqual([...new Set(entradas.map(e => e.clave))].sort(), MODULOS.map(m => m.clave).sort());
+    for (const e of entradas) assert.strictEqual(!e.oculta, C.MODULO[e.clave].default, e.clave);
+  });
+
+  await test('cada entrada del menú está en el bloque de su sección y cada sección del catálogo tiene bloque', () => {
+    for (const e of entradas) assert.strictEqual(e.seccion, C.MODULO[e.clave].seccion, e.clave);
+    const bloques = [...nav.matchAll(/<div class="sb-grupo[^"]*" data-seccion="([a-z0-9_]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual([...bloques].sort(), C.SECCIONES.map(s => s.clave).sort());
+    // Las entradas que no son módulo (Inicio, catálogo, Mi cuenta) no llevan data-modulo
+    assert.ok(/onclick="goPanel\('inicio'\)"/.test(nav) && /onclick="goPanel\('catalogo'\)"/.test(nav));
+  });
+
+  await test('las claves que ya existían no cambian ni cambian su valor por omisión', () => {
+    const antes = { simulador: true, contratos_sector: true, reportes: true, firmas: true, compliance: true, alertas: true, comisiones: true, nom035: true, nomtransporte: false, corporativo: false, historial: true, generadores: true, firma_simple: true, solicitudes: true, expedientes: true, checador: true, psicometricas: true, auditor: true, calculadora: true, asistente: true };
+    for (const [k, v] of Object.entries(antes)) {
+      assert.ok(C.MODULO[k], 'falta la clave ' + k);
+      assert.strictEqual(C.MODULO[k].default, v, k);
+    }
+  });
+
+  await test('catálogo: claves únicas, secciones válidas y lo nuevo sin usar (IA o en desarrollo) apagado', () => {
+    assert.strictEqual(new Set(C.MODULOS.map(m => m.clave)).size, C.MODULOS.length);
+    assert.strictEqual(new Set(C.SECCIONES.map(s => s.clave)).size, C.SECCIONES.length);
+    for (const m of C.MODULOS) {
+      assert.ok(C.SECCION[m.seccion], m.clave + ': sección ' + m.seccion);
+      assert.ok(['disponible', 'desarrollo'].includes(m.estado), m.clave);
+      if (m.estado === 'desarrollo' || m.ia) assert.strictEqual(m.default, false, m.clave);
+    }
+    for (const s of C.SECCIONES) {
+      assert.ok(C.modulosDeSeccion(s.clave).length, 'sección sin módulos: ' + s.clave);
+      assert.ok(s.resumen && Array.isArray(s.incluye) && s.incluye.length, 'sección sin descripción: ' + s.clave);
+      if (s.estado === 'desarrollo') assert.ok(C.modulosDeSeccion(s.clave).every(m => m.estado === 'desarrollo'), s.clave);
+    }
+    // Una entrada en desarrollo dentro de una sección que ya se usa explica qué traerá
+    for (const m of C.MODULOS) if (m.estado === 'desarrollo' && C.SECCION[m.seccion].estado !== 'desarrollo') assert.ok(m.detalle && m.detalle.length, m.clave);
+  });
+
+  await test('paquetes: cada uno incluye al anterior, empieza por el reloj checador y el último lo tiene todo', () => {
+    let prev = [];
+    for (const p of C.PAQUETES) {
+      for (const s of p.secciones) assert.ok(C.SECCION[s], p.clave + ': ' + s);
+      for (const s of prev) assert.ok(p.secciones.includes(s), p.clave + ' debería incluir ' + s);
+      prev = p.secciones;
+    }
+    assert.deepStrictEqual(C.PAQUETES[0].secciones, ['panel', 'checador']);
+    assert.deepStrictEqual([...prev].sort(), C.SECCIONES.map(s => s.clave).sort());
+    const j40 = C.modulosDePaquete('jornada40');
+    assert.strictEqual(j40.checador, true);
+    assert.strictEqual(j40.reforma40, true);
+    assert.strictEqual(j40.expedientes, false);
+    assert.ok(!('pld' in j40) && !('roi' in j40), 'los módulos en desarrollo no los toca un paquete');
+    assert.ok(!('analisis_jornada' in j40) && !('nomtransporte' in C.modulosDePaquete('compliance360')), 'los extra (IA, NOM transporte) tampoco');
+    // Un cliente con los valores por omisión tiene completo «Cumplimiento laboral», no «Empresa integral» (corporativo apagado)
+    const omision = Object.fromEntries(C.MODULOS.map(m => [m.clave, m.default]));
+    const cubre = k => Object.entries(C.modulosDePaquete(k)).every(([c, v]) => !v || omision[c]);
+    assert.deepStrictEqual(C.PAQUETES.map(p => cubre(p.clave)), [true, true, true, false, false]);
+    assert.throws(() => C.modulosDePaquete('nada'));
+  });
+
+  await test('admin: «leer» regresa también secciones y paquetes; guardar acepta las claves nuevas', async () => {
+    estado.usuario = ADMIN;
+    const r = await post({ accion: 'leer', rfcs: ['GNO150301AB1'] });
+    assert.strictEqual(r.code, 200);
+    assert.strictEqual(r.secciones.length, C.SECCIONES.length);
+    assert.strictEqual(r.paquetes.length, C.PAQUETES.length);
+    assert.ok(r.catalogo.every(m => m.grupo && m.seccion && m.estado));
+    const g = await post({ accion: 'guardar', rfcs: ['GNO150301AB1'], cambios: { pld: true, reforma40: false } });
+    assert.strictEqual(g.code, 200);
+    estado.usuario = CLIENTE;
+    const m = (await get('GNO150301AB1')).modulos;
+    assert.strictEqual(m.pld, true);
+    assert.strictEqual(m.reforma40, false);
   });
 
   Module._load = origLoad;

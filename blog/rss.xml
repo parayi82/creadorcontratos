@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Sat, 26 Dec 2026 18:33:58 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 27 Dec 2026 18:40:25 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Alerta: el plazo para distribuir PTU vence el 30 de mayo — lo que debe saber</title>
+      <link>https://clicklaboral.mx/blog/noticia-alerta-el-plazo-para-distribuir-ptu-vence-el-30-de-2026-12-27.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-el-plazo-para-distribuir-ptu-vence-el-30-de-2026-12-27.html</guid>
+      <pubDate>Sun, 27 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Alerta Legal</category>
+      <description>El plazo para repartir la Participación de los Trabajadores en las Utilidades (PTU) vence el 30 de mayo de 2025 para las empresas del sector privado. Incumplir esta fecha expone al patrón a multas que…</description>
+    </item>
     <item>
       <title>Tesis: las cámaras de seguridad en el trabajo son prueba válida solo si el trabajador fue notificado</title>
       <link>https://clicklaboral.mx/blog/noticia-tesis-las-camaras-de-seguridad-en-el-trabajo-son-p-2026-12-26.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Thu, 10 Dec 2026 12:00:00 GMT</pubDate>
       <category>Jurisprudencia</category>
       <description>Las cámaras de seguridad instaladas en el centro de trabajo solo son válidas como prueba en juicio laboral si el trabajador fue notificado previamente de su existencia, según criterio reciente de los…</description>
-    </item>
-    <item>
-      <title>Programa anual de capacitación: cómo elaborarlo y registrarlo ante la STPS</title>
-      <link>https://clicklaboral.mx/blog/programa-anual-de-capacitacion-como-elaborarlo-y-registrarlo-ante-la-stps-2026-12-09.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/programa-anual-de-capacitacion-como-elaborarlo-y-registrarlo-ante-la-stps-2026-12-09.html</guid>
-      <pubDate>Wed, 09 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Cumplimiento</category>
-      <description>Tener un programa anual de capacitación no es opcional: es una obligación legal que el patrón debe cumplir cada año ante la Secretaría del Trabajo y Previsión Social (STPS). No contar con él expone a…</description>
     </item>
   </channel>
 </rss>

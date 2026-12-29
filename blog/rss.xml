@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Mon, 28 Dec 2026 23:35:38 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 29 Dec 2026 00:03:47 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Alerta: las multas por no tener Comisión de Seguridad e Higiene actualizada son hasta 435 UMAs</title>
+      <link>https://clicklaboral.mx/blog/noticia-alerta-las-multas-por-no-tener-comision-de-segurid-2026-12-29.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-las-multas-por-no-tener-comision-de-segurid-2026-12-29.html</guid>
+      <pubDate>Tue, 29 Dec 2026 12:00:00 GMT</pubDate>
+      <category>Alerta Legal</category>
+      <description>Las empresas que no cuenten con una Comisión de Seguridad e Higiene debidamente constituida y actualizada pueden recibir multas de hasta 435 veces la UMA —equivalentes a aproximadamente $47,700 pesos…</description>
+    </item>
     <item>
       <title>NOM-037 dos años después: qué obligaciones del teletrabajo siguen sin cumplirse en las PyMEs</title>
       <link>https://clicklaboral.mx/blog/noticia-nom-037-dos-anos-despues-que-obligaciones-del-tele-2026-12-28.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Sat, 12 Dec 2026 12:00:00 GMT</pubDate>
       <category>Reforma Laboral</category>
       <description>A partir de 2026, la jornada laboral máxima en México comenzará a reducirse de forma escalonada hasta llegar a 40 horas semanales en 2030, conforme al decreto publicado en el Diario Oficial de la Fede…</description>
-    </item>
-    <item>
-      <title>Control de asistencia: qué formatos acepta la STPS y cómo implementarlo</title>
-      <link>https://clicklaboral.mx/blog/control-de-asistencia-que-formatos-acepta-la-stps-y-como-implementarlo-2026-12-12.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/control-de-asistencia-que-formatos-acepta-la-stps-y-como-implementarlo-2026-12-12.html</guid>
-      <pubDate>Sat, 12 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Cumplimiento</category>
-      <description>Un control de asistencia mal llevado no es solo un problema operativo: es una exposición directa a multas, conflictos laborales y demandas ante el Tribunal. La Ley Federal del Trabajo obliga al patrón…</description>
     </item>
   </channel>
 </rss>

@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Tue, 29 Dec 2026 00:03:47 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 16:55:24 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>Plan de emergencia y brigadas de seguridad: qué exige la STPS a las PyMEs</title>
+      <link>https://clicklaboral.mx/blog/plan-de-emergencia-y-brigadas-de-seguridad-que-exige-la-stps-a-las-pymes-2026-12-30.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/plan-de-emergencia-y-brigadas-de-seguridad-que-exige-la-stps-a-las-pymes-2026-12-30.html</guid>
+      <pubDate>Wed, 30 Dec 2026 12:00:00 GMT</pubDate>
+      <category>NOMs</category>
+      <description>Si su empresa tiene cinco trabajadores o más, la STPS le exige contar con un plan de emergencia documentado y brigadas de seguridad operativas. No es opcional: las sanciones por incumplimiento alcanza…</description>
+    </item>
     <item>
       <title>Alerta: las multas por no tener Comisión de Seguridad e Higiene actualizada son hasta 435 UMAs</title>
       <link>https://clicklaboral.mx/blog/noticia-alerta-las-multas-por-no-tener-comision-de-segurid-2026-12-29.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Sun, 13 Dec 2026 12:00:00 GMT</pubDate>
       <category>Jurisprudencia</category>
       <description>Un trabajador de confianza que es degradado a un puesto de base tiene derecho a rescindir su contrato sin responsabilidad y exigir el pago de partes proporcionales e indemnización constitucional, segú…</description>
-    </item>
-    <item>
-      <title>Reforma 40 horas: el calendario exacto de reducción gradual 2026-2030 y cómo prepararse</title>
-      <link>https://clicklaboral.mx/blog/noticia-reforma-40-horas-el-calendario-exacto-de-reduccion-2026-12-12.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-reforma-40-horas-el-calendario-exacto-de-reduccion-2026-12-12.html</guid>
-      <pubDate>Sat, 12 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Reforma Laboral</category>
-      <description>A partir de 2026, la jornada laboral máxima en México comenzará a reducirse de forma escalonada hasta llegar a 40 horas semanales en 2030, conforme al decreto publicado en el Diario Oficial de la Fede…</description>
     </item>
   </channel>
 </rss>

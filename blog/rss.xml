@@ -5,9 +5,17 @@
     <link>https://clicklaboral.mx/blog/</link>
     <description>Artículos, noticias y tips de compliance laboral para PyMEs mexicanas</description>
     <language>es-MX</language>
-    <lastBuildDate>Fri, 01 Jan 2027 17:15:20 GMT</lastBuildDate>
+    <lastBuildDate>Fri, 01 Jan 2027 21:05:49 GMT</lastBuildDate>
     <managingEditor>blog@clicklaboral.mx (ClickLaboral.mx)</managingEditor>
     <atom:link href="https://clicklaboral.mx/blog/rss.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>PTU 2025: por qué el cálculo es diferente para empresas de reciente creación</title>
+      <link>https://clicklaboral.mx/blog/noticia-ptu-2025-por-que-el-calculo-es-diferente-para-empr-2027-01-01.html</link>
+      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-ptu-2025-por-que-el-calculo-es-diferente-para-empr-2027-01-01.html</guid>
+      <pubDate>Fri, 01 Jan 2027 12:00:00 GMT</pubDate>
+      <category>Noticias</category>
+      <description>Las empresas constituidas durante 2024 no calculan la PTU 2025 con las mismas reglas que una empresa con varios años de operación: la Ley Federal del Trabajo establece un tratamiento diferenciado que…</description>
+    </item>
     <item>
       <title>Actas administrativas: cuándo levantarlas y cómo hacerlo para que sean válidas</title>
       <link>https://clicklaboral.mx/blog/actas-administrativas-cuando-levantarlas-y-como-hacerlo-para-que-sean-validas-2027-01-01.html</link>
@@ -199,14 +207,6 @@
       <pubDate>Wed, 16 Dec 2026 12:00:00 GMT</pubDate>
       <category>Alerta Legal</category>
       <description>Si su empresa tiene un solo trabajador, la NOM-035-STPS-2018 ya le aplica. La norma no establece un mínimo de personal para activarse: cualquier patrón con relación laboral vigente está obligado a cum…</description>
-    </item>
-    <item>
-      <title>Alerta: NOM-035 aplica aunque tenga solo 1 trabajador, aunque con obligaciones mínimas</title>
-      <link>https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-15.html</link>
-      <guid isPermaLink="true">https://clicklaboral.mx/blog/noticia-alerta-nom-035-aplica-aunque-tenga-solo-1-trabajad-2026-12-15.html</guid>
-      <pubDate>Tue, 15 Dec 2026 12:00:00 GMT</pubDate>
-      <category>Alerta Legal</category>
-      <description>Desde su primer trabajador, su empresa ya está obligada por la NOM-035-STPS-2018. Muchos patrones de PyMEs creen que esta norma solo aplica a empresas medianas o grandes, pero la Secretaría del Trabaj…</description>
     </item>
   </channel>
 </rss>
